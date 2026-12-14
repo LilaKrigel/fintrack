@@ -85,6 +85,15 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The database itself.
 
 ### S06 — Encrypted database and migrations
+> **Done.** `storage/db.py`, `storage/migrations.py`, `storage/schema/001_initial.sql`, 35 tests.
+> **The keyring question S05 raised is answered: a database is a folder** (`Name.fintrack/`
+> holding `data.db` and `keyring.json`), not a single file — see DESIGN.md §3 for why. Two things
+> worth knowing if you touch this code: `executescript` commits any open transaction before it
+> runs, so `BEGIN`/`COMMIT` must go *inside* the migration script or a failed migration leaves half
+> a schema behind (there is a test for exactly that); and the ledger table is `txn`, because
+> `transaction` is a reserved word. The plaintext-leak test was checked against a plain-SQLite
+> control to confirm it can actually detect a leak.
+
 > **Spike completed — SQLCipher verified on Windows.** `sqlcipher3-wheels` 0.5.7 installs a
 > prebuilt `cp314-win_amd64` wheel (SQLCipher 4.12.0 community), no build toolchain needed. All 13
 > checks in [`tools/probe_sqlcipher.py`](../tools/probe_sqlcipher.py) pass: encryption, wrong-key

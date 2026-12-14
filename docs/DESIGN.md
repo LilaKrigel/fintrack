@@ -129,7 +129,28 @@ tests/
 ## 3. Data model
 
 SQLite, encrypted whole-file with SQLCipher. All money columns are `INTEGER` agorot. All dates are
-`TEXT` ISO-8601 (`YYYY-MM-DD`). No floats anywhere in the schema.
+`TEXT` ISO-8601 (`YYYY-MM-DD`). No floats anywhere in the schema — asserted by a test that walks
+every column of every table.
+
+### On disk
+
+A database is a **folder** with a `.fintrack` suffix, not a single file:
+
+```
+MyFinances.fintrack/
+    data.db        the SQLCipher database — encrypted, useless alone
+    keyring.json   wrapped keys, salts, KDF cost — no usable secret
+```
+
+The envelope encryption in §4 needs somewhere for the wrapped keys, and that somewhere cannot be
+inside the encrypted database: you would need the key to read the thing that gives you the key. A
+folder was chosen over a sidecar file because the two parts are useless apart — someone copying
+`MyFinances.fintrack` must get the keyring with it, and a folder moves as one object where a loose
+pair of files does not. Backups bundle the folder into one sealed file, so the multi-file shape
+never reaches the user.
+
+`data.db` is an ordinary SQLCipher database: given the raw data key, which Settings can display,
+any standard tool opens it. Note that such a tool needs the *key*, not the passphrase.
 
 ### Entities
 
@@ -137,7 +158,7 @@ SQLite, encrypted whole-file with SQLCipher. All money columns are `INTEGER` ago
 |---|---|---|
 | `profile` | Household member | `id, name, color` |
 | `account` | Any store of value or debt | `id, profile_id, name, kind, institution, currency, opening_balance, opening_date, is_closed, display_order` |
-| `transaction` | The central ledger row | `id, account_id, purchase_date, charge_date, amount, currency, original_amount, original_currency, merchant_raw, merchant_id, category_id, note, status, transfer_id, installment_id, billing_cycle_id, import_id, source_row, identity_hash, occurrence_index, confidence, created_at` |
+| `txn` | The central ledger row. Named `txn`, not `transaction`, because that is a reserved word in SQL and would need quoting in every statement forever. | `id, account_id, purchase_date, charge_date, dates_are_same_source, amount, currency, original_amount, original_currency, merchant_raw, merchant_id, category_id, note, status, transfer_id, installment_id, installment_number, billing_cycle_id, refund_of_txn_id, import_id, source_row, identity_hash, occurrence_index, category_source, confidence, created_at` |
 | `split` | Part of a transaction in another category | `id, transaction_id, category_id, amount, note` |
 | `category` | Tree of categories | `id, parent_id, name, kind, icon, color, display_order` |
 | `merchant` | Normalised payee | `id, display_name, normalized_key, default_category_id` |
