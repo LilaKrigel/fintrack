@@ -24,6 +24,7 @@ Exits 0 if every check passes, 1 otherwise.
 
 from __future__ import annotations
 
+import contextlib
 import secrets
 import shutil
 import sqlite3
@@ -64,14 +65,12 @@ def read_canary(sqlcipher: Any, path: Path, key: bytes | None) -> tuple[bool, An
         if key is not None:
             conn.execute(f'PRAGMA key = "{hexkey(key)}"')
         return True, conn.execute("SELECT merchant, agorot FROM txn").fetchone()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return False, exc
     finally:
         if conn is not None:
-            try:
+            with contextlib.suppress(Exception):
                 conn.close()
-            except Exception:  # noqa: BLE001, S110
-                pass
 
 
 def calibrate_argon2(target_seconds: float = 1.0) -> None:
@@ -88,8 +87,9 @@ def calibrate_argon2(target_seconds: float = 1.0) -> None:
 
     k1 = hash_secret_raw(secret=secret, salt=salt, time_cost=3, type=Type.ID, **base)
     k2 = hash_secret_raw(secret=secret, salt=salt, time_cost=3, type=Type.ID, **base)
-    k3 = hash_secret_raw(secret=b"a different passphrase", salt=salt,
-                         time_cost=3, type=Type.ID, **base)
+    k3 = hash_secret_raw(
+        secret=b"a different passphrase", salt=salt, time_cost=3, type=Type.ID, **base
+    )
 
     check("Argon2id is deterministic", k1 == k2 and len(k1) == 32)
     check("Argon2id separates different passphrases", k1 != k3)
@@ -125,7 +125,7 @@ def main() -> int:
     # --- 1. import -------------------------------------------------------
     try:
         from sqlcipher3 import dbapi2 as sqlcipher
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         check("sqlcipher3 imports", False, f"{type(exc).__name__}: {exc}")
         print("\nSQLCipher is unavailable. Stop and report before building S06.")
         return 1
@@ -156,7 +156,7 @@ def main() -> int:
         conn.execute("CREATE TABLE txn (id INTEGER PRIMARY KEY, merchant TEXT, agorot INTEGER)")
         conn.execute("INSERT INTO txn (merchant, agorot) VALUES (?, ?)", EXPECTED_ROW)
         conn.commit()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         check("encrypted database created and written", False, f"{type(exc).__name__}: {exc}")
         return 1
     finally:
@@ -168,10 +168,18 @@ def main() -> int:
     check("reopens with the correct key", ok and row == EXPECTED_ROW, f"read back {row!r}")
 
     ok, err = read_canary(sqlcipher, db_path, key_b)
-    check("wrong key is rejected", not ok, type(err).__name__ if not ok else "IT OPENED - data is NOT protected")
+    check(
+        "wrong key is rejected",
+        not ok,
+        type(err).__name__ if not ok else "IT OPENED - data is NOT protected",
+    )
 
     ok, err = read_canary(sqlcipher, db_path, None)
-    check("opening with no key is rejected", not ok, type(err).__name__ if not ok else "IT OPENED - file is plaintext")
+    check(
+        "opening with no key is rejected",
+        not ok,
+        type(err).__name__ if not ok else "IT OPENED - file is plaintext",
+    )
 
     # --- 6. the file really is encrypted ----------------------------------
     raw = db_path.read_bytes()
@@ -209,7 +217,7 @@ def main() -> int:
         conn.execute(f'PRAGMA key = "{hexkey(key_a)}"')
         conn.execute(f'PRAGMA rekey = "{hexkey(key_b)}"')
         rekeyed = True
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         check("re-key succeeds", False, f"{type(exc).__name__}: {exc}")
         rekeyed = False
     finally:
@@ -224,7 +232,7 @@ def main() -> int:
     # --- 8. Argon2id ------------------------------------------------------
     try:
         calibrate_argon2()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         check("Argon2id works", False, f"{type(exc).__name__}: {exc}")
 
     shutil.rmtree(tmp, ignore_errors=True)
