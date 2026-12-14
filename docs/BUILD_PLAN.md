@@ -38,6 +38,11 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Any application logic.
 
 ### S02 — Money
+> **Done.** `core/money.py`, 81 tests. Integer agorot, parsing that handles the
+> conventions statement files actually use (both negative forms, currency words, European
+> separators) and strips the invisible bidi marks Hebrew exports carry. `split()` is exact,
+> property-tested over thousands of cases including negatives.
+
 **Depends:** S01
 **Files:** `core/money.py`, `tests/unit/test_money.py`
 **Build:** The `Money` class to the contract in DESIGN.md §4. Integer agorot. Parsing that accepts `1,234.50`, `1234.5`, `₪1,234.50`, `-1,234.50`, `(1,234.50)` for negative, and Hebrew-locale separators. `split(weights)` distributes the rounding remainder deterministically to the largest weights so results always sum back exactly.
@@ -46,6 +51,12 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Currency conversion, display localisation beyond sign and separator.
 
 ### S03 — Dates and periods
+> **Done.** `core/dates.py`, 52 tests. `parse_date` has no default format, so guessing is
+> impossible by construction. The billing-cycle model is verified by walking every day of a year
+> and asserting each belongs to exactly one cycle — a gap would lose a transaction and an overlap
+> would count it twice. **Assumption to verify against a real statement:** the cycle closes on the
+> charge day, with a per-account `cutoff_days` for issuers that close earlier.
+
 **Depends:** S01
 **Files:** `core/dates.py`, `tests/unit/test_dates.py`
 **Build:** `parse_date(text, fmt)` with the format always supplied, never inferred. `Period` for month, quarter, year and custom, with iteration and containment. `israeli_billing_cycle(purchase, charge_day)` returning the cycle a purchase falls into and its charge date, handling month-end and the 2nd/10th/15th conventions.
@@ -54,6 +65,10 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Anything requiring the real clock — `today` is always a parameter.
 
 ### S04 — Domain models
+> **Done.** `core/models.py`, 56 tests. Frozen dataclasses that refuse to be built wrong:
+> splits must sum to their parent, transfer legs must cancel across two different accounts, and
+> every money field rejects a bare number with an error saying why.
+
 **Depends:** S02, S03
 **Files:** `core/models.py`, `tests/unit/test_models.py`
 **Build:** Frozen dataclasses for every entity in DESIGN.md §3: `Account`, `Transaction`, `Split`, `Category`, `Merchant`, `Tag`, `Rule`, `Transfer`, `BillingCycle`, `InstallmentPlan`, `Budget`, `BalanceAssertion`, `ImportBatch`, and the enums for account kind, category kind and transaction status. Validation in `__post_init__`: splits sum to the parent, a transfer's legs sum to zero, amounts are `Money`.
@@ -112,6 +127,13 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Repositories. Also note the fallback option in README "Known hard parts" — if SQLCipher proves unworkable on Windows, stop and report rather than silently implementing the weaker fallback.
 
 ### S07 — Repositories
+> **Done.** `storage/repositories.py`, 44 tests. Two things found by building it:
+> `slots=True` dataclasses have no `__dict__`, so copies go through `dataclasses.replace`; and the
+> 100,000-row page target was **missed at 92 ms** until an unnecessary `LEFT JOIN` was dropped and
+> migration 002 added an index on `charge_date` alone (001 only had `(account_id, charge_date)`,
+> which does not serve the default all-accounts view). Now 10.8 ms. `page()` deliberately does not
+> load splits or tags — that would be a query per row.
+
 **Depends:** S04, S06
 **Files:** `storage/repositories.py`, `tests/unit/test_repositories.py`
 **Build:** One repository per aggregate — accounts, transactions, categories, merchants, tags, rules, budgets, imports. CRUD plus the queries the UI needs: paged transaction fetch with filters and sort, aggregate sums by category and period, full-text search. All returning domain models, never rows. Parameterised SQL only.

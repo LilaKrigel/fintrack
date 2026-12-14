@@ -427,3 +427,24 @@ def test_describe_reports_without_unlocking(db_path: Path) -> None:
     assert info["kdf"]["algorithm"] == "argon2id"
     assert info["data_bytes"] > 0
     assert PASSPHRASE not in json.dumps(info)
+
+
+def test_an_existing_database_upgrades_to_a_new_migration(database: Database) -> None:
+    """New migrations must reach databases that already exist, not just new
+    ones. Simulated by winding version 002 back off an open database."""
+    conn = database.connection()
+    assert latest_version() >= 2, "this test needs at least two migrations"
+
+    conn.execute("DROP INDEX IF EXISTS idx_txn_charge_date")
+    conn.execute("DROP INDEX IF EXISTS idx_txn_amount")
+    conn.execute("PRAGMA user_version = 1")
+
+    applied = apply_migrations(conn)
+
+    assert [m.version for m in applied] == list(range(2, latest_version() + 1))
+    assert current_version(conn) == latest_version()
+    indexes = {
+        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'") if r[0]
+    }
+    assert "idx_txn_charge_date" in indexes
+    assert "idx_txn_amount" in indexes
