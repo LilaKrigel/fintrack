@@ -74,6 +74,16 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The database itself.
 
 ### S06 — Encrypted database and migrations
+> **Spike completed — SQLCipher verified on Windows.** `sqlcipher3-wheels` 0.5.7 installs a
+> prebuilt `cp314-win_amd64` wheel (SQLCipher 4.12.0 community), no build toolchain needed. All 13
+> checks in [`tools/probe_sqlcipher.py`](../tools/probe_sqlcipher.py) pass: encryption, wrong-key
+> and no-key rejection, no plaintext canary in the raw file, and re-key preserving data while
+> invalidating the old key. **The fallback design is not needed.** Two findings this package must
+> act on: (a) Argon2id must be *calibrated on the user's machine at database creation* and the
+> parameters stored in the file header — a fixed cost is wrong, since this machine needed
+> `time_cost=24` at 256 MiB for 1.19 s while `time_cost=3` took only 0.20 s; (b) SQLCipher writes
+> `hmac check failed` to **stderr** on a wrong key, which must be suppressed so users never see it.
+
 **Depends:** S05
 **Files:** `storage/db.py`, `storage/schema/001_initial.sql`, `storage/migrations.py`, `tests/unit/test_db.py`
 **Build:** Open, create, close and re-key a SQLCipher database via `sqlcipher3-wheels`. A versioned migration runner. The full schema from DESIGN.md §3 including indexes and the FTS5 table. **Write a capability probe** that detects at import time whether SQLCipher is available and raises a clear, actionable error if not.
@@ -545,7 +555,7 @@ is demonstrable until that chain is complete, so it should be staffed first.
 
 | Package | Risk |
 |---|---|
-| S06 | SQLCipher on Windows relies on a community wheels fork. Prove it early. |
+| ~~S06~~ | ~~SQLCipher on Windows relies on a community wheels fork.~~ **Resolved** — verified working, see the note on S06. |
 | S12 | PDF table extraction will not work for every statement. Budget for partial success. |
 | S16 | Bank formats drift; templates break. The wizard matters more than the built-ins. |
 | S24 | Transfer matching has real edge cases, and errors here corrupt every report. |

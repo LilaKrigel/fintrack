@@ -464,9 +464,11 @@ Listed because pretending they are easy is how projects fail.
   fix by the user, not a wait for a new release.
 - **Transfer matching has genuine edge cases** — a transfer that crosses a month boundary, two
   identical transfers on the same day, an amount changed by a fee. Matching proposes; you confirm.
-- **SQLCipher on Windows** depends on a community wheels fork. If it proves unreliable the
-  fallback is whole-file AES-GCM encryption with the database decrypted into a locked temporary
-  file during a session — weaker, because the plaintext briefly exists on disk, and it would be
-  documented as such rather than quietly swapped in.
+- ~~**SQLCipher on Windows** depends on a community wheels fork.~~ **Verified and no longer a
+  risk.** `sqlcipher3-wheels` 0.5.7 installs a prebuilt binary wheel on Windows with no
+  compilation, giving SQLCipher 4.12.0. Encryption, wrong-key rejection and re-keying all behave
+  correctly, and the canary test confirms nothing is readable in the raw file. Run
+  [`tools/probe_sqlcipher.py`](tools/probe_sqlcipher.py) to check any machine. The weaker
+  whole-file fallback is therefore not needed.
 - **CPI-linked mortgage mathematics** is genuinely intricate and worth verifying against a real
   lender statement before trusting any number it produces.
