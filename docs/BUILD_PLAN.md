@@ -154,6 +154,18 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 2 — Getting data in
 
 ### S09 — Format and encoding detection
+> **Done.** `ingest/sniff.py`, 32 tests. Format is decided by magic bytes and content, never
+> by extension, so the HTML-table-saved-as-`.xls` that Israeli banks serve is read correctly
+> and the disagreement is reported rather than hidden. Encoding is decided in a deliberate
+> order: a byte-order mark, then a *strict* UTF-8 decode, and only then a statistical
+> detector. The middle step is what makes Windows-1255 reliable rather than a guess —
+> single-byte Hebrew is invalid UTF-8, so it cannot pass as UTF-8 by accident. Tested with
+> the same Hebrew sentence encoded both ways, decoded back, and required to match.
+>
+> One honest limitation pinned by a test: UTF-16 **without** a byte-order mark is reported
+> as unreadable. Its null bytes are valid UTF-8, so a naive decode "succeeds" and yields
+> text with a null between every character. Refusing is right; importing that is not.
+
 **Depends:** S01
 **Files:** `ingest/sniff.py`, `tests/unit/test_sniff.py`
 **Build:** Identify CSV, XLSX, true XLS, HTML-masquerading-as-XLS, and PDF **by content, not extension**. Detect text encoding with `charset-normalizer`, specifically distinguishing Windows-1255 from UTF-8 on Hebrew text.
@@ -162,6 +174,15 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Reading the content.
 
 ### S10 — Import templates
+> **Done.** `ingest/templates.py`, 55 tests. Columns are referenced by position, with header
+> text used only for *recognising* a file — a statement whose header row is merged, split or
+> absent still has columns in an order. Matching needs two things before it answers: the
+> winner must fit (60% of its header signature present) **and** beat the runner-up by a clear
+> margin. Tested against twelve candidates, and against two deliberately near-identical ones,
+> where it correctly returns nothing. That second test is the point: a bank's current-account
+> and savings exports share their header, and picking one would be a coin flip presented as
+> a decision.
+
 **Depends:** S03, S09
 **Files:** `ingest/templates.py`, `tests/unit/test_templates.py`
 **Build:** The `Template` model — column mapping, date format, decimal and thousands separators, sign convention (signed column, or separate debit and credit columns, or a type column), encoding, header row offset, rows to skip, and a content fingerprint for auto-matching. JSON load and save. A registry that picks the best-matching template for a file.
@@ -186,6 +207,33 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** OCR — explicitly not in this project.
 
 ### S13 — Normalisation
+> **Done.** `ingest/normalize.py`, `core/identity.py`, `ingest/readers/base.py`, 86 tests.
+> All three sign conventions resolve to one signed amount, and a test asserts the three
+> spellings of the same purchase produce not just the same number but the same identity
+> hash. Bad rows are reported with a row number, a column and a reason, never raised: a file
+> with four unreadable lines out of 300 imports 296.
+>
+> **Two deviations from this plan, both deliberate.**
+>
+> `core/identity.py` was listed under S14. The hash is a pure function of the normalised
+> date, amount, merchant and account — exactly what this package produces — and `Transaction`
+> requires `identity_hash` to exist at all, so S13 cannot emit a `Transaction` without it.
+> S14 keeps the part that genuinely needs the database: `assign_occurrence_indexes` and
+> classifying a row against what is already stored. Note that DESIGN.md §4 gives that
+> function the signature `assign_occurrence_indexes(rows: Sequence[RawRow])`, which would put
+> an `ingest` type in `core`; S14 should take hashes instead.
+>
+> The hash is computed over the **purchase** date, not the charge date. A card's charge date
+> is derived from the billing day, so a later statement stating it directly would otherwise
+> produce a different hash for a row already stored — and that is a duplicate nobody would
+> look for. A test pins the recipe as a golden value, and another pins the function's
+> signature, because adding a user-editable field to it would mean editing a transaction
+> changes its identity.
+>
+> Only `RawRow` was built from S11; the four concrete readers are still to come. That is the
+> right unit boundary — normalisation's contract is `RawRow` + `Template`, and testing it
+> against constructed rows is what lets one set of tests cover all five formats.
+
 **Depends:** S04, S11
 **Files:** `ingest/normalize.py`, `tests/unit/test_normalize.py`
 **Build:** `RawRow` + `Template` → `Transaction`. Apply the date format, parse amounts via `Money`, resolve the sign convention to a single signed amount, derive `charge_date` from `purchase_date` and the account's billing day when the file gives only one, and keep original currency and amount for foreign transactions.

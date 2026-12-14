@@ -184,8 +184,11 @@ any standard tool opens it. Note that such a tool needs the *key*, not the passp
 
 1. `amount` is signed. **Negative is money leaving the account.** No separate debit/credit columns
    past the ingest layer.
-2. Every transaction has both `purchase_date` and `charge_date`. When a source gives only one, both
-   are set to it and a flag records that they were not distinguished.
+2. Every transaction has both `purchase_date` and `charge_date`, and `dates_are_same_source`
+   records whether the file actually carried two. When it carried one, the charge date is
+   **derived** from the account's billing day where there is one, and copied where there is not.
+   The flag stays true in both cases: it says the source did not distinguish them, so a report
+   never claims precision the file did not have. (Refined while building S13.)
 3. `sum(split.amount) == transaction.amount` exactly, when splits exist.
 4. A transfer's two legs sum to zero and belong to different accounts.
 5. `account.opening_balance + Σ transaction.amount` for an account equals the latest
@@ -236,39 +239,45 @@ class Money:
 def parse_date(text: str, fmt: str) -> date:
     """fmt comes from the import template. NEVER guessed."""
 
+
 def israeli_billing_cycle(purchase: date, charge_day: int) -> tuple[date, date, date]:
     """(cycle_start, cycle_end, charge_date) for a card billing on charge_day."""
 
-class Period:           # month, quarter, year, custom
+
+class Period:  # month, quarter, year, custom
     def iter_months(self) -> Iterator[date]: ...
     def contains(self, d: date) -> bool: ...
 ```
 
 ```python
 # core/identity.py
-def identity_hash(*, purchase_date: date, amount: Money,
-                  merchant_raw: str, account_ref: str) -> str:
+def identity_hash(
+    *, purchase_date: date, amount: Money, merchant_raw: str, account_ref: str
+) -> str:
     """Stable SHA-256 over normalised fields."""
 
-def assign_occurrence_indexes(rows: Sequence[RawRow]) -> list[int]:
+
+def assign_occurrence_indexes(hashes: Sequence[str]) -> list[int]:
     """Within one file, the 1st, 2nd, 3rd identical row get 0, 1, 2.
-    This is what distinguishes two real coffees from a re-imported row."""
+    This is what distinguishes two real coffees from a re-imported row.
+    Takes hashes, not RawRow: core/ cannot import an ingest type."""
 ```
 
 ```python
 # core/transfers.py
-def find_transfers(txns: Sequence[Transaction], *, window_days: int = 4
-                   ) -> list[TransferCandidate]:
+def find_transfers(txns: Sequence[Transaction], *, window_days: int = 4) -> list[TransferCandidate]:
     """Equal magnitude, opposite sign, different accounts, within window.
     Returns candidates with confidence; never mutates. The user confirms."""
 ```
 
 ```python
 # ingest/pipeline.py
-def preview(path: Path, *, template: Template | None = None,
-            existing: ExistingIndex) -> ImportPreview:
+def preview(
+    path: Path, *, template: Template | None = None, existing: ExistingIndex
+) -> ImportPreview:
     """Reads NOTHING into the database. Returns rows classified as
     new / duplicate / needs-review / unparseable, plus the reconciliation result."""
+
 
 def commit(preview: ImportPreview, repo: Repositories) -> ImportBatch:
     """Atomic. Either the whole file lands or none of it does."""
