@@ -8,6 +8,9 @@ the statement you are already entitled to download, drag it onto the window, and
 rest. Everything it learns about you is stored in one encrypted file that only your passphrase
 opens.
 
+**Documentation:** [Design](docs/DESIGN.md) — architecture, data model, visual system and screens ·
+[Build plan](docs/BUILD_PLAN.md) — 56 work packages in dependency order
+
 ---
 
 ## Why this exists
@@ -428,7 +431,8 @@ Saying no is part of a design.
 
 The feature list above is the finished product. It is deliberately larger than what one
 submission will contain, so this is the honest order of work, each step leaving something that
-runs.
+runs. [BUILD_PLAN.md](docs/BUILD_PLAN.md) breaks these eight stages into 56 numbered work
+packages with dependencies, contracts and acceptance criteria.
 
 1. **The spine.** Money as agorot, the transaction model with both dates, encrypted database,
    unlock screen, one bank parser, the transaction table. Import a real statement and see it.

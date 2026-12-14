@@ -1,0 +1,553 @@
+# FinTrack Local — Build Plan
+
+Fifty-six work packages, each small enough to hand to one agent and self-contained enough that the
+agent needs only this entry plus [DESIGN.md](DESIGN.md).
+
+**How to read a package**
+
+| Field | Meaning |
+|---|---|
+| **Depends** | Must be merged first. Packages with no shared dependency can run in parallel. |
+| **Files** | What this package creates. An agent touches nothing outside its own files, except to add a line to a registry. |
+| **Build** | The work. |
+| **Done when** | Acceptance criteria. Objective, checkable, no "looks good". |
+| **Tests** | Required before the package is finished. Not optional. |
+| **Out of scope** | Explicitly someone else's job — this prevents two agents writing the same thing. |
+
+**Standing rules for every package**
+
+1. Follow the layering in DESIGN.md §2. `core/` imports only the standard library.
+2. Full type hints. `ruff` and `mypy --strict` clean.
+3. No floats for money anywhere, ever.
+4. No network calls. No `requests`, no `urllib`, nothing.
+5. Public functions get a docstring saying what, not how.
+6. Tests live beside the package, run in under 10 seconds for unit packages.
+7. Do not modify files owned by another package. If you need a change there, say so in your report.
+8. No real financial data in the repository, in tests, or in fixtures.
+
+---
+
+## Phase 0 — Foundation
+
+### S01 — Project skeleton and tooling
+**Depends:** —
+**Files:** `pyproject.toml`, `fintrack/__init__.py` and empty package dirs, `tests/` tree, `.github/workflows/ci.yml`, `CONTRIBUTING.md`
+**Build:** Package layout exactly as DESIGN.md §2. Dependencies pinned. `ruff`, `mypy`, `pytest`, `pytest-cov` configured. CI runs lint, types and tests on Windows and Linux.
+**Done when:** `pip install -e ".[dev]"` then `pytest` runs green on an empty suite; `ruff check` and `mypy fintrack` pass; CI is green.
+**Tests:** `test_layering.py` — walks the import graph of every module and fails if `core/` imports anything outside the standard library, or if any layer imports from a layer above it. This test guards the architecture for the whole project.
+**Out of scope:** Any application logic.
+
+### S02 — Money
+**Depends:** S01
+**Files:** `core/money.py`, `tests/unit/test_money.py`
+**Build:** The `Money` class to the contract in DESIGN.md §4. Integer agorot. Parsing that accepts `1,234.50`, `1234.5`, `₪1,234.50`, `-1,234.50`, `(1,234.50)` for negative, and Hebrew-locale separators. `split(weights)` distributes the rounding remainder deterministically to the largest weights so results always sum back exactly.
+**Done when:** `Money.parse` handles every format in the test matrix; `split` is exact for 10,000 random cases; multiplying by a float raises `TypeError`.
+**Tests:** Round-trip parse/format; exact-sum property test on `split` with `hypothesis`; the classic `0.1 + 0.2` case; negative zero; very large amounts; malformed input raising a clear error.
+**Out of scope:** Currency conversion, display localisation beyond sign and separator.
+
+### S03 — Dates and periods
+**Depends:** S01
+**Files:** `core/dates.py`, `tests/unit/test_dates.py`
+**Build:** `parse_date(text, fmt)` with the format always supplied, never inferred. `Period` for month, quarter, year and custom, with iteration and containment. `israeli_billing_cycle(purchase, charge_day)` returning the cycle a purchase falls into and its charge date, handling month-end and the 2nd/10th/15th conventions.
+**Done when:** `03/04/2026` parses to 3 April under `%d/%m/%Y` and 4 March under `%m/%d/%Y`, and parsing without a format is impossible by API design.
+**Tests:** Both date-format interpretations; leap years; a purchase on the charge day itself; a purchase on the 31st when the cycle ends on the 30th; year boundaries.
+**Out of scope:** Anything requiring the real clock — `today` is always a parameter.
+
+### S04 — Domain models
+**Depends:** S02, S03
+**Files:** `core/models.py`, `tests/unit/test_models.py`
+**Build:** Frozen dataclasses for every entity in DESIGN.md §3: `Account`, `Transaction`, `Split`, `Category`, `Merchant`, `Tag`, `Rule`, `Transfer`, `BillingCycle`, `InstallmentPlan`, `Budget`, `BalanceAssertion`, `ImportBatch`, and the enums for account kind, category kind and transaction status. Validation in `__post_init__`: splits sum to the parent, a transfer's legs sum to zero, amounts are `Money`.
+**Done when:** Constructing an invalid object raises immediately with a message naming the field.
+**Tests:** Each invariant, positive and negative. Immutability.
+**Out of scope:** Persistence, any database concern.
+
+---
+
+## Phase 1 — Storage
+
+### S05 — Encryption and key handling
+**Depends:** S01
+**Files:** `storage/crypto.py`, `tests/unit/test_crypto.py`
+**Build:** Argon2id derivation from passphrase + per-database salt, tuned to roughly one second on a typical laptop with the parameters stored in the file header so they can be raised later. AES-GCM sealing for backups and encrypted exports. A `recovery key` path that seals the data key independently of the passphrase.
+**Done when:** Deriving twice from the same passphrase and salt gives the same key; different salts give different keys; tampering with a sealed blob fails to open rather than returning garbage.
+**Tests:** Round-trip seal/open; wrong passphrase fails; truncated and bit-flipped blobs fail; derivation timing is within the intended band.
+**Out of scope:** The database itself.
+
+### S06 — Encrypted database and migrations
+**Depends:** S05
+**Files:** `storage/db.py`, `storage/schema/001_initial.sql`, `storage/migrations.py`, `tests/unit/test_db.py`
+**Build:** Open, create, close and re-key a SQLCipher database via `sqlcipher3-wheels`. A versioned migration runner. The full schema from DESIGN.md §3 including indexes and the FTS5 table. **Write a capability probe** that detects at import time whether SQLCipher is available and raises a clear, actionable error if not.
+**Done when:** A database is created, closed and reopened with the right passphrase; a wrong passphrase fails cleanly; `PRAGMA user_version` tracks migrations; re-keying preserves all data.
+**Tests:** Round-trip open/close; wrong passphrase; migration from empty to current; **the raw file bytes contain no recognisable merchant name in plaintext**, asserted by searching the file after writing known values.
+**Out of scope:** Repositories. Also note the fallback option in README "Known hard parts" — if SQLCipher proves unworkable on Windows, stop and report rather than silently implementing the weaker fallback.
+
+### S07 — Repositories
+**Depends:** S04, S06
+**Files:** `storage/repositories.py`, `tests/unit/test_repositories.py`
+**Build:** One repository per aggregate — accounts, transactions, categories, merchants, tags, rules, budgets, imports. CRUD plus the queries the UI needs: paged transaction fetch with filters and sort, aggregate sums by category and period, full-text search. All returning domain models, never rows. Parameterised SQL only.
+**Done when:** Every model round-trips to the database and back unchanged; paged fetch of 100,000 rows returns a page in under 50 ms.
+**Tests:** Round-trip per entity; filter and sort combinations; pagination boundaries; a seeded 100,000-row performance test.
+**Out of scope:** Business logic — repositories store and fetch, nothing more.
+
+### S08 — Audit log and undo
+**Depends:** S07
+**Files:** `storage/audit.py`, `tests/unit/test_audit.py`
+**Build:** Every write records action, entity, before and after state, and whether the source was the user or an automatic process. An undo journal that can reverse a single change or a whole batch (an import, a bulk re-categorisation).
+**Done when:** Undoing a batch restores the database to a state identical to before it, verified field by field.
+**Tests:** Undo of single edit, bulk edit and whole import; undo after unrelated intervening changes; the audit log itself is never undoable.
+**Out of scope:** The UI for undo.
+
+---
+
+## Phase 2 — Getting data in
+
+### S09 — Format and encoding detection
+**Depends:** S01
+**Files:** `ingest/sniff.py`, `tests/unit/test_sniff.py`
+**Build:** Identify CSV, XLSX, true XLS, HTML-masquerading-as-XLS, and PDF **by content, not extension**. Detect text encoding with `charset-normalizer`, specifically distinguishing Windows-1255 from UTF-8 on Hebrew text.
+**Done when:** A file named `.xls` containing HTML is correctly reported as HTML; Hebrew Windows-1255 is detected correctly on files as short as 20 lines.
+**Tests:** One fixture per format including the misnamed HTML case; both Hebrew encodings; a UTF-8 BOM; an empty file; a binary file that is none of these.
+**Out of scope:** Reading the content.
+
+### S10 — Import templates
+**Depends:** S03, S09
+**Files:** `ingest/templates.py`, `tests/unit/test_templates.py`
+**Build:** The `Template` model — column mapping, date format, decimal and thousands separators, sign convention (signed column, or separate debit and credit columns, or a type column), encoding, header row offset, rows to skip, and a content fingerprint for auto-matching. JSON load and save. A registry that picks the best-matching template for a file.
+**Done when:** A template round-trips through JSON; matching picks the right template among twelve candidates and returns nothing rather than a wrong guess when unsure.
+**Tests:** Round-trip; matching with near-identical candidates; explicit no-match.
+**Out of scope:** The built-in bank templates (S16) and the mapping UI (S43).
+
+### S11 — Tabular readers
+**Depends:** S09, S10
+**Files:** `ingest/readers/{csv,xlsx,xls,html_xls}.py`, `ingest/readers/base.py`, `tests/unit/test_readers.py`
+**Build:** Each reader turns a file plus a template into `list[RawRow]` — ordered cells as strings, with the source row number preserved. Handle junk header rows, merged cells, trailing totals, and blank separator rows. `html_xls` uses `lxml` via `pandas.read_html`.
+**Done when:** All four readers return identical `RawRow` output for the same logical data expressed in all four formats.
+**Tests:** One fixture per reader; junk rows; a totals row that must be excluded; a file with the header on row 7.
+**Out of scope:** Interpreting the cells (S13).
+
+### S12 — PDF reader
+**Depends:** S11
+**Files:** `ingest/readers/pdf.py`, `tests/unit/test_pdf_reader.py`
+**Build:** Extract transaction tables with `pdfplumber`, which handles unruled tables with custom settings. Multi-page statements where the header appears once. **Detect a scanned image PDF and fail clearly** rather than returning nothing or nonsense.
+**Done when:** A digital PDF fixture yields rows matching its CSV equivalent exactly; a scanned PDF produces a specific, actionable error.
+**Tests:** Digital multi-page fixture; scanned fixture; a PDF with no tables at all.
+**Out of scope:** OCR — explicitly not in this project.
+
+### S13 — Normalisation
+**Depends:** S04, S11
+**Files:** `ingest/normalize.py`, `tests/unit/test_normalize.py`
+**Build:** `RawRow` + `Template` → `Transaction`. Apply the date format, parse amounts via `Money`, resolve the sign convention to a single signed amount, derive `charge_date` from `purchase_date` and the account's billing day when the file gives only one, and keep original currency and amount for foreign transactions.
+**Done when:** All three sign conventions produce correct signs; a foreign-currency row keeps both amounts with the billed shekel figure as primary.
+**Tests:** Each sign convention; foreign currency; a row with only one date; unparseable rows reported with row number and reason rather than raising.
+**Out of scope:** Deduplication, categorisation.
+
+### S14 — Deduplication
+**Depends:** S13
+**Files:** `core/identity.py`, `ingest/dedup.py`, `tests/unit/test_dedup.py`
+**Build:** `identity_hash` over normalised date, amount, merchant and account. `assign_occurrence_indexes` so the first, second and third identical rows within a file get 0, 1, 2. Classify each incoming row against what is already stored: **new**, **certain duplicate**, or **needs review** (same hash but ambiguous occurrence count).
+**Done when:** Two genuine ₪14 coffees on the same day both import; re-importing the same file adds nothing; an overlapping statement adds only the genuinely new rows.
+**Tests:** The two-coffees case; exact re-import; overlapping ranges; a changed merchant string for the same charge landing in review rather than being silently duplicated or dropped.
+**Out of scope:** The review UI.
+
+### S15 — Import pipeline
+**Depends:** S07, S08, S14
+**Files:** `ingest/pipeline.py`, `services/import_service.py`, `tests/integration/test_import.py`
+**Build:** `preview()` runs sniff → template → read → normalize → dedup → reconcile and returns a classified result **writing nothing**. `commit()` writes atomically within one database transaction and records an `import_batch` for undo. Progress callback and cancellation throughout.
+**Done when:** A cancelled or failed commit leaves the database byte-identical to before; a 5,000-row preview completes in under 3 seconds.
+**Tests:** Preview writes nothing (assert by hashing the file before and after); commit atomicity under an injected mid-write failure; undo restores exactly; cancellation mid-preview.
+**Out of scope:** The wizard UI.
+
+### S16 — Bank templates and fixtures
+**Depends:** S10, S11
+**Files:** `ingest/banks/*.json`, `tests/fixtures/statements/`, `tools/anonymise_statement.py`, `tests/unit/test_bank_templates.py`
+**Build:** Templates for Leumi, Hapoalim, Discount, Mizrahi-Tefahot, Isracard, Cal, Max and Amex Israel. An anonymisation tool that replaces names, card numbers and amounts while preserving encoding, structure, header junk and date format. One fixture per institution with a known-correct expected result.
+**Done when:** Every fixture imports to its expected rows exactly. **No real financial data in the repository** — verified by review.
+**Tests:** A parameterised golden-file test per institution, so a broken template is caught the moment it breaks.
+**Out of scope:** Institutions not listed — those go through the mapping wizard.
+
+### S17 — Installments
+**Depends:** S13
+**Files:** `core/installments.py`, `tests/unit/test_installments.py`
+**Build:** Recognise installment markers in Hebrew and English ("תשלום 3 מתוך 12", "payment 3 of 12", "3/12"). Reconstruct the plan: original amount, total payments, first charge date. Produce the three views — full purchase on its original date, this month's cash flow, remaining liability with a schedule.
+**Done when:** A 12-payment deal discovered at payment 3 correctly infers the plan and projects the remaining 9.
+**Tests:** Hebrew and English markers; a plan first seen mid-way; a plan with an uneven final payment; a false positive like "3/12" meaning a date.
+**Out of scope:** Showing it on the balance sheet (S36).
+
+### S18 — Reconciliation
+**Depends:** S07, S15
+**Files:** `core/reconcile.py`, `tests/unit/test_reconcile.py`
+**Build:** Compare `opening_balance + Σ transactions` against a `balance_assertion` from a statement. Report the gap and candidate causes: a missing date range, a suspected duplicate, an unparsed row.
+**Done when:** A deliberately removed transaction produces a gap exactly its size and names the missing range.
+**Tests:** Clean reconciliation; one missing transaction; one duplicate; a wrong opening balance.
+**Out of scope:** The reconcile UI (S49).
+
+---
+
+## Phase 3 — Making sense of it
+
+### S19 — Merchant normalisation
+**Depends:** S04
+**Files:** `core/merchants.py`, `tests/unit/test_merchants.py`
+**Build:** Strip branch codes, terminal numbers, city names and transliteration noise. `SUPER-PHARM 042 REHOVOT` and `סופר פארם רחובות` both resolve to one normalised key. Alias storage so a user correction teaches the mapping.
+**Done when:** A supplied table of 100 real-world merchant strings groups into the expected merchants with no false merges.
+**Tests:** The grouping table; Hebrew and Latin for the same chain; two genuinely different merchants with similar names staying separate.
+**Out of scope:** Choosing categories.
+
+### S20 — Rules engine
+**Depends:** S04
+**Files:** `core/rules.py`, `tests/unit/test_rules.py`
+**Build:** Ordered rules matching on merchant text (contains, equals, regex), amount range, account and date range; setting a category, a merchant or a tag. First match wins; the matching rule is reported for explainability.
+**Done when:** Rule order is respected, a regex rule cannot crash the engine, and every match reports which rule fired.
+**Tests:** Precedence; invalid regex handled; no-match; performance over 10,000 transactions × 200 rules.
+**Out of scope:** The learned layer.
+
+### S21 — Categoriser
+**Depends:** S19, S20
+**Files:** `core/categorize.py`, `tests/unit/test_categorize.py`
+**Build:** Three layers in order — explicit rules, then the merchant's remembered category, then a local similarity model over the user's own corrections. Return the category, the layer that decided, and a confidence. The model is a simple local nearest-neighbour over character n-grams; **no external service, no API, nothing leaves the machine**.
+**Done when:** Each layer is reachable and reported; a correction changes the outcome for future transactions from that merchant; confidence below a threshold leaves the transaction uncategorised rather than guessing.
+**Tests:** Each layer in isolation and in precedence; learning from corrections; the low-confidence abstain path; determinism.
+**Out of scope:** Bulk application UI.
+
+### S22 — Splits
+**Depends:** S02, S07
+**Files:** `core/splits.py`, `tests/unit/test_splits.py`
+**Build:** Divide a transaction across categories by amount or percentage, using `Money.split` so the parts always sum exactly to the parent. Editing a split rebalances the remainder.
+**Done when:** Percentage splits of an odd amount sum back exactly; a split cannot be saved that does not balance.
+**Tests:** Exact-sum property test; three-way percentage split of ₪100.01; editing one part; deleting a split restores the whole.
+**Out of scope:** The split dialog.
+
+### S23 — Tags
+**Depends:** S07
+**Files:** `core/tags.py`, `tests/unit/test_tags.py`
+**Build:** Many-to-many tags with reporting over a tag as if it were a category, so "what did the trip cost" works across flights, food and car hire.
+**Done when:** A tag total equals the sum of its transactions including split portions.
+**Tests:** Tag totals with and without splits; a transaction with several tags counted once per tag; renaming and merging tags.
+**Out of scope:** Tag UI.
+
+### S24 — Transfer matching
+**Depends:** S04, S07
+**Files:** `core/transfers.py`, `tests/unit/test_transfers.py`
+**Build:** Find pairs with equal magnitude, opposite sign, different accounts of the same owner, within a window of a few days. Return candidates with a confidence score. **Never auto-confirm below the high-confidence threshold.** A confirmed transfer is excluded from income and expense everywhere.
+**Done when:** A matched transfer changes no total in any report; two identical transfers on one day are both matched correctly or both sent to review, never cross-matched.
+**Tests:** The simple case; a month-boundary crossing; two identical same-day transfers; an amount changed by a fee (should be a low-confidence candidate, not a silent match); verifying expense totals are unaffected.
+**Out of scope:** Credit-card bill linking (S25).
+
+### S25 — Billing cycles and card payments
+**Depends:** S03, S24
+**Files:** `core/billing.py`, `tests/unit/test_billing.py`
+**Build:** Group card transactions into billing cycles by charge date. Link the bank's monthly debit to the cycle it pays. Verify the debit equals the cycle total and raise a discrepancy if not.
+**Done when:** Card purchases plus the paying debit together count as spending exactly once, never twice.
+**Tests:** A full cycle with its payment; a payment that does not match its cycle total; a cycle spanning a year boundary; the double-counting regression explicitly asserted.
+**Out of scope:** Display.
+
+### S26 — Refund matching
+**Depends:** S24
+**Files:** `core/refunds.py`, `tests/unit/test_refunds.py`
+**Build:** Match a positive amount on an expense account to an earlier charge from the same merchant of the same magnitude. Net them in category reporting while keeping both rows visible.
+**Done when:** A returned ₪400 coat leaves the month's clothing total unchanged rather than adding ₪400 of income.
+**Tests:** Exact refund; partial refund; a refund months later; a genuine income payment from a merchant that must not be mistaken for a refund.
+**Out of scope:** UI.
+
+---
+
+## Phase 4 — Looking forward
+
+### S27 — Budgets: caps
+**Depends:** S07, S22
+**Files:** `core/budget.py`, `tests/unit/test_budget_caps.py`
+**Build:** Monthly and annual caps per category. Spend against cap including split portions and excluding transfers. Pace projection: at this rate, will the category overrun before period end?
+**Done when:** Totals match the transaction list exactly, and transfers are excluded.
+**Tests:** Cap arithmetic; splits counted correctly; transfers excluded; pace projection at several points in a month.
+**Out of scope:** Envelopes, rollover.
+
+### S28 — Envelopes and rollover
+**Depends:** S27
+**Files:** `core/envelopes.py`, `tests/unit/test_envelopes.py`
+**Build:** Zero-based assignment — income assigned to categories, with an unassigned remainder that must reach zero. Rollover of surplus or deficit into the next period, per category, with a full recalculation chain when a past month changes.
+**Done when:** Assigned plus unassigned always equals income; changing a past month correctly cascades through every later month.
+**Tests:** Assignment arithmetic; a negative envelope; a twelve-month rollover chain; editing month 3 and verifying months 4–12.
+**Out of scope:** UI.
+
+### S29 — Sinking funds and goals
+**Depends:** S27
+**Files:** `core/goals.py`, `tests/unit/test_goals.py`
+**Build:** Sinking funds for irregular bills — required monthly contribution from target, due date and cadence. Savings goals with target and date, reporting ahead or behind.
+**Done when:** Required contribution is correct for monthly, bi-monthly and annual cadences, including a fund started mid-cycle.
+**Tests:** Each cadence; a mid-cycle start; a goal already met; a goal that is unreachable by its date.
+**Out of scope:** UI.
+
+### S30 — Recurring and subscription detection
+**Depends:** S19
+**Files:** `core/recurring.py`, `tests/unit/test_recurring.py`
+**Build:** Detect repeating charges by merchant and rhythm — monthly, bi-monthly, quarterly, annual — tolerating a few days of drift and small amount changes. Report cadence, current amount, amount history and next expected date. Flag price rises and missed occurrences.
+**Done when:** A bi-monthly electricity bill is recognised as bi-monthly, not as an irregular monthly one.
+**Tests:** Each cadence; date drift; a price rise; a cancelled subscription; a coincidental repeat that must not be classified as recurring.
+**Out of scope:** Alert delivery (S33).
+
+### S31 — Forecast and safe-to-spend
+**Depends:** S25, S30
+**Files:** `core/forecast.py`, `tests/unit/test_forecast.py`
+**Build:** Projected end-of-month balance from current balances, expected income, standing orders, scheduled items and accrued card charges not yet debited. Safe-to-spend: what remains after everything committed before the next income date.
+**Done when:** A hand-worked scenario in the test matches to the agora.
+**Tests:** The worked scenario; a month with two card debits; a month with no income; the day before and the day after a charge date.
+**Out of scope:** Display.
+
+### S32 — Financial calendar
+**Depends:** S31
+**Files:** `core/calendar.py`, `tests/unit/test_calendar.py`
+**Build:** Day-by-day list of expected outgoings and incomings with a running projected balance, flagging days that would go negative.
+**Done when:** The running balance on the last day equals the forecast from S31 exactly.
+**Tests:** Consistency with S31; a negative day correctly flagged; several items on one day; month boundaries.
+**Out of scope:** The calendar view.
+
+### S33 — Alerts
+**Depends:** S18, S28, S30, S31
+**Files:** `core/alerts.py`, `services/alert_service.py`, `tests/unit/test_alerts.py`
+**Build:** Generate alerts for budget thresholds (80 %, 100 %, projected overrun), duplicate charges, subscription price rises, unusual transactions relative to that merchant's own history, an expected payment that did not arrive, reconciliation gaps and unparsed rows. Each alert has a kind, severity, explanation, the amount involved and a resolving action. Dismiss and snooze are remembered.
+**Done when:** Every alert kind fires on its fixture and does not fire on a near-miss.
+**Tests:** One positive and one negative case per kind; dismissal persistence; no duplicate alerts for one cause.
+**Out of scope:** The alerts screen.
+
+---
+
+## Phase 5 — Reporting
+
+### S34 — Aggregation engine
+**Depends:** S22, S23, S24
+**Files:** `core/reports.py`, `services/report_service.py`, `tests/unit/test_reports.py`
+**Build:** Group transactions by category, merchant, tag, account, profile or period, over any range, **by purchase date or charge date as a parameter**. Split portions attributed correctly; transfers excluded; refunds netted.
+**Done when:** Every total equals the sum of the drill-down rows behind it, asserted automatically.
+**Tests:** Totals-match-details as a property test; purchase vs charge date giving different and correct answers; splits; transfers excluded; empty periods.
+**Out of scope:** Charts.
+
+### S35 — Net worth and balance sheet
+**Depends:** S34
+**Files:** `core/networth.py`, `tests/unit/test_networth.py`
+**Build:** Assets and liabilities at a point in time, including open installment liabilities, and net worth history over a range.
+**Done when:** Net worth equals assets minus liabilities at every sampled point.
+**Tests:** A worked balance sheet; history across an account opening and closing; installment liabilities included.
+**Out of scope:** Loans (S36), investments (S37).
+
+### S36 — Loans and mortgages
+**Depends:** S02, S03
+**Files:** `core/loans.py`, `tests/unit/test_loans.py`
+**Build:** Multi-track mortgages — prime, fixed unlinked, fixed CPI-linked, variable — each with its own rate, term and amortization schedule. Monthly payment split into principal and interest. CPI-linked tracks adjusted by index values. Early repayment modelling against total interest and end date.
+**Done when:** A schedule matches a real lender statement to the agora. **Verify against an actual statement before this package is accepted** — this is intricate and the most likely place for a silent error.
+**Tests:** Standard amortization against known values; a CPI-linked track with rising and falling index; a lump-sum repayment; a rate change on a variable track.
+**Out of scope:** UI.
+
+### S37 — Investments
+**Depends:** S35
+**Files:** `core/investments.py`, `tests/unit/test_investments.py`
+**Build:** Holdings with units and cost basis, manually entered prices, unrealised gain, allocation. Israeli vehicles — keren hishtalmut with its liquidity date, gemel le'hashkaa, pension — as first-class kinds.
+**Done when:** Gain equals value minus cost basis for every holding; allocation sums to 100 %.
+**Tests:** Multiple purchases averaging cost basis; a partial sale; a holding with no price yet; the liquidity-date calculation.
+**Out of scope:** Fetching prices — the app never does this automatically.
+
+### S38 — What-if simulator
+**Depends:** S35, S36
+**Files:** `core/simulate.py`, `tests/unit/test_simulate.py`
+**Build:** Project 1–30 years from current net worth, income, spending and loan schedules, with levers for cutting a category, changing savings, a salary change, a different mortgage strategy and an assumed return. **Returns a range, not a single figure.**
+**Done when:** A zero-change simulation reproduces current trajectory; each lever moves the result in the correct direction by a verifiable amount.
+**Tests:** The null case; each lever independently; compounding over 30 years against hand-computed values.
+**Out of scope:** UI.
+
+---
+
+## Phase 6 — The application
+
+### S39 — Design system
+**Depends:** S01
+**Files:** `ui/theme/tokens.py`, `ui/theme/qss.py`, `ui/theme/__init__.py`, `tests/ui/test_theme.py`
+**Build:** Every token from DESIGN.md §6 as Python constants, compiled into QSS for light and dark. A theme switch that repaints live. Font loading with a Hebrew-capable fallback.
+**Done when:** No colour or pixel literal exists anywhere in `ui/` outside this package — enforced by a test that greps for hex literals.
+**Tests:** The hex-literal guard; both themes produce valid QSS; switching themes does not leak styles.
+**Out of scope:** Any screen.
+
+### S40 — Reusable widgets
+**Depends:** S39, S02
+**Files:** `ui/widgets/*.py`, `tests/ui/test_widgets.py`
+**Build:** Every component in DESIGN.md §6: `MoneyLabel`, `MoneyField`, `DateRangePicker`, `CategoryChip`, `TagChip`, `ConfidenceBadge`, `ProgressMeter`, `StatTile`, `Toast`, `EmptyState`, `DataTable`.
+**Done when:** Each renders in both themes and both directions; `MoneyField` never produces a float; `Toast` undo fires its callback.
+**Tests:** `pytest-qt` smoke test per widget; `MoneyField` input matrix; RTL mirroring.
+**Out of scope:** Screens.
+
+### S41 — Application shell
+**Depends:** S40
+**Files:** `ui/shell/main_window.py`, `ui/shell/sidebar.py`, `ui/shell/navigation.py`, `ui/shell/status_bar.py`, `main.py`, `tests/ui/test_shell.py`
+**Build:** The main window with sidebar, content area, closable detail pane, status bar and toast host. Navigation between placeholder screens. Window geometry remembered. Responsive behaviour at the breakpoints in DESIGN.md §6.
+**Done when:** Navigation works, the layout behaves correctly at 1100 px and 1920 px, and geometry survives a restart.
+**Tests:** Navigation; breakpoint behaviour; geometry persistence.
+**Out of scope:** Screen content.
+
+### S42 — Unlock and session
+**Depends:** S06, S41
+**Files:** `ui/views/unlock.py`, `services/session.py`, `tests/ui/test_unlock.py`
+**Build:** The unlock screen per DESIGN.md §8. Argon2id runs off the UI thread with progress. Auto-lock on idle, screen lock and sleep. Create-new and restore-from-backup paths.
+**Done when:** The window never freezes during derivation; a wrong passphrase gives one neutral message revealing nothing; auto-lock fires on the configured timeout.
+**Tests:** Correct and wrong passphrase; the UI thread stays responsive during derivation; auto-lock timing; locking clears the key from the session object.
+**Out of scope:** Onboarding (S52).
+
+### S43 — Import wizard
+**Depends:** S15, S16, S41
+**Files:** `ui/wizards/import_wizard.py`, `ui/views/import_review.py`, `tests/ui/test_import_wizard.py`
+**Build:** The three steps from DESIGN.md §8 — choose files, map columns, review. Row badges, the reconciliation banner, atomic commit, and the undo toast. Import runs in a worker with progress and cancel.
+**Done when:** Cancelling at any step leaves the database unchanged; the mapping step is skipped when a template matches; the reconciliation banner shows the real gap.
+**Tests:** Full happy path; cancel at each step; a file needing mapping; a file with unparseable rows; undo after commit.
+**Out of scope:** Template authoring beyond saving what the wizard produced.
+
+### S44 — Transactions screen
+**Depends:** S07, S21, S40
+**Files:** `ui/views/transactions.py`, `ui/models/transaction_model.py`, `ui/views/transaction_detail.py`, `tests/ui/test_transactions.py`
+**Build:** The virtualized table, filter bar, saved views, inline category editing, multi-select bulk actions, the detail pane showing provenance and the reason for the chosen category, and the keyboard map from DESIGN.md §8.
+**Done when:** 100,000 rows scroll at 60 fps; filtering returns in under 200 ms; every bulk action is undoable.
+**Tests:** Performance with a seeded 100,000-row database; filter correctness; bulk action and undo; keyboard navigation.
+**Out of scope:** Split and tag dialogs (S45).
+
+### S45 — Split, tag and categorise dialogs
+**Depends:** S22, S23, S44
+**Files:** `ui/views/dialogs/*.py`, `tests/ui/test_dialogs.py`
+**Build:** The split editor with live remainder, the tag picker with creation, and the category picker with search and the "also apply to N others" offer.
+**Done when:** A split cannot be saved unbalanced; "apply to others" states the exact count before acting.
+**Tests:** Split balancing; tag creation; the bulk-apply offer and its undo.
+**Out of scope:** —
+
+### S46 — Charts
+**Depends:** S39
+**Files:** `ui/charts/*.py`, `tests/ui/test_charts.py`
+**Build:** QtCharts wrappers enforcing every rule in DESIGN.md §7 — the fixed palette order, single y-axis, legend and direct-label rules, mark specs, the hover layer, and the table-view toggle. Forms: horizontal bar, grouped bar, line, area, stacked bar, flow diagram.
+**Done when:** A chart cannot be constructed with two y-axes or with cycled colours — the API makes it impossible; every chart has a working table view.
+**Tests:** Palette assignment is by entity and stable under filtering; the dual-axis guard; the scatter three-series cap; both themes.
+**Out of scope:** Specific reports.
+
+### S47 — Overview, Budget and Calendar screens
+**Depends:** S28, S32, S33, S46
+**Files:** `ui/views/{overview,budget,calendar}.py`, `tests/ui/test_screens_a.py`
+**Build:** The three screens per DESIGN.md §8. Overview leads with alerts and the three hero figures. Budget supports both caps and envelope modes. Calendar shows the running balance with negative days flagged by colour **and** icon.
+**Done when:** Every figure matches the core calculation exactly; every element drills through to its transactions.
+**Tests:** Figures match core; drill-through; envelope mode assignment; a flagged negative day.
+**Out of scope:** —
+
+### S48 — Reports and Net worth screens
+**Depends:** S34, S35, S46
+**Files:** `ui/views/{reports,networth}.py`, `tests/ui/test_screens_b.py`
+**Build:** The report filter sidebar, each report type, the table toggle, exports, and the net worth screen with its drillable balance sheet.
+**Done when:** Every report total equals its drill-down; exports reproduce what is on screen.
+**Tests:** Report correctness per type; export round-trip; empty-period handling.
+**Out of scope:** —
+
+### S49 — Accounts, Alerts and Settings screens
+**Depends:** S18, S33, S41
+**Files:** `ui/views/{accounts,alerts,settings}.py`, `tests/ui/test_screens_c.py`
+**Build:** Account cards with reconcile, the reconcile panel showing the gap and candidate causes, grouped alerts with resolving actions, and all settings sections including passphrase change and backup scheduling.
+**Done when:** Reconcile reports the correct gap; changing the passphrase re-keys without data loss; every setting persists.
+**Tests:** Reconcile cases; passphrase change round-trip; settings persistence; alert dismissal.
+**Out of scope:** —
+
+### S50 — Export and backup
+**Depends:** S07, S05
+**Files:** `storage/exporter.py`, `storage/backup.py`, `tests/integration/test_export_backup.py`
+**Build:** Full export to CSV and JSON in a documented shape, report export to XLSX and PDF, encrypted backups manual and scheduled, and restore that **verifies the backup before replacing anything**.
+**Done when:** Export → fresh database → import reproduces the original exactly; restore refuses a corrupted backup rather than destroying the live database.
+**Tests:** Full round-trip; corrupted backup refused; scheduled backup fires; the plaintext-export warning is shown.
+**Out of scope:** Importing from other apps (S51).
+
+### S51 — Import from other applications
+**Depends:** S13
+**Files:** `ingest/foreign/{ofx,qif,generic}.py`, `tests/unit/test_foreign_import.py`
+**Build:** Readers for OFX, QIF and the CSV exports of common budgeting apps, mapping into the same pipeline.
+**Done when:** Each format imports with categories preserved where present.
+**Tests:** One fixture per format; a format with categories; one without.
+**Out of scope:** —
+
+### S52 — Onboarding
+**Depends:** S42, S43, S47
+**Files:** `ui/wizards/onboarding.py`, `tests/ui/test_onboarding.py`
+**Build:** The four-step first run from DESIGN.md §8, ending on Overview with real data. The passphrase step carries an unmistakable, honest warning that there is no recovery.
+**Done when:** A new user reaches a populated Overview in under ten minutes without documentation.
+**Tests:** Full path; skipping optional steps; the warning is acknowledged before proceeding.
+**Out of scope:** —
+
+### S53 — Hebrew and RTL
+**Depends:** S47, S48, S49
+**Files:** `ui/i18n/`, `fintrack/locale/he.ts`, updates across `ui/`, `tests/ui/test_rtl.py`
+**Build:** Full Hebrew translation and RTL mirroring per DESIGN.md §10, including every custom-painted widget. Directional isolates around amounts, dates and tags so mixed-direction lines do not reorder. Numbers stay Latin.
+**Done when:** Every screen is correct in Hebrew RTL, verified by screenshot review, with real Hebrew merchant names beside amounts.
+**Tests:** Layout direction per screen; mixed-direction strings; chart axis mirroring; no untranslated strings.
+**Out of scope:** Languages beyond Hebrew and English.
+
+### S54 — Accessibility
+**Depends:** S53
+**Files:** updates across `ui/`, `tests/ui/test_accessibility.py`
+**Build:** Accessible names and roles on every control, visible focus meeting contrast on both surfaces, complete keyboard operation, adjustable font size propagating through the scale, and a verification that nothing is conveyed by colour alone.
+**Done when:** Every feature is reachable without a mouse; a screen reader announces every control meaningfully; the colour-alone audit passes.
+**Tests:** Focus order per screen; accessible name coverage; font scaling; keyboard-only task completion.
+**Out of scope:** —
+
+---
+
+## Phase 7 — Shipping
+
+### S55 — Security test suite
+**Depends:** S15, S34
+**Files:** `tests/security/test_no_network.py`, `tests/security/test_encryption.py`, `tests/security/test_no_leaks.py`
+**Build:** The suite that enforces the privacy claims. **The network-silence test** replaces `socket.socket` with an object that raises on any use, then runs a complete import → categorise → budget → report cycle. Encryption tests assert the raw file contains no plaintext merchant names. Leak tests confirm no financial values reach log files or temporary directories.
+**Done when:** The suite passes, and deliberately adding a `urllib` call anywhere makes it fail.
+**Tests:** This package is tests. Verify the guard works by introducing a violation and confirming the red.
+**Out of scope:** —
+
+### S56 — Packaging and performance
+**Depends:** all
+**Files:** `packaging/fintrack.spec`, `packaging/build.ps1`, `docs/USER_GUIDE.md`, `tests/performance/`
+**Build:** PyInstaller build producing one `.exe` with no Python needed on the target machine. Verify the SQLCipher binary is bundled correctly. The performance suite asserting every target in DESIGN.md §5. A user guide with screenshots.
+**Done when:** The `.exe` runs on a clean Windows machine with no Python installed, completes the onboarding path, and meets every performance target.
+**Tests:** Clean-machine smoke test; every performance target asserted.
+**Out of scope:** Installers beyond a single executable; code signing.
+
+---
+
+## Order and parallelism
+
+```
+S01
+ ├─ S02 ─ S03 ─ S04 ──────────────┐
+ ├─ S05 ─ S06 ─ S07 ─ S08 ────────┤
+ └─ S09 ─ S10 ─ S11 ─┬─ S12       │
+                     └─ S13 ─ S14 ─ S15 ─┬─ S16
+                                         ├─ S17  S18
+                        S19 S20 ─ S21    │
+                        S22 S23 S24 ─ S25 ─ S26
+                        S27 ─ S28 ─ S29
+                        S30 ─ S31 ─ S32 ─ S33
+                        S34 ─ S35 ─┬─ S36 ─ S38
+                                   └─ S37
+ S39 ─ S40 ─ S41 ─┬─ S42
+                  ├─ S43  S44 ─ S45  S46
+                  └─ S47  S48  S49
+                     S50  S51  S52 ─ S53 ─ S54
+                     S55  S56
+```
+
+**Can run in parallel from the start:** S02/S03 (core primitives), S05 (crypto), S09 (sniffing).
+These share only S01.
+
+**Can run in parallel after Phase 2:** the whole of Phase 3 (S19–S26) splits cleanly — merchants,
+rules, splits, tags and transfers touch different files.
+
+**Must be sequential:** S13 → S14 → S15, because each consumes the previous one's output shape.
+S39 → S40 → S41, because the UI stack builds upward.
+
+**The critical path** runs S01 → S05 → S06 → S07 → S13 → S14 → S15 → S39 → S40 → S41 → S43. Nothing
+is demonstrable until that chain is complete, so it should be staffed first.
+
+**Highest-risk packages**, worth attention before the schedule depends on them:
+
+| Package | Risk |
+|---|---|
+| S06 | SQLCipher on Windows relies on a community wheels fork. Prove it early. |
+| S12 | PDF table extraction will not work for every statement. Budget for partial success. |
+| S16 | Bank formats drift; templates break. The wizard matters more than the built-ins. |
+| S24 | Transfer matching has real edge cases, and errors here corrupt every report. |
+| S36 | CPI-linked amortization is intricate; verify against a real lender statement. |
+| S44 | The 100,000-row performance target constrains the design — do not discover this late. |
