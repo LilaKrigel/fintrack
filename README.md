@@ -83,11 +83,21 @@ open port that other processes on the machine can try to talk to. A PySide6 desk
 server, no port, no browser and no cross-site anything. There is no network attack surface to
 defend, because there is no network interface at all.
 
-**How the key works.** The passphrase is never stored. It is stretched with Argon2id
-(memory-hard, tuned to about one second on a typical laptop) into a 256-bit key that unlocks
-SQLCipher. Changing the passphrase re-keys the database in place. Backups are encrypted with the
-same key and can optionally be sealed with a separate, written-down recovery key, so an old backup
-stays readable after a passphrase change.
+**How the key works.** The database is encrypted with a random 256-bit *data key* you never see.
+That data key is then wrapped twice over: once with a key stretched from your passphrase by
+Argon2id, and once with a key derived from a written-down recovery key. Your passphrase itself is
+never stored.
+
+This arrangement is what makes three things possible. Changing your passphrase is instant however
+large your database, because only the wrapper is replaced and the data itself is never rewritten.
+A recovery key can exist at all, since two independent wrappers open the same data key. And an old
+backup still opens after a passphrase change, because it was sealed with the data key rather than
+with the passphrase.
+
+The Argon2id cost is **measured on your machine** when the database is created, not fixed in
+advance — a setting that takes a second on a modest laptop takes a fraction of that on a fast one,
+and an attacker is running the fast one. The chosen parameters are stored so they can be raised
+later without breaking existing databases.
 
 ---
 

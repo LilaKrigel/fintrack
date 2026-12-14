@@ -66,6 +66,17 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 1 — Storage
 
 ### S05 — Encryption and key handling
+> **Done.** `fintrack/storage/crypto.py`, 56 tests. Built as **envelope encryption** rather than
+> deriving the SQLCipher key straight from the passphrase: a random data key is wrapped separately
+> by a passphrase-derived key (Argon2id) and by a recovery key (HKDF — 160 random bits need no
+> stretching, and a slow recovery path protects nothing). That is what makes an instant passphrase
+> change, a recovery key, and backups that survive a passphrase change all possible at once.
+> Measured here: calibration picks `time_cost=17` at 256 MiB for 0.97 s; unlocking by recovery key
+> takes 0.0001 s against 0.84 s by passphrase. **Carried into S06:** a `Keyring` serialises to ~440
+> bytes of JSON holding no usable secret, and S06 must decide where it lives. A sidecar file beside
+> the database is the obvious choice, but it means the database is two files that must be backed up
+> together — record whichever way you go, and make the backup format bundle both.
+
 **Depends:** S01
 **Files:** `storage/crypto.py`, `tests/unit/test_crypto.py`
 **Build:** Argon2id derivation from passphrase + per-database salt, tuned to roughly one second on a typical laptop with the parameters stored in the file header so they can be raised later. AES-GCM sealing for backups and encrypted exports. A `recovery key` path that seals the data key independently of the passphrase.
