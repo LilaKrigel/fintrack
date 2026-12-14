@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Packaging
+build/
+dist/
+*.spec
+
+# FinTrack data: never commit anything real
+*.fintrack
+*.fintrack-backup
+*.db
+*.sqlite
+*.sqlite3
+statements/
+my_data/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
