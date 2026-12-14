@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import unicodedata
+from collections.abc import Sequence
 from datetime import date
 from typing import Final
 
@@ -105,3 +106,33 @@ def identity_hash(
         normalise_merchant_key(merchant_raw),
     )
     return hashlib.sha256(_SEPARATOR.join(fields).encode("utf-8")).hexdigest()
+
+
+def assign_occurrence_indexes(hashes: Sequence[str]) -> list[int]:
+    """Within one file, the 1st, 2nd and 3rd identical row get 0, 1 and 2.
+
+    This is the other half of deduplication, and it is what distinguishes two
+    real coffees from one coffee imported twice. Two rows that hash alike
+    inside a single file are two separate purchases: a statement does not list
+    the same charge twice. Two rows that hash alike across *different* files
+    may well be one charge seen twice, and deciding that needs the store
+    (`ingest/dedup.py`).
+
+    Order is file order, and it matters: the index is what makes the row
+    unique in the database, so reading the same file twice has to produce the
+    same indexes in the same places.
+
+        >>> assign_occurrence_indexes(["a", "b", "a", "a"])
+        [0, 0, 1, 2]
+
+    Takes hashes rather than rows so that `core` stays free of the ingest
+    types. The account is already inside the hash, so rows from two accounts
+    never collide here.
+    """
+    seen: dict[str, int] = {}
+    indexes: list[int] = []
+    for value in hashes:
+        index = seen.get(value, 0)
+        indexes.append(index)
+        seen[value] = index + 1
+    return indexes

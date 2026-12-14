@@ -16,6 +16,7 @@ import pytest
 
 from fintrack.core.identity import (
     HASH_VERSION,
+    assign_occurrence_indexes,
     identity_hash,
     normalise_merchant_key,
 )
@@ -189,3 +190,42 @@ def test_control_characters_cannot_survive_normalisation() -> None:
     """The field separator is a control character; one inside a merchant name
     would let a crafted description forge another row's identity."""
     assert "\x1f" not in normalise_merchant_key("CAFE\x1fLANDVER")
+
+
+# ---------------------------------------------------------------------------
+# Occurrence indexes
+# ---------------------------------------------------------------------------
+
+
+def test_identical_rows_are_numbered_in_file_order() -> None:
+    assert assign_occurrence_indexes(["a", "b", "a", "a", "b"]) == [0, 0, 1, 2, 1]
+
+
+def test_rows_that_differ_all_start_at_zero() -> None:
+    assert assign_occurrence_indexes(["a", "b", "c"]) == [0, 0, 0]
+
+
+def test_an_empty_file_numbers_nothing() -> None:
+    assert assign_occurrence_indexes([]) == []
+
+
+def test_numbering_is_stable_across_reads_of_the_same_file() -> None:
+    """The index is part of what makes a row unique in the database, so the
+    same file read twice has to produce the same indexes in the same places -
+    otherwise a re-import would not recognise its own rows."""
+    hashes = ["a", "b", "a", "c", "a", "b"]
+    assert assign_occurrence_indexes(hashes) == assign_occurrence_indexes(hashes)
+
+
+def test_order_is_what_decides_the_numbering() -> None:
+    """Not a property of the hash, a property of the position. Sorting a file
+    before numbering it would renumber rows that were already stored."""
+    assert assign_occurrence_indexes(["a", "b", "a"]) == [0, 0, 1]
+    assert assign_occurrence_indexes(["a", "a", "b"]) == [0, 1, 0]
+
+
+def test_the_count_of_each_index_matches_the_count_of_each_row() -> None:
+    hashes = ["a"] * 5 + ["b"] * 3
+    indexes = assign_occurrence_indexes(hashes)
+    assert sorted(indexes) == [0, 0, 1, 1, 2, 2, 3, 4]
+    assert len(set(zip(hashes, indexes, strict=True))) == len(hashes)

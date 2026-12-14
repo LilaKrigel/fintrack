@@ -904,6 +904,19 @@ class TransactionRepository(_Repository):
         ).fetchone()
         return row is not None
 
+    def occurrence_count(self, account_id: int, identity_hash: str) -> int:
+        """How many rows with this identity are stored.
+
+        Deliberately not `max_occurrence_index() + 1`: deleting one of three
+        identical charges leaves a gap, and deduplication needs the number of
+        rows that are actually there (work package S14).
+        """
+        row = self._db.execute(
+            "SELECT COUNT(*) FROM txn WHERE account_id = ? AND identity_hash = ?",
+            (account_id, identity_hash),
+        ).fetchone()
+        return int(row[0])
+
     def max_occurrence_index(self, account_id: int, identity_hash: str) -> int | None:
         row = self._db.execute(
             "SELECT MAX(occurrence_index) FROM txn WHERE account_id = ? AND identity_hash = ?",

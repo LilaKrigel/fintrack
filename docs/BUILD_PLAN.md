@@ -242,6 +242,34 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Deduplication, categorisation.
 
 ### S14 — Deduplication
+> **Done.** `ingest/dedup.py`, `core/identity.py` (`assign_occurrence_indexes`),
+> `storage/repositories.py` (`occurrence_count`), 64 tests. All four acceptance cases pass,
+> and each is written as the situation a real import produces rather than as a unit of code.
+>
+> **The third verdict earns its place.** The plan called it "same hash but ambiguous
+> occurrence count", and the concrete case is: two identical ₪14 coffees are stored, a later
+> statement lists one. Nothing in the data says whether that is one of the two already there
+> or a third coffee on the same day. The row is held for the user rather than guessed at. The
+> control test matters as much as the case — asking must *not* fire when the file lists as
+> many repeats as are stored, or it would fire on every re-import of any statement containing
+> a repeated charge, which is most of them.
+>
+> **Classification needs two passes**, which the plan did not anticipate. The
+> restated-description check ("same day, same amount, different text") has to know which
+> stored rows an exact match in the same file already explains, or every import would flag
+> rows it had just recognised. An unexplained stored row is also consumed once, so three new
+> charges of the same shape against one stale stored row ask one question rather than three.
+>
+> **Two things found by building it.** `occurrence_count` had to be added to the repository:
+> `max_occurrence_index() + 1` is not a count, and deleting one of three identical charges
+> leaves a gap. Using the index would have silently refused to re-import a row the user had
+> deliberately deleted — there is now a test for exactly that. And the DESIGN.md signature
+> `assign_occurrence_indexes(rows: Sequence[RawRow])` would have put an `ingest` type inside
+> `core`; it takes hashes, which is enough because the account is already inside the hash.
+>
+> The verdict logic was checked by mutation rather than by reading it: removing each of the
+> three guards in turn makes exactly one test fail, and the right one.
+
 **Depends:** S13
 **Files:** `core/identity.py`, `ingest/dedup.py`, `tests/unit/test_dedup.py`
 **Build:** `identity_hash` over normalised date, amount, merchant and account. `assign_occurrence_indexes` so the first, second and third identical rows within a file get 0, 1, 2. Classify each incoming row against what is already stored: **new**, **certain duplicate**, or **needs review** (same hash but ambiguous occurrence count).
