@@ -50,12 +50,27 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
 
+      # Three attempts, because this step has failed on a commit whose
+      # tests were fine: a runner's package mirror times out now and
+      # then, and a red build that says nothing about the code costs
+      # more than the sleep does.
       - name: Qt runtime libraries (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 \
-            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+          packages="libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0"
+          for attempt in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install -y $packages; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::apt attempt $attempt failed, retrying"
+              sleep $((attempt * 15))
+            fi
+          done
+          echo "::error::apt-get failed three times. That is the runner package"
+          echo "::error::mirror rather than this project - re-run the job."
+          exit 1
 
       - name: Install
         run: |
