@@ -142,6 +142,23 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Business logic — repositories store and fetch, nothing more.
 
 ### S08 — Audit log and undo
+> **Done** (as the dependency S15 could not be built without). `storage/audit.py`,
+> migration `003_audit_undo.sql`, 26 tests. The journal stores the whole row as it was and as
+> it became, not a diff: replaying a diff needs the row to still be as the diff assumed, and
+> writing back a remembered row does not. A statement balance is not worth being clever about.
+>
+> **Three rules the tests enforce.** A change is undone *once* — undoing a delete re-inserts
+> the row, and doing that twice would add a second copy, so migration 003 adds an `undone`
+> column and a marked entry is refused. The journal is not itself undoable, and an undo writes
+> no new entry; the mark is the record. And undoing an import deletes the rows it brought in:
+> `txn.import_id` is `ON DELETE SET NULL`, which is right for the schema — an old batch record
+> deleted years later must not take someone's ledger with it — and exactly wrong for undo,
+> which means "take those rows back out". Undo therefore deletes dependents explicitly.
+>
+> **A table name cannot be a bound parameter**, so the two places that interpolate one check
+> it against a plain-identifier pattern *and* against `sqlite_master` first. There is a test
+> that `txn; DROP TABLE txn` is refused.
+
 **Depends:** S07
 **Files:** `storage/audit.py`, `tests/unit/test_audit.py`
 **Build:** Every write records action, entity, before and after state, and whether the source was the user or an automatic process. An undo journal that can reverse a single change or a whole batch (an import, a bulk re-categorisation).
@@ -191,6 +208,19 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The built-in bank templates (S16) and the mapping UI (S43).
 
 ### S11 — Tabular readers
+> **Part done** (the CSV reader, built as S15's dependency). `ingest/readers/csv_reader.py`
+> and `ingest/readers/base.py`, 36 tests. XLSX, true XLS and HTML-as-XLS are still to come,
+> and the pipeline names the work package in its error rather than failing vaguely.
+>
+> Two decisions worth keeping. **Row numbers count physical lines**, not records: a quoted
+> cell may contain a newline, so the fourth record can begin on the sixth line, and a problem
+> reported as "row 47" has to be findable at row 47. And **which rows are data is decided in
+> `base.py`, not in each reader** — every format carries the same junk, and four readers
+> solving it four times would be four chances to solve it differently. Finding the header
+> without a template is part of that: the widest row in the first twenty that is not itself
+> made of numbers, because the junk above a header is narrow and the first *data* row is
+> exactly as wide as the header.
+
 **Depends:** S09, S10
 **Files:** `ingest/readers/{csv,xlsx,xls,html_xls}.py`, `ingest/readers/base.py`, `tests/unit/test_readers.py`
 **Build:** Each reader turns a file plus a template into `list[RawRow]` — ordered cells as strings, with the source row number preserved. Handle junk header rows, merged cells, trailing totals, and blank separator rows. `html_xls` uses `lxml` via `pandas.read_html`.
@@ -278,6 +308,35 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The review UI.
 
 ### S15 — Import pipeline
+> **Done.** `ingest/pipeline.py`, `services/import_service.py`, `ingest/readers/csv_reader.py`,
+> `storage/audit.py`, 101 tests (27 of them the end-to-end integration suite). Both promises
+> hold: a preview writes nothing, asserted by hashing the database file *and* comparing every
+> table row by row before and after; a commit is all or nothing, asserted by breaking the
+> write between the rows landing and the batch being marked committed and requiring the
+> database to be unchanged.
+>
+> **The dependency closure was S08 and the CSV reader.** Neither existed, and neither could be
+> faked: without the journal there is nothing to undo an import with, and without a reader
+> there is no file to import. Both are recorded above.
+>
+> **The performance target was missed by a factor of three and the cause was real.**
+> Classifying 5,000 new rows against a ledger of 5,000 asks "does anything stored resemble
+> this" 5,000 times, because every row misses the exact-identity check and goes on to the
+> second pass. One query per row took **10.2 s** against a 3 s budget. Every row of a file
+> falls inside the span of its own dates, and so does everything that could match it, so the
+> index now takes a window — one query for the range — and the same work takes **0.16 s**. The
+> test that matters is not the timing one: it is the test that classifying the same file both
+> ways produces the same verdicts with the same reasons in the same order.
+>
+> **A commit that writes nothing is still recorded.** Re-importing an unchanged statement adds
+> no rows, and recording the batch anyway is what lets the next preview say "you have imported
+> this file before" — by content hash, so `statement (1).csv` is caught too.
+>
+> Seven guards were checked by breaking them one at a time and confirming the right test
+> failed. One did not: the first byte-order-mark test passed with the strip removed, because
+> detection reports `utf-8-sig` and the mark never reached the code under test. The test was
+> testing the wrong layer. Two tests replace it, and both fail when the guard goes.
+
 **Depends:** S07, S08, S14
 **Files:** `ingest/pipeline.py`, `services/import_service.py`, `tests/integration/test_import.py`
 **Build:** `preview()` runs sniff → template → read → normalize → dedup → reconcile and returns a classified result **writing nothing**. `commit()` writes atomically within one database transaction and records an `import_batch` for undo. Progress callback and cancellation throughout.

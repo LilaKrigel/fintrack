@@ -177,7 +177,7 @@ any standard tool opens it. Note that such a tool needs the *key*, not the passp
 | `cpi_index` | Index values for linked tracks | `as_of, value` |
 | `import_batch` | One file import, the unit of undo | `id, file_name, file_hash, template_id, imported_at, row_count, committed` |
 | `attachment` | Receipt stored encrypted | `id, transaction_id, filename, mime, blob` |
-| `audit_log` | Every change, user or automatic | `id, at, action, entity, entity_id, before_json, after_json, source` |
+| `audit_log` | Every change, user or automatic | `id, at, action, entity, entity_id, before_json, after_json, source, batch_id, undone` |
 | `setting` | Key/value app settings | `key, value` |
 
 ### Invariants the schema and code must hold
@@ -273,14 +273,53 @@ def find_transfers(txns: Sequence[Transaction], *, window_days: int = 4) -> list
 ```python
 # ingest/pipeline.py
 def preview(
-    path: Path, *, template: Template | None = None, existing: ExistingIndex
+    path: Path,
+    *,
+    existing: ExistingIndex,
+    account_id: int,
+    template: Template | None = None,
+    registry: TemplateRegistry | None = None,
+    account_ref: str | None = None,
+    charge_day: int | None = None,
+    cutoff_days: int = 0,
+    progress: Progress | None = None,
+    cancel: threading.Event | None = None,
 ) -> ImportPreview:
     """Reads NOTHING into the database. Returns rows classified as
-    new / duplicate / needs-review / unparseable, plus the reconciliation result."""
+    new / duplicate / needs-review, plus the rows that would not parse.
+
+    The account is not optional: identity hashes are computed against it, and
+    its billing day is what turns a card file's single date into two."""
 
 
-def commit(preview: ImportPreview, repo: Repositories) -> ImportBatch:
-    """Atomic. Either the whole file lands or none of it does."""
+def commit(
+    preview: ImportPreview,
+    repos: Repositories,
+    *,
+    source: AuditSource = AuditSource.USER,
+) -> ImportBatch:
+    """Atomic. Either the whole file lands or none of it does. Writes the
+    import record first so every row can carry its import_id, which is what
+    makes undo one delete rather than a search."""
+
+
+def undo(batch_id: int, repos: Repositories) -> int:
+    """Through the journal, so an import undone is recorded as undone."""
+```
+
+```python
+# ingest/dedup.py
+class ExistingIndex(Protocol):
+    def contains(self, account_id: int, identity_hash: str, occurrence_index: int) -> bool: ...
+    def occurrences(self, account_id: int, identity_hash: str) -> int: ...
+    def resemblances(self, account_id: int, day: date, amount: Money) -> Sequence[StoredRow]: ...
+    def window(self, account_id: int, start: date, end: date) -> ExistingIndex:
+        """A declaration that every question after this is about that account
+        and that range, so a database-backed index can answer from one query
+        instead of one per row. Everything that could match an incoming file
+        is inside the window: the identity hash contains the purchase date,
+        and so does resemblance. Measured at 10.2 s against 0.16 s on a
+        5,000-row file (work package S15)."""
 ```
 
 Every service method that can run long takes an optional

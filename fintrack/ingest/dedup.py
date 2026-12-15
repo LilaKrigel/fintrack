@@ -35,12 +35,17 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 from fintrack.core.dates import Period
 from fintrack.core.identity import assign_occurrence_indexes
 from fintrack.core.models import Transaction
 from fintrack.core.money import Money
+
+WINDOW_LIMIT: Final = 50_000
+"""How many stored rows a date-range window may hold before a database-backed
+index gives up on loading it and goes back to asking per row. Both paths give
+the same answers; this one is a trade of memory for queries."""
 
 
 class Verdict(StrEnum):
@@ -114,6 +119,20 @@ class ExistingIndex(Protocol):
         """
         ...
 
+    def window(self, account_id: int, start: date, end: date) -> ExistingIndex:
+        """An index for one account over one span of purchase dates.
+
+        A declaration by the caller: every question after this is about that
+        account and that range, so an index backed by a database may answer
+        them from one query instead of one per row. Everything that could
+        match an incoming file is inside the window by definition - the
+        identity hash contains the purchase date, and so does resemblance.
+
+        Returning `self` is always correct and is what the in-memory
+        implementations do.
+        """
+        ...
+
 
 # ---------------------------------------------------------------------------
 # Two implementations
@@ -133,6 +152,9 @@ class EmptyIndex:
         self, account_id: int, purchase_date: date, amount: Money
     ) -> Sequence[StoredRow]:
         return ()
+
+    def window(self, account_id: int, start: date, end: date) -> ExistingIndex:
+        return self
 
 
 class InMemoryIndex:
@@ -169,6 +191,9 @@ class InMemoryIndex:
         self, account_id: int, purchase_date: date, amount: Money
     ) -> Sequence[StoredRow]:
         return tuple(self._by_shape.get((account_id, purchase_date.isoformat(), amount.agorot), ()))
+
+    def window(self, account_id: int, start: date, end: date) -> ExistingIndex:
+        return self
 
     def __len__(self) -> int:
         return len(self._slots)
@@ -208,6 +233,35 @@ class RepositoryIndex:
             limit=50,
         )
         return tuple(StoredRow.of(t) for t in found)
+
+    def window(self, account_id: int, start: date, end: date) -> ExistingIndex:
+        """Load the whole affected range at once, if it is small enough.
+
+        Measured, not guessed. Classifying 5,000 new rows against a ledger of
+        5,000 asks `resemblances` 5,000 times, because every row misses the
+        exact-identity check and goes on to the second pass. One query per row
+        took **10.2 seconds** against a 3-second budget; one query for the
+        range takes a fraction of a second, and the rows that come back are
+        exactly the ones those 5,000 queries would have returned between them.
+
+        Beyond `WINDOW_LIMIT` rows the window is not loaded and the per-row
+        queries stand. A file spanning five years of a busy account would
+        otherwise pull the ledger into memory to save time it does not need
+        saving - and the per-row path is correct, only slower.
+        """
+        from fintrack.storage.repositories import TransactionFilter
+
+        criteria = TransactionFilter(
+            account_ids=(account_id,),
+            period=Period(start=start, end=end),
+            date_basis="purchase",
+        )
+        held = self._repo.count(criteria)
+        if held > WINDOW_LIMIT:
+            return self
+        if held == 0:
+            return EmptyIndex()
+        return InMemoryIndex.of(self._repo.page(criteria, limit=held))
 
 
 # ---------------------------------------------------------------------------

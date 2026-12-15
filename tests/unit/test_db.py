@@ -431,12 +431,19 @@ def test_describe_reports_without_unlocking(db_path: Path) -> None:
 
 def test_an_existing_database_upgrades_to_a_new_migration(database: Database) -> None:
     """New migrations must reach databases that already exist, not just new
-    ones. Simulated by winding version 002 back off an open database."""
-    conn = database.connection()
-    assert latest_version() >= 2, "this test needs at least two migrations"
+    ones. Simulated by winding everything after 001 back off an open database.
 
-    conn.execute("DROP INDEX IF EXISTS idx_txn_charge_date")
-    conn.execute("DROP INDEX IF EXISTS idx_txn_amount")
+    Every new migration adds a line below. That is on purpose: undoing a
+    migration by hand is the only way to prove the forward path really runs
+    against an old database rather than only against a fresh one, and a line
+    someone has to add is a line someone has to think about.
+    """
+    conn = database.connection()
+    assert latest_version() >= 3, "this test needs at least three migrations"
+
+    conn.execute("DROP INDEX IF EXISTS idx_txn_charge_date")  # 002
+    conn.execute("DROP INDEX IF EXISTS idx_txn_amount")  # 002
+    conn.execute("ALTER TABLE audit_log DROP COLUMN undone")  # 003
     conn.execute("PRAGMA user_version = 1")
 
     applied = apply_migrations(conn)
@@ -448,3 +455,5 @@ def test_an_existing_database_upgrades_to_a_new_migration(database: Database) ->
     }
     assert "idx_txn_charge_date" in indexes
     assert "idx_txn_amount" in indexes
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(audit_log)")}
+    assert "undone" in columns

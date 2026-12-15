@@ -52,6 +52,7 @@ from fintrack.core.models import (
     TransactionStatus,
 )
 from fintrack.core.money import Money
+from fintrack.storage.audit import AuditLog
 
 DateBasis = Literal["charge", "purchase"]
 
@@ -797,6 +798,17 @@ class TransactionRepository(_Repository):
         cursor = self._db.execute("DELETE FROM txn WHERE import_id = ?", (import_id,))
         return int(cursor.rowcount)
 
+    def count_by_import(self, import_id: int) -> int:
+        """How many rows one import put in the ledger.
+
+        Asked before an undo, so that the result can say how many rows went
+        rather than "done" (work package S15).
+        """
+        row = self._db.execute(
+            "SELECT COUNT(*) FROM txn WHERE import_id = ?", (import_id,)
+        ).fetchone()
+        return int(row[0])
+
     # -- reading -----------------------------------------------------------
 
     def get(self, transaction_id: int) -> Transaction:
@@ -946,6 +958,10 @@ class Repositories:
     budgets: BudgetRepository = field(init=False)
     imports: ImportRepository = field(init=False)
     transactions: TransactionRepository = field(init=False)
+    audit: AuditLog = field(init=False)
+    """The journal (work package S08). It sits here rather than beside the
+    repositories' callers so that a write and the record of it go through one
+    object and therefore one transaction."""
 
     def __init__(self, database: Any) -> None:
         self._database = database
@@ -959,6 +975,7 @@ class Repositories:
         self.budgets = BudgetRepository(connect)
         self.imports = ImportRepository(connect)
         self.transactions = TransactionRepository(connect)
+        self.audit = AuditLog(connect)
 
     @property
     def connection(self) -> Any:

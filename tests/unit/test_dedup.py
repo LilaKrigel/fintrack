@@ -513,3 +513,76 @@ def test_a_stored_row_knows_what_makes_it_unique() -> None:
 def test_a_classified_row_without_a_source_row_still_reads() -> None:
     bare = Classified(txn(20, "AROMA", "-14.00", source_row=1), Verdict.NEW, "because")
     assert "because" in str(bare)
+
+
+# ---------------------------------------------------------------------------
+# The window: one query instead of one per row (work package S15)
+# ---------------------------------------------------------------------------
+
+
+def test_an_in_memory_index_is_already_its_own_window() -> None:
+    index = InMemoryIndex.of([txn(20, "AROMA", "-14.00")])
+    assert index.window(ACCOUNT, date(2026, 11, 1), date(2026, 11, 30)) is index
+    empty = EmptyIndex()
+    assert empty.window(ACCOUNT, date(2026, 11, 1), date(2026, 11, 30)) is empty
+
+
+def test_the_window_gives_exactly_the_same_verdicts(repos: Repositories) -> None:
+    """The point of the window is speed, so the test that matters is that it
+    changes nothing else. Classifying the same file both ways has to produce
+    the same verdicts, with the same reasons, in the same order."""
+    account = repos.accounts.add(
+        Account(name="Visa", kind=AccountKind.CARD, opening_date=date(2026, 1, 1), charge_day=10)
+    )
+    assert account.id is not None
+    stored = [
+        txn(20, "AROMA", "-14.00", account_id=account.id, source_row=1),
+        txn(20, "AROMA", "-14.00", account_id=account.id, source_row=2),
+        txn(21, "SUPER PHARM 042", "-142.90", account_id=account.id, source_row=3),
+    ]
+    repos.transactions.add_many(classify(stored, EmptyIndex()).to_import)
+
+    incoming = [
+        txn(20, "AROMA", "-14.00", account_id=account.id, source_row=1),
+        txn(21, "SUPERPHARM REHOVOT", "-142.90", account_id=account.id, source_row=2),
+        txn(22, "RAMI LEVY", "-212.40", account_id=account.id, source_row=3),
+    ]
+    per_row = classify(incoming, RepositoryIndex(repos.transactions))
+    windowed = classify(
+        incoming,
+        RepositoryIndex(repos.transactions).window(
+            account.id, date(2026, 11, 20), date(2026, 11, 22)
+        ),
+    )
+
+    assert verdicts(windowed) == verdicts(per_row)
+    assert [r.reason for r in windowed.rows] == [r.reason for r in per_row.rows]
+
+
+def test_a_window_over_an_empty_range_knows_there_is_nothing(repos: Repositories) -> None:
+    account = repos.accounts.add(
+        Account(name="Visa", kind=AccountKind.CARD, opening_date=date(2026, 1, 1), charge_day=10)
+    )
+    assert account.id is not None
+    index = RepositoryIndex(repos.transactions).window(
+        account.id, date(2020, 1, 1), date(2020, 12, 31)
+    )
+    assert isinstance(index, EmptyIndex)
+
+
+def test_too_large_a_window_falls_back_to_asking_per_row(
+    repos: Repositories, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both paths are correct; only one of them is a trade of memory for
+    queries, and past a point it stops being a good trade."""
+    account = repos.accounts.add(
+        Account(name="Visa", kind=AccountKind.CARD, opening_date=date(2026, 1, 1), charge_day=10)
+    )
+    assert account.id is not None
+    repos.transactions.add_many(
+        classify([txn(20, "AROMA", "-14.00", account_id=account.id)], EmptyIndex()).to_import
+    )
+    monkeypatch.setattr("fintrack.ingest.dedup.WINDOW_LIMIT", 0)
+
+    index = RepositoryIndex(repos.transactions)
+    assert index.window(account.id, date(2026, 1, 1), date(2026, 12, 31)) is index
