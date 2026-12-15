@@ -23,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fintrack.core.models import ImportBatch
+from fintrack.ingest.banks import shipped_templates
 from fintrack.ingest.dedup import RepositoryIndex
 from fintrack.ingest.pipeline import (
     ImportPreview,
@@ -46,8 +47,14 @@ class ImportService:
     """Everything the import wizard needs, and nothing it does not."""
 
     def __init__(self, repos: Repositories, templates: TemplateRegistry | None = None) -> None:
+        """Without a registry, the templates that ship with FinTrack.
+
+        Passing one is how the tests pin behaviour to a known set, and how
+        the mapping wizard will offer a user's own templates alongside the
+        shipped ones later.
+        """
         self._repos = repos
-        self._templates = templates if templates is not None else TemplateRegistry()
+        self._templates = templates if templates is not None else shipped_templates()
 
     @property
     def templates(self) -> TemplateRegistry:

@@ -21,7 +21,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Final
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any, Final
 
 from fintrack.ingest.templates import Template
 
@@ -86,6 +88,67 @@ class RawRow:
     def filled(self) -> int:
         """How many cells actually hold something."""
         return sum(1 for cell in self.cells if cell.strip())
+
+
+def render_cell(value: Any, index: int, template: Template | None = None) -> str:
+    """One spreadsheet cell, as the string the template is expecting.
+
+    CSV and HTML hand us text and this is never needed. A spreadsheet does
+    not: the same column arrives as `datetime(2026, 11, 3)` from one export
+    and `"03/11/2026"` from another, depending on whether whoever built the
+    file formatted the column as a date.
+
+    A typed date cell is the easy case *and* the one most likely to be got
+    wrong. There is no ambiguity in it - no question of which number is the
+    day - so it is rendered in the format that column's parser already
+    expects, and the file's own text and the spreadsheet's typed value end up
+    taking exactly the same path through normalisation. Rendering it as ISO
+    instead would mean normalisation had to accept two formats per column and
+    decide between them, which is the guessing this project does not do.
+
+    Any other column holding a date is rendered ISO, because nothing is going
+    to parse it as a date anyway and ISO is the least surprising thing to see
+    in a note.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        # Before int: in Python a bool *is* an int, and "True" is a better
+        # rendering of a tick box than "1".
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, datetime | date):
+        return _render_date(value, index, template)
+    if isinstance(value, float):
+        return _render_float(value)
+    if isinstance(value, int | Decimal):
+        return str(value)
+    return str(value)
+
+
+def _render_date(value: datetime | date, index: int, template: Template | None) -> str:
+    moment = value.date() if isinstance(value, datetime) else value
+    if template is not None:
+        columns = template.columns
+        if index == columns.charge_date and template.charge_date_format:
+            return moment.strftime(template.charge_date_format)
+        if index in (columns.purchase_date, columns.charge_date):
+            return moment.strftime(template.date_format)
+    return moment.isoformat()
+
+
+def _render_float(value: float) -> str:
+    """A number as a person would have typed it.
+
+    `str()` is not good enough. A spreadsheet holding 1234.56 can hand back
+    1234.5600000000001, and `str()` of a whole number gives `1234.0`, which
+    is not what the file said. Fixed point, then trimmed.
+    """
+    if value != value or value in (float("inf"), float("-inf")):  # NaN or infinity
+        return ""
+    text = f"{value:.10f}".rstrip("0").rstrip(".")
+    return text if text not in ("", "-") else "0"
 
 
 def looks_numeric(text: str) -> bool:

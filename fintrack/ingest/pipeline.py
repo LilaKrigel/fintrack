@@ -36,6 +36,9 @@ from fintrack.ingest.dedup import Classified, ExistingIndex, Verdict, classify
 from fintrack.ingest.normalize import NormalisationResult, RowProblem, normalise
 from fintrack.ingest.readers.base import RawRow, find_header, select_data_rows
 from fintrack.ingest.readers.csv_reader import read_csv
+from fintrack.ingest.readers.html_xls import read_html_xls
+from fintrack.ingest.readers.xls import read_xls
+from fintrack.ingest.readers.xlsx import read_xlsx
 from fintrack.ingest.sniff import FileFormat, Sniffed, sniff
 from fintrack.ingest.templates import FileFingerprint, MatchResult, Template, TemplateRegistry
 from fintrack.storage.audit import AuditSource
@@ -58,10 +61,17 @@ enough that a click feels instant, rarely enough not to matter."""
 
 _READERS: Final[dict[FileFormat, Callable[..., list[RawRow]]]] = {
     FileFormat.CSV: read_csv,
+    FileFormat.XLSX: read_xlsx,
+    FileFormat.XLS: read_xls,
+    FileFormat.HTML: read_html_xls,
 }
-"""The formats that can be read today. XLSX, true XLS and HTML-as-XLS are
-work package S11, and PDF is S12; until then this map is what makes the gap
-an explicit, named error instead of a confusing empty result."""
+"""Which reader a file goes to, decided by what `sniff.py` found in its first
+bytes and never by its name. The HTML entry is the one that earns its keep:
+an Israeli bank's `transactions.xls` is routinely an HTML table, and it lands
+here rather than in the legacy-spreadsheet reader that would reject it.
+
+PDF is work package S12, and until then its absence from this map is what
+makes the gap an explicit, named error instead of an empty result."""
 
 
 class PipelineError(Exception):
@@ -374,14 +384,12 @@ def _narrowed(
 def _cannot_read(sniffed: Sniffed) -> str:
     """Say what the file is and which work package will read it."""
     where = {
-        FileFormat.XLSX: "spreadsheets arrive in work package S11",
-        FileFormat.XLS: "spreadsheets arrive in work package S11",
-        FileFormat.HTML: (
-            "this is an HTML table, which is what several Israeli banks serve "
-            "under an .xls name; reading those arrives in work package S11"
-        ),
         FileFormat.PDF: "PDF statements arrive in work package S12",
-    }.get(sniffed.file_format, "FinTrack does not recognise this as a statement")
+    }.get(
+        sniffed.file_format,
+        "FinTrack does not recognise this as a statement. It reads CSV, "
+        "Excel workbooks, and the HTML tables some banks name .xls",
+    )
     return f"{sniffed.name or 'this file'} is {sniffed.file_format}: {where}"
 
 

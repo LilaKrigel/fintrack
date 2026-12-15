@@ -208,18 +208,29 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The built-in bank templates (S16) and the mapping UI (S43).
 
 ### S11 — Tabular readers
-> **Part done** (the CSV reader, built as S15's dependency). `ingest/readers/csv_reader.py`
-> and `ingest/readers/base.py`, 36 tests. XLSX, true XLS and HTML-as-XLS are still to come,
-> and the pipeline names the work package in its error rather than failing vaguely.
+> **Done.** `ingest/readers/{csv_reader,xlsx,xls,html_xls}.py`, `ingest/readers/base.py`,
+> 36 tests. The acceptance criterion is one test and the rest support it: the same ledger
+> written as CSV, as a workbook and as an HTML table reads back as identical rows, which is
+> what lets the normalisation tests cover formats they never open.
 >
-> Two decisions worth keeping. **Row numbers count physical lines**, not records: a quoted
-> cell may contain a newline, so the fourth record can begin on the sixth line, and a problem
-> reported as "row 47" has to be findable at row 47. And **which rows are data is decided in
-> `base.py`, not in each reader** — every format carries the same junk, and four readers
-> solving it four times would be four chances to solve it differently. Finding the header
-> without a template is part of that: the widest row in the first twenty that is not itself
-> made of numbers, because the junk above a header is narrow and the first *data* row is
-> exactly as wide as the header.
+> **The HTML reader does not use pandas**, which the plan called for. `pandas.read_html`
+> infers types: it returns `42.9` for a cell the file wrote as `42.90`, `NaN` for an empty
+> one, and a date for anything that looks like one — and the whole design rests on the reader
+> passing the file's own text through untouched so the template decides what it means. lxml
+> directly, and the innermost table wins, because these files wrap the data in layout tables.
+>
+> **A typed date cell is rendered in the template's own format**, not ISO. There is no
+> ambiguity in a real date cell — no question of which number is the day — so rendering it the
+> way that column's parser already expects means the file's text and the spreadsheet's typed
+> value take exactly the same path afterwards. ISO would have meant normalisation accepting
+> two formats per column and choosing, which is the guessing this project does not do.
+>
+> **One honest gap.** Genuine legacy `.xls` has a reader but no fixture: `xlrd` reads that
+> format and nothing in these dependencies writes it, so there is no way to build one here.
+> The conversion this project owns is tested against a stand-in workbook — including the
+> 1900-versus-1904 date epoch, where reading the wrong flag silently shifts every date by four
+> years — and `xlrd` itself is not. Closing it needs either `xlwt` as a dev dependency or one
+> real `.xls` export dropped into the fixtures.
 
 **Depends:** S09, S10
 **Files:** `ingest/readers/{csv,xlsx,xls,html_xls}.py`, `ingest/readers/base.py`, `tests/unit/test_readers.py`
@@ -353,6 +364,38 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The wizard UI.
 
 ### S16 — Bank templates and fixtures
+> **Done.** `ingest/banks/*.json` (eight), `tests/fixtures/statements/` (eight),
+> `tools/anonymise_statement.py`, 80 tests. Every fixture is read as a real file through the
+> real chain — content sniffing picks the reader, the registry picks the template — and
+> imports to exactly the rows a person reading the file would write down.
+>
+> **The layouts are modelled, not measured.** There is no public source for these exports'
+> exact column headers, and no real statements to work from, so each template is built from
+> what is publicly described and says so in its own `notes` and in `banks/__init__.py`. The
+> matching rules absorb some of that: 60% of a header signature plus a clear margin over the
+> runner-up, so an export whose wording differs in a cell or two still matches. What the tests
+> guarantee today is that the chain holds and that any change to it is caught by name; what
+> they cannot guarantee is that Leumi's November export looks like `leumi_current.xls`. The
+> first real file of each is what turns a modelled template into a measured one, and
+> correcting the JSON is then the whole of the work.
+>
+> **`statements/` was in .gitignore**, added when the rule was "never commit anything real" —
+> and it covered exactly the directory this package needs. The ignore still holds everywhere
+> else; the fixtures directory is excepted, and the guard there is now a test rather than a
+> rule: every committed fixture is scanned for anything shaped like an account number, an
+> IBAN or an email address, including inside the workbooks' XML.
+>
+> **The anonymiser scales every amount by one factor**, which was not in the plan and matters:
+> a constant factor preserves the arithmetic inside the file, so balances still follow from
+> rows and the result can be used to test reconciliation later. It also leaves the header row
+> alone outright, keeps the junk above it word for word, and never touches a date — those are
+> structure, and a template is written against them.
+>
+> Six guards were checked by breaking them. Two survived the first attempt: one because the
+> mutation was too weak to create a real tie between two templates, and one because the header
+> row turned out to be protected twice over. A test now pins the guard that was doing nothing
+> visible.
+
 **Depends:** S10, S11
 **Files:** `ingest/banks/*.json`, `tests/fixtures/statements/`, `tools/anonymise_statement.py`, `tests/unit/test_bank_templates.py`
 **Build:** Templates for Leumi, Hapoalim, Discount, Mizrahi-Tefahot, Isracard, Cal, Max and Amex Israel. An anonymisation tool that replaces names, card numbers and amounts while preserving encoding, structure, header junk and date format. One fixture per institution with a known-correct expected result.

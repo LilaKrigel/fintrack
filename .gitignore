@@ -24,6 +24,16 @@ dist/
 statements/
 my_data/
 
+# The one exception, and it is a narrow one: the invented fixtures in
+# tests/fixtures/statements. The rule above exists so that a folder of real
+# downloads can never be committed by accident, and it still does that
+# everywhere else. Here the guard is not the ignore file but a test -
+# tests/unit/test_bank_templates.py scans every committed fixture for
+# anything shaped like an account number, an IBAN or an email address, and
+# fails if it finds one. Put a real statement here and the suite says so.
+!tests/fixtures/statements/
+!tests/fixtures/statements/**
+
 # Editors / OS
 .vscode/
 .idea/

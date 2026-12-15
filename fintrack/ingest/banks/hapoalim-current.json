@@ -1,0 +1,57 @@
+{
+  "columns": {
+    "balance": 6,
+    "charge_date": 1,
+    "credit": 5,
+    "debit": 4,
+    "merchant": 2,
+    "purchase_date": 0,
+    "reference": 3
+  },
+  "credit_markers": [
+    "זכות",
+    "זיכוי",
+    "הפקדה",
+    "credit",
+    "deposit",
+    "c"
+  ],
+  "currency": "ILS",
+  "date_format": "%d/%m/%Y",
+  "debit_markers": [
+    "חובה",
+    "חיוב",
+    "משיכה",
+    "debit",
+    "withdrawal",
+    "d",
+    "w"
+  ],
+  "decimal_sep": ".",
+  "drop_row_markers": [
+    "סה\"כ",
+    "יתרת פתיחה",
+    "יתרת סגירה",
+    "סך הכל"
+  ],
+  "expense_is_negative": true,
+  "file_format": "xlsx",
+  "header_row": 3,
+  "header_signature": [
+    "תאריך",
+    "תאריך ערך",
+    "תיאור פעולה",
+    "אסמכתא",
+    "חובה",
+    "זכות",
+    "יתרה"
+  ],
+  "id": "hapoalim-current",
+  "institution": "Bank Hapoalim",
+  "name": "בנק הפועלים — עובר ושב",
+  "notes": "Three rows of branch details sit above the header. Column layout modelled on this institution's export rather than taken from a file in hand. Header matching needs 60% of the signature, so a real export whose wording differs in a cell or two still matches - but the first real file should be used to correct this, and tests/fixtures/statements holds only invented data.",
+  "sign": "debit_credit",
+  "skip_rows": 0,
+  "skip_trailing_rows": 0,
+  "thousands_sep": ","
+}

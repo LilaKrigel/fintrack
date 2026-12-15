@@ -1,0 +1,57 @@
+{
+  "columns": {
+    "balance": 5,
+    "credit": 4,
+    "debit": 3,
+    "merchant": 1,
+    "purchase_date": 0,
+    "reference": 2
+  },
+  "credit_markers": [
+    "זכות",
+    "זיכוי",
+    "הפקדה",
+    "credit",
+    "deposit",
+    "c"
+  ],
+  "currency": "ILS",
+  "date_format": "%d/%m/%Y",
+  "debit_markers": [
+    "חובה",
+    "חיוב",
+    "משיכה",
+    "debit",
+    "withdrawal",
+    "d",
+    "w"
+  ],
+  "decimal_sep": ".",
+  "delimiter": ",",
+  "drop_row_markers": [
+    "סה\"כ",
+    "יתרת פתיחה",
+    "יתרת סגירה",
+    "סך הכל"
+  ],
+  "encoding": "cp1255",
+  "expense_is_negative": true,
+  "file_format": "csv",
+  "header_row": 0,
+  "header_signature": [
+    "תאריך",
+    "תיאור",
+    "אסמכתא",
+    "חובה",
+    "זכות",
+    "יתרה"
+  ],
+  "id": "discount-current",
+  "institution": "Israel Discount Bank",
+  "name": "בנק דיסקונט — עובר ושב",
+  "notes": "One date per row, so purchase and charge dates are the same. Column layout modelled on this institution's export rather than taken from a file in hand. Header matching needs 60% of the signature, so a real export whose wording differs in a cell or two still matches - but the first real file should be used to correct this, and tests/fixtures/statements holds only invented data.",
+  "sign": "debit_credit",
+  "skip_rows": 0,
+  "skip_trailing_rows": 0,
+  "thousands_sep": ","
+}

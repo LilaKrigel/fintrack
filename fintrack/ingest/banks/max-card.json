@@ -1,0 +1,56 @@
+{
+  "columns": {
+    "amount": 5,
+    "merchant": 1,
+    "note": 2,
+    "original_amount": 6,
+    "original_currency": 7,
+    "purchase_date": 0
+  },
+  "credit_markers": [
+    "זכות",
+    "זיכוי",
+    "הפקדה",
+    "credit",
+    "deposit",
+    "c"
+  ],
+  "currency": "ILS",
+  "date_format": "%d/%m/%Y",
+  "debit_markers": [
+    "חובה",
+    "חיוב",
+    "משיכה",
+    "debit",
+    "withdrawal",
+    "d",
+    "w"
+  ],
+  "decimal_sep": ".",
+  "drop_row_markers": [
+    "סה\"כ",
+    "סך חיוב",
+    "סך הכל"
+  ],
+  "expense_is_negative": false,
+  "file_format": "xlsx",
+  "header_row": 0,
+  "header_signature": [
+    "תאריך עסקה",
+    "שם בית העסק",
+    "קטגוריה",
+    "4 ספרות אחרונות",
+    "סוג עסקה",
+    "סכום חיוב",
+    "סכום עסקה מקורי",
+    "מטבע מקורי"
+  ],
+  "id": "max-card",
+  "institution": "Max",
+  "name": "max — עסקאות",
+  "notes": "Carries the original currency, so foreign purchases keep both figures. Column layout modelled on this institution's export rather than taken from a file in hand. Header matching needs 60% of the signature, so a real export whose wording differs in a cell or two still matches - but the first real file should be used to correct this, and tests/fixtures/statements holds only invented data.",
+  "sign": "signed",
+  "skip_rows": 0,
+  "skip_trailing_rows": 0,
+  "thousands_sep": ","
+}
