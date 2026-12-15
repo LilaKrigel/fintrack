@@ -23,7 +23,7 @@ import hashlib
 import threading
 import time
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -486,6 +486,30 @@ def test_committing_nothing_still_records_that_the_file_was_seen(
     assert batch.row_count == 0
     assert repos.transactions.count() == 1
     assert len(service.history()) == 2
+
+
+def test_the_history_is_ordered_even_when_two_imports_share_a_timestamp(
+    service: ImportService, account: Account, tmp_path: Path
+) -> None:
+    """Two imports a moment apart can carry the same timestamp - Windows
+    resolved the clock to about 15.6 ms until Python 3.13 - and a history list
+    that shuffles its own rows between calls is a history nobody can read."""
+    assert account.id is not None
+    stamp = datetime(2026, 12, 1, 9, 0, 0)
+    first = service.commit(
+        service.preview(
+            statement(tmp_path / "a.csv", "03/11/2026,קפה לנדוור,-14.00"), account_id=account.id
+        ),
+        now=stamp,
+    )
+    second = service.commit(
+        service.preview(
+            statement(tmp_path / "b.csv", "05/11/2026,רמי לוי,-212.40"), account_id=account.id
+        ),
+        now=stamp,
+    )
+
+    assert [b.id for b in service.history()] == [second.id, first.id]
 
 
 def test_a_commit_is_all_or_nothing(

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -440,10 +441,17 @@ def _to_entry(row: Any) -> AuditEntry:
 def new_batch_id(prefix: str = "batch") -> str:
     """A grouping key for changes a user thinks of as one action.
 
-    Time-ordered and readable, so a journal read by a human is in the order
-    things happened even before it is sorted.
+    Readable and time-ordered, so a journal read by a human is roughly in the
+    order things happened even before it is sorted - and then random, because
+    the clock is not a source of uniqueness.
+
+    Windows gave `time.time()` a resolution of about 15.6 ms until Python
+    3.13, so two batches started in the same breath got the same timestamp to
+    the microsecond and therefore the same id. Two unrelated actions sharing
+    a batch id is not a cosmetic problem: undoing one would undo the other.
     """
-    return f"{prefix}-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    return f"{prefix}-{stamp}-{uuid.uuid4().hex[:8]}"
 
 
 __all__ = [

@@ -16,12 +16,14 @@ from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from fintrack.core.identity import identity_hash
 from fintrack.core.models import Account, AccountKind, ImportBatch, Transaction
 from fintrack.core.money import Money
+from fintrack.storage import audit
 from fintrack.storage.audit import (
     AuditAction,
     AuditEntry,
@@ -164,9 +166,33 @@ def test_batch_ids_are_listed_most_recent_first(repos: Repositories) -> None:
     assert repos.audit.batch_ids() == ["newer", "older"]
 
 
-def test_a_batch_id_is_unique_enough_to_group_by() -> None:
-    assert new_batch_id("import") != new_batch_id("import")
+def test_a_batch_id_is_unique_even_when_the_clock_does_not_move() -> None:
+    """The clock is not a source of uniqueness, and on Windows it was barely
+    a source of ordering: `time.time()` had a resolution of about 15.6 ms
+    until Python 3.13, so two batches started in the same breath got the same
+    timestamp to the microsecond. Two unrelated actions sharing a batch id
+    means undoing one undoes the other.
+
+    Frozen here rather than left to the platform, so the test fails on the
+    machine that has the fast clock too.
+    """
+
+    class StoppedClock(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return datetime(2026, 12, 15, 10, 30, 0, 123456)
+
+    with patch.object(audit, "datetime", StoppedClock):
+        made = [new_batch_id("import") for _ in range(100)]
+
+    assert len(set(made)) == 100
+    assert all(name.startswith("import-20261215103000-") for name in made)
+
+
+def test_a_batch_id_still_says_when_it_happened() -> None:
+    """Readable and roughly sorted is the point of keeping the timestamp."""
     assert new_batch_id("import").startswith("import-")
+    assert new_batch_id() < new_batch_id("zzz")
 
 
 def test_a_snapshot_of_a_missing_row_is_nothing(repos: Repositories) -> None:

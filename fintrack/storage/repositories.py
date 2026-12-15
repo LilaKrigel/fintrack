@@ -658,9 +658,18 @@ class ImportRepository(_Repository):
         )
 
     def list_all(self) -> list[ImportBatch]:
+        """Every import, most recent first.
+
+        Ties break on id, because two imports a moment apart can share a
+        timestamp: Windows resolved the clock to about 15.6 ms until Python
+        3.13. Without the tie-break the history list would shuffle its own
+        rows between calls (work package S15).
+        """
         return [
             self.get(r["id"])
-            for r in self._db.execute("SELECT id FROM import_batch ORDER BY imported_at DESC")
+            for r in self._db.execute(
+                "SELECT id FROM import_batch ORDER BY imported_at DESC, id DESC"
+            )
         ]
 
     def mark_committed(self, batch_id: int, row_count: int) -> None:

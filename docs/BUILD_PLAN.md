@@ -332,6 +332,14 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 > no rows, and recording the batch anyway is what lets the next preview say "you have imported
 > this file before" — by content hash, so `statement (1).csv` is caught too.
 >
+> **Found by CI, on one job out of five.** Windows with Python 3.12 failed while Windows with
+> 3.13 and both Linux jobs passed, and the difference is the clock: `time.time()` resolved to
+> about 15.6 ms on Windows until Python 3.13 gave it ~100 ns. `new_batch_id` was the timestamp
+> alone, so two batches started in the same breath got the same id — and two unrelated actions
+> sharing a batch id means undoing one undoes the other. It now carries a random suffix, and
+> the test freezes the clock rather than trusting the platform, so it fails on the fast machine
+> too. `ImportRepository.list_all` gained a tie-break on id for the same reason.
+>
 > Seven guards were checked by breaking them one at a time and confirming the right test
 > failed. One did not: the first byte-order-mark test passed with the strip removed, because
 > detection reports `utf-8-sig` and the mark never reached the code under test. The test was
