@@ -140,6 +140,29 @@ def _surfaces(p: Palette) -> list[str]:
             f"min-width: {_inside(tokens.SIDEBAR_WIDTH)}px;",
             f"max-width: {_inside(tokens.SIDEBAR_WIDTH)}px;",
         ),
+        # A navigation row is read down a column of names, so its text sits
+        # against the leading edge rather than floating in the middle of the
+        # button. Qt's `text-align` is literal and does not mirror, so the
+        # sidebar publishes its direction and there is a rule for each.
+        _rule(
+            'QWidget#Sidebar[dir="ltr"] QPushButton',
+            "text-align: left;",
+            f"padding: {Space.S}px {Space.SM}px;",
+        ),
+        _rule(
+            'QWidget#Sidebar[dir="rtl"] QPushButton',
+            "text-align: right;",
+            f"padding: {Space.S}px {Space.SM}px;",
+        ),
+        # The screen you are on. Three channels, because one of them must not
+        # be colour: a tinted ground, the accent ink, and a heavier weight.
+        _rule(
+            "QWidget#Sidebar QPushButton:checked",
+            f"background-color: {p.page};",
+            f"color: {p.accent};",
+            f"border-color: {p.hairline};",
+            "font-weight: 600;",
+        ),
         _rule(
             'QWidget#Sidebar[collapsed="true"]',
             f"min-width: {_inside(tokens.SIDEBAR_COLLAPSED_WIDTH)}px;",

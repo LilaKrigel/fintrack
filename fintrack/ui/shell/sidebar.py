@@ -15,6 +15,7 @@ the sidebar knowing a key was pressed.
 
 from __future__ import annotations
 
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QButtonGroup, QPushButton, QVBoxLayout, QWidget
 
 from fintrack.ui.shell.navigation import Navigator, Screen
@@ -54,6 +55,7 @@ class Sidebar(QWidget):
         layout.addStretch(1)
 
         navigator.changed.connect(self._follow)
+        self._publish_direction()
         self._write_labels()
         self._follow(navigator.current)
 
@@ -98,6 +100,24 @@ class Sidebar(QWidget):
         for screen, button in self._buttons.items():
             button.setText(screen.glyph if self._collapsed else f"{screen.glyph}  {screen.value}")
             button.setToolTip(f"{screen.value}  ({screen.shortcut})")
+
+    def _publish_direction(self) -> None:
+        """Tell the stylesheet which way this sidebar runs.
+
+        Qt's `text-align` is literal: `left` stays left in Hebrew, which
+        puts every navigation label on the wrong side of a mirrored window.
+        There is a rule for each direction and this chooses between them.
+        """
+        rtl = self.layoutDirection() is Qt.LayoutDirection.RightToLeft
+        self.setProperty("dir", "rtl" if rtl else "ltr")
+        style = self.style()
+        style.unpolish(self)
+        style.polish(self)
+
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() is QEvent.Type.LayoutDirectionChange:
+            self._publish_direction()
+        super().changeEvent(event)
 
     def _follow(self, screen: Screen) -> None:
         self._buttons[screen].setChecked(True)

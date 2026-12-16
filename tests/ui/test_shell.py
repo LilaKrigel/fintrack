@@ -41,6 +41,7 @@ from fintrack.ui.shell.status_bar import (
     StatusBar,
 )
 from fintrack.ui.theme import ThemeManager, tokens
+from fintrack.ui.theme.tokens import Mode
 
 WIDE = 1920
 NARROW = tokens.MIN_WINDOW_WIDTH
@@ -662,3 +663,46 @@ def test_the_application_can_actually_be_built(ui: QApplication) -> None:
     finally:
         window.close()
         window.deleteLater()
+
+
+# ---------------------------------------------------------------------------
+# What the window actually looks like
+# ---------------------------------------------------------------------------
+
+
+def test_the_screen_you_are_on_is_marked_in_the_sidebar(window: MainWindow) -> None:
+    """Found by running the application and looking at it.
+
+    `setChecked` was being called and nothing was drawing it, so the only
+    thing on screen saying which of the nine screens you were on was the
+    title above the content. The sidebar looked identical on every screen.
+    """
+    sheet = window.styleSheet() or QApplication.instance().styleSheet()
+    assert "QWidget#Sidebar QPushButton:checked" in sheet
+
+    rule = sheet.split("QWidget#Sidebar QPushButton:checked")[1].split("}")[0]
+    assert tokens.palette(Mode.LIGHT).accent in rule
+    assert "font-weight" in rule  # a channel that is not colour
+
+
+def test_navigation_labels_sit_against_the_leading_edge(window: MainWindow) -> None:
+    """Also found by looking: Qt centres a button's text, so nine names of
+    different lengths made a ragged column down the middle of the sidebar."""
+    sheet = QApplication.instance().styleSheet()
+    assert 'QWidget#Sidebar[dir="ltr"] QPushButton' in sheet
+    assert 'QWidget#Sidebar[dir="rtl"] QPushButton' in sheet
+    assert window.sidebar.property("dir") == "ltr"
+
+
+def test_the_sidebar_tells_the_stylesheet_which_way_it_runs(
+    window: MainWindow, ui: QApplication
+) -> None:
+    """`text-align: left` is literal in Qt and does not mirror, so a Hebrew
+    window would put every label on the wrong side."""
+    window.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    ui.processEvents()
+    assert window.sidebar.property("dir") == "rtl"
+
+    window.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+    ui.processEvents()
+    assert window.sidebar.property("dir") == "ltr"
