@@ -879,6 +879,60 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Screens.
 
 ### S41 — Application shell
+> **Done.** `ui/shell/navigation.py`, `sidebar.py`, `status_bar.py`, `main_window.py`,
+> `main.py`, `tests/ui/test_shell.py`, 45 tests. All three acceptance criteria hold:
+> navigation moves the window and marks the sidebar, the layout is right at 1100 and 1920,
+> and geometry survives a real restart - a second window built after the first is gone,
+> reading the settings file the first wrote.
+>
+> **There is a window now.** `fintrack.main` builds a themed application and opens it;
+> `main.build` is the whole program short of `exec`, which is how a test gets the real thing.
+> Every screen is an `EmptyState` from S40 saying what will be there, so the shell can be
+> navigated and checked before a single screen exists.
+>
+> **DESIGN.md contradicts itself about the sidebar, and the resolution is in the code.** It
+> says the sidebar collapses "below 1100" and that the minimum window is 1100 wide, so no
+> window could ever be narrow enough: the collapsed sidebar would be a state no user could
+> reach by resizing. Read as "at or below" it is what the smallest allowed window looks like,
+> which is plainly the intent. The detail pane's 1300 is left exclusive, because nothing else
+> sits on that number. `layout_for` is a pure function of the width so that both thresholds
+> can be checked at the pixel either side of them.
+>
+> **Every panel was a pixel too wide, everywhere.** Qt's stylesheet `min-width` and `max-width`
+> are the *content* box, so a hairline border is added on top: a 360 px rule on a pane with one
+> bordered edge draws 361, and the 220 px sidebar drew 221. The tokens are supposed to mean
+> what is on screen, so `qss.py` now takes the border off before stating the width. Found by
+> reading a geometry in a smoke test and not recognising the number.
+>
+> **A layout change closed the detail pane the user had opened.** Moving between docked and
+> floating reparents the widget, and reparenting hides it - so `detail_is_open`, which read
+> `isVisible()`, answered a question about intent with a fact about Qt. Widening the window
+> past 1300 therefore shut the pane. The open state is now its own field.
+>
+> **Two mutations survived the first run and both were tests that did not check what they
+> claimed.** One asserted the detail pane re-docks by reading a flag computed from the window
+> width, which is true whether or not anything moved; it now checks that the pane stops
+> overlapping the content, which is the difference a person can see. The other collapsed the
+> sidebar by hand and resized without crossing a breakpoint - and a resize that does not change
+> the layout does not recompute it, so the test proved only that nothing had happened.
+>
+> **Geometry lives outside the database, deliberately.** The window opens before anything is
+> unlocked, so its size cannot live in an encrypted file that is not open yet. It goes through
+> a small interface whose default implementation remembers nothing, so constructing a window
+> writes to the machine only when somebody asked for it, and a test never touches the real
+> settings.
+>
+> **Qt's offscreen platform has an 800x800 virtual screen**, which is smaller than this
+> application's own minimum window. `restoreGeometry` clamps to the screen, so a test that
+> asks for 1512x842 gets 1100x776 back and fails for a reason unrelated to the code. The
+> geometry tests size themselves from the available screen instead.
+>
+> **Open gap: nothing is wired to anything.** The status bar reports no database because there
+> is none to report (S42), the detail pane opens with a title and no content, and the toast
+> host is ready for imports that cannot happen yet (S43).
+>
+> Twenty-eight guards were checked by breaking them, and all twenty-eight are caught.
+
 **Depends:** S40
 **Files:** `ui/shell/main_window.py`, `ui/shell/sidebar.py`, `ui/shell/navigation.py`, `ui/shell/status_bar.py`, `main.py`, `tests/ui/test_shell.py`
 **Build:** The main window with sidebar, content area, closable detail pane, status bar and toast host. Navigation between placeholder screens. Window geometry remembered. Responsive behaviour at the breakpoints in DESIGN.md §6.

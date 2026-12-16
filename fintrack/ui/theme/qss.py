@@ -45,6 +45,17 @@ def _hairline(color: Color) -> str:
     return f"border: {tokens.HAIRLINE}px solid {color};"
 
 
+def _inside(width: int, borders: int = 1) -> int:
+    """A panel's width as a stylesheet has to state it.
+
+    Qt's `min-width` and `max-width` are the *content* box: a border is added
+    on top of them, so a 360 px rule on a panel with one hairline edge draws
+    a 361 px panel. The tokens mean what is on screen, so the border comes
+    off here rather than the design quietly gaining a pixel per edge.
+    """
+    return width - borders * tokens.HAIRLINE
+
+
 def _base(p: Palette) -> list[str]:
     return [
         _rule(
@@ -126,20 +137,20 @@ def _surfaces(p: Palette) -> list[str]:
             "QWidget#Sidebar",
             f"background-color: {p.surface};",
             f"border-right: {tokens.HAIRLINE}px solid {p.hairline};",
-            f"min-width: {tokens.SIDEBAR_WIDTH}px;",
-            f"max-width: {tokens.SIDEBAR_WIDTH}px;",
+            f"min-width: {_inside(tokens.SIDEBAR_WIDTH)}px;",
+            f"max-width: {_inside(tokens.SIDEBAR_WIDTH)}px;",
         ),
         _rule(
             'QWidget#Sidebar[collapsed="true"]',
-            f"min-width: {tokens.SIDEBAR_COLLAPSED_WIDTH}px;",
-            f"max-width: {tokens.SIDEBAR_COLLAPSED_WIDTH}px;",
+            f"min-width: {_inside(tokens.SIDEBAR_COLLAPSED_WIDTH)}px;",
+            f"max-width: {_inside(tokens.SIDEBAR_COLLAPSED_WIDTH)}px;",
         ),
         _rule(
             "QWidget#DetailPane",
             f"background-color: {p.surface};",
             f"border-left: {tokens.HAIRLINE}px solid {p.hairline};",
-            f"min-width: {tokens.DETAIL_PANE_WIDTH}px;",
-            f"max-width: {tokens.DETAIL_PANE_WIDTH}px;",
+            f"min-width: {_inside(tokens.DETAIL_PANE_WIDTH)}px;",
+            f"max-width: {_inside(tokens.DETAIL_PANE_WIDTH)}px;",
         ),
         _rule(
             "QStatusBar",
