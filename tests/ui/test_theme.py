@@ -1,0 +1,579 @@
+"""Tests for fintrack.ui.theme (work package S39).
+
+The build plan's three are here: the hex-literal guard, both themes producing
+valid QSS, and a theme switch that leaves nothing of the previous theme
+behind.
+
+**The guard has a control.** A test that scans the interface for hard-coded
+colours and finds none is indistinguishable from a scanner that is broken, and
+today `fintrack/ui` is almost empty, so it would find none either way. The
+detector is therefore run against a sample that definitely offends, and has to
+catch every offence in it.
+
+**"Valid QSS" is not a regex.** Qt silently skips a property it does not
+understand, so a stylesheet can be 70% applied and look almost right. These
+tests install a Qt message handler and fail on any warning Qt emits while
+parsing - and that check has a control too, because a message handler that is
+never called proves nothing on its own.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QtMsgType, qInstallMessageHandler
+from PySide6.QtGui import QFont, QPalette
+from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
+
+from fintrack.ui.theme import (
+    FontChoice,
+    ThemeManager,
+    choose_fonts,
+    qfont,
+    qpalette,
+    tokens,
+)
+from fintrack.ui.theme import qss as qss_module
+from fintrack.ui.theme.tokens import Mode, Space, TokenError
+
+UI_ROOT = Path(__file__).resolve().parents[2] / "fintrack" / "ui"
+THEME_PACKAGE = UI_ROOT / "theme"
+
+
+# ---------------------------------------------------------------------------
+# No colour or pixel value outside this package
+# ---------------------------------------------------------------------------
+
+_HEX = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b")
+_PX = re.compile(r"\b\d+px\b")
+
+
+def _docstring_nodes(tree: ast.Module) -> set[int]:
+    """The ids of string constants that are docstrings.
+
+    A docstring naming a colour is prose, not a hard-coded value, and a guard
+    that cannot tell the two apart is a guard people switch off.
+    """
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        first = node.body[0] if node.body else None
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            found.add(id(first.value))
+    return found
+
+
+def offences(source: str, where: str = "<sample>") -> list[str]:
+    """Every hard-coded colour, pixel size or inline stylesheet in this file.
+
+    Three ways a value leaks into a screen, and the third one has no hex in
+    it at all: a widget calling `setStyleSheet` with a literal can write
+    `background: red` and dodge any search for `#`.
+    """
+    tree = ast.parse(source)
+    skip = _docstring_nodes(tree)
+    found: list[str] = []
+
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "setStyleSheet"
+            and any(isinstance(arg, ast.Constant | ast.JoinedStr) for arg in node.args)
+        ):
+            found.append(f"{where}:{node.lineno}: a stylesheet written in place")
+
+        if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+            continue
+        if id(node) in skip:
+            continue
+        for match in _HEX.findall(node.value):
+            found.append(f"{where}:{node.lineno}: the colour {match}")
+        for match in _PX.findall(node.value):
+            found.append(f"{where}:{node.lineno}: the size {match}")
+    return found
+
+
+OFFENDING = '''
+"""A docstring may say #257de0 and 16px, because it is prose."""
+from PySide6.QtWidgets import QLabel
+
+
+def build() -> QLabel:
+    label = QLabel()
+    label.setStyleSheet("color: #ff0000;")
+    label.setStyleSheet("padding: 7px;")
+    return label
+'''
+
+INNOCENT = '''
+"""A screen built the way the design system asks."""
+from PySide6.QtWidgets import QLabel
+
+from fintrack.ui.theme import tokens
+
+
+def build() -> QLabel:
+    label = QLabel()
+    label.setProperty("role", "h1")
+    label.setContentsMargins(tokens.Space.M, tokens.Space.S, tokens.Space.M, tokens.Space.S)
+    return label
+'''
+
+
+def test_the_guard_catches_a_file_that_offends() -> None:
+    """The control. Without it, a broken scanner and a clean interface look
+    exactly the same from here."""
+    found = offences(OFFENDING)
+    assert len(found) == 4, found
+    assert any("#ff0000" in line for line in found)
+    assert any("7px" in line for line in found)
+    assert sum("written in place" in line for line in found) == 2
+    assert not any("257de0" in line for line in found)  # the docstring is prose
+
+
+def test_the_guard_passes_a_file_built_from_tokens() -> None:
+    assert offences(INNOCENT) == []
+
+
+def test_no_colour_or_pixel_value_exists_in_the_interface_outside_this_package() -> None:
+    """**The build plan's acceptance criterion.**
+
+    A hex typed into a screen is invisible to a theme switch, so the first
+    dark-mode bug is a white card on a black page that nobody can find.
+    """
+    scanned = 0
+    found: list[str] = []
+    for path in sorted(UI_ROOT.rglob("*.py")):
+        if THEME_PACKAGE in path.parents or path == THEME_PACKAGE:
+            continue
+        scanned += 1
+        found.extend(offences(path.read_text(encoding="utf-8"), str(path.relative_to(UI_ROOT))))
+    assert scanned > 0, "the scan found no files, which means it is not scanning"
+    assert found == []
+
+
+def test_the_theme_package_is_where_the_values_actually_are() -> None:
+    """The other half of the claim: the tokens are not merely absent from the
+    screens, they are present here."""
+    declared = offences((THEME_PACKAGE / "tokens.py").read_text(encoding="utf-8"))
+    assert len(declared) > 20
+
+
+# ---------------------------------------------------------------------------
+# The tokens themselves
+# ---------------------------------------------------------------------------
+
+
+def test_every_colour_in_both_palettes_is_a_real_colour() -> None:
+    for mode in Mode:
+        palette = tokens.palette(mode)
+        for value in (
+            palette.page,
+            palette.surface,
+            palette.ink,
+            palette.ink_secondary,
+            palette.hairline,
+            palette.axis,
+            palette.accent,
+            *palette.series,
+        ):
+            assert tokens.parse_color(value) == value
+
+
+def test_a_colour_has_to_be_six_digits_and_a_hash() -> None:
+    assert tokens.parse_color("#AABBCC") == "#aabbcc"
+    for bad in ("#abc", "red", "257de0", "#gggggg", "#aabbccdd", ""):
+        with pytest.raises(TokenError):
+            tokens.parse_color(bad)
+
+
+def test_dark_is_a_chosen_set_of_values_not_an_inversion() -> None:
+    """Every role differs between the two themes, and none of them is the
+    arithmetic opposite of the other - which is what would show up if someone
+    replaced the dark palette with a computed one."""
+    light, dark = tokens.LIGHT, tokens.DARK
+    for role in ("page", "surface", "ink", "ink_secondary", "hairline", "axis", "accent"):
+        assert getattr(light, role) != getattr(dark, role), role
+
+    def inverted(value: str) -> str:
+        return "#" + "".join(f"{255 - int(value[i : i + 2], 16):02x}" for i in (1, 3, 5))
+
+    assert inverted(light.surface) != dark.surface
+    assert inverted(light.ink) != dark.ink
+
+
+def test_there_are_eight_series_slots_and_there_is_no_ninth() -> None:
+    """A generated ninth colour would put two categories in indistinguishable
+    shades with nothing on screen to say which was which."""
+    assert tokens.MAX_SERIES == 8
+    for mode in Mode:
+        assert len(tokens.palette(mode).series) == 8
+        assert tokens.series_color(mode, 1) == tokens.palette(mode).series[0]
+        assert tokens.series_color(mode, 8) == tokens.palette(mode).series[7]
+        with pytest.raises(TokenError, match="does not exist"):
+            tokens.series_color(mode, 9)
+        with pytest.raises(TokenError):
+            tokens.series_color(mode, 0)
+
+
+def test_a_series_slot_is_never_reused_within_a_theme() -> None:
+    for mode in Mode:
+        series = tokens.palette(mode).series
+        assert len(set(series)) == len(series)
+
+
+def test_the_accent_is_the_first_series_colour() -> None:
+    """Not a coincidence worth preserving by accident: an accent that fought
+    the first series would be worse than one that matches it."""
+    for mode in Mode:
+        assert tokens.palette(mode).accent == tokens.series_color(mode, 1)
+
+
+def test_status_colours_are_reserved_and_the_same_in_both_themes() -> None:
+    status = tokens.STATUS
+    assert len({status.good, status.warning, status.serious, status.critical}) == 4
+    # `good` is deliberately the dark theme's series green; that overlap is in
+    # the source design. Nothing else may collide with a series slot.
+    reserved = {status.warning, status.serious, status.critical}
+    for mode in Mode:
+        assert reserved.isdisjoint(set(tokens.palette(mode).series))
+
+
+def test_the_spacing_scale_has_nothing_in_between() -> None:
+    assert [int(value) for value in Space] == [4, 8, 12, 16, 24, 32, 48]
+
+
+def test_the_type_scale_matches_the_design_document() -> None:
+    assert (tokens.Text.DISPLAY.size_px, tokens.Text.DISPLAY.weight) == (28, 600)
+    assert (tokens.Text.BODY.size_px, tokens.Text.BODY.weight) == (14, 400)
+    assert (tokens.Text.CAPTION.size_px, tokens.Text.CAPTION.weight) == (12, 400)
+
+
+def test_a_column_of_money_is_tabular_and_a_hero_number_is_not() -> None:
+    """A column that does not line up on the decimal point cannot be read
+    down; a standalone number is read, not compared."""
+    assert tokens.Text.MONEY.tabular
+    assert tokens.Text.MONEY_LABEL.tabular
+    assert not tokens.Text.DISPLAY.tabular
+    assert not tokens.Text.BODY.tabular
+
+
+def test_the_sidebar_cannot_collapse_below_a_window_that_cannot_exist() -> None:
+    assert tokens.SIDEBAR_COLLAPSE_BELOW == tokens.MIN_WINDOW_WIDTH
+    assert tokens.DETAIL_OVERLAY_BELOW > tokens.MIN_WINDOW_WIDTH
+    assert tokens.SIDEBAR_COLLAPSED_WIDTH < tokens.SIDEBAR_WIDTH
+
+
+def test_a_palette_without_eight_slots_cannot_be_built() -> None:
+    with pytest.raises(TokenError, match="series slots"):
+        tokens.Palette(
+            page=tokens.LIGHT.page,
+            surface=tokens.LIGHT.surface,
+            ink=tokens.LIGHT.ink,
+            ink_secondary=tokens.LIGHT.ink_secondary,
+            hairline=tokens.LIGHT.hairline,
+            axis=tokens.LIGHT.axis,
+            accent=tokens.LIGHT.accent,
+            series=tokens.LIGHT.series[:3],
+        )
+
+
+# ---------------------------------------------------------------------------
+# The stylesheet
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def qt_messages() -> Iterator[list[str]]:
+    """Everything Qt says while this test runs.
+
+    Qt skips a stylesheet property it does not understand without raising, so
+    a warning here is the only sign that part of a theme was thrown away.
+    """
+    collected: list[str] = []
+
+    def handler(level: QtMsgType, context: object, message: str) -> None:
+        collected.append(f"{level.name}: {message}")
+
+    previous = qInstallMessageHandler(handler)
+    try:
+        yield collected
+    finally:
+        qInstallMessageHandler(previous)
+
+
+@pytest.fixture
+def clean_app(qapp: QApplication) -> Iterator[QApplication]:
+    """Hand back the application exactly as it was found."""
+    sheet, palette, font = qapp.styleSheet(), qapp.palette(), qapp.font()
+    try:
+        yield qapp
+    finally:
+        qapp.setStyleSheet(sheet)
+        qapp.setPalette(palette)
+        qapp.setFont(font)
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_a_theme_compiles_to_a_stylesheet_qt_accepts(
+    mode: Mode, clean_app: QApplication, qt_messages: list[str]
+) -> None:
+    """**The build plan's validity case.**
+
+    Applied to a widget rather than to the application, because that is the
+    call that reports a parse failure - see the control below.
+    """
+    widget = QWidget()
+    widget.setStyleSheet(qss_module.stylesheet(mode))
+    clean_app.processEvents()
+    assert qt_messages == []
+
+
+def test_qt_really_does_complain_about_a_stylesheet_it_cannot_parse(
+    clean_app: QApplication, qt_messages: list[str]
+) -> None:
+    """The control for the test above, and it changed that test.
+
+    `QApplication.setStyleSheet` never complains about anything - not about an
+    unterminated rule, not about a selector of three exclamation marks, not
+    about prose. Only the widget-level call reports a parse failure, so the
+    test above had to move to a widget; as written against the application it
+    could not have failed.
+    """
+    widget = QWidget()
+    widget.setStyleSheet("QWidget { color: ")
+    clean_app.processEvents()
+    assert qt_messages, "Qt accepted a stylesheet that does not parse"
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_the_theme_reaches_the_pixels(mode: Mode, clean_app: QApplication) -> None:
+    """The check that a parse warning cannot give: the colours arrive.
+
+    A stylesheet can parse cleanly and still apply to nothing, if a selector
+    names a class no widget has. So this renders a real window and reads the
+    page colour back out of the image.
+    """
+    theme = ThemeManager(clean_app, mode)
+    host = QWidget()
+    layout = QVBoxLayout(host)
+    title = QLabel("Overview")
+    title.setProperty("role", "h1")
+    layout.addWidget(title)
+    host.resize(200, 100)
+    host.show()
+    clean_app.processEvents()
+
+    rendered = host.grab().toImage()
+    assert rendered.pixelColor(2, 2).name() == tokens.palette(mode).page
+    assert title.font().pixelSize() == tokens.Text.H1.size_px
+    assert theme.mode is mode
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_a_stylesheet_is_well_formed_before_qt_ever_sees_it(mode: Mode) -> None:
+    sheet = qss_module.stylesheet(mode)
+    assert sheet.count("{") == sheet.count("}") > 20
+    assert "None" not in sheet
+    assert "{}" not in sheet
+    for line in sheet.splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.endswith(("{", "}")):
+            assert stripped.endswith(";"), stripped
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_a_stylesheet_wears_only_the_colours_of_its_own_theme(mode: Mode) -> None:
+    """The leak that a theme switch cannot fix, because it was compiled in."""
+    sheet = qss_module.stylesheet(mode)
+    mine = tokens.palette(mode)
+    theirs = tokens.palette(mode.other)
+
+    shared = {mine.page, mine.surface, mine.ink, mine.ink_secondary, mine.hairline, mine.axis}
+    strangers = {
+        theirs.page,
+        theirs.surface,
+        theirs.ink,
+        theirs.ink_secondary,
+        theirs.hairline,
+        theirs.axis,
+        theirs.accent,
+    } - shared
+    assert strangers
+    for colour in strangers:
+        assert colour not in sheet, colour
+    assert mine.accent in sheet
+    assert mine.surface in sheet
+
+
+def test_the_stylesheet_does_not_ask_qt_for_a_shadow_it_cannot_draw() -> None:
+    """`box-shadow` is not in Qt's subset of CSS. Emitting it would cost a
+    parse warning and produce no shadow, so the one elevation in the system is
+    a token a widget applies as a graphics effect."""
+    for mode in Mode:
+        assert "box-shadow" not in qss_module.stylesheet(mode)
+    assert tokens.ELEVATION.blur > 0
+
+
+def test_the_family_is_not_written_into_the_stylesheet() -> None:
+    """Hebrew fallback is a list of families, and that is `QFont.setFamilies`
+    rather than anything a stylesheet declaration does reliably."""
+    for mode in Mode:
+        assert "font-family" not in qss_module.stylesheet(mode)
+        assert "font-size" in qss_module.stylesheet(mode)
+
+
+# ---------------------------------------------------------------------------
+# Switching
+# ---------------------------------------------------------------------------
+
+
+def test_switching_themes_leaves_nothing_of_the_one_before(clean_app: QApplication) -> None:
+    """**The build plan's leak case.**
+
+    Back to where it started, byte for byte. A switch that appended instead of
+    replacing would still look right wherever the new rules happened to match
+    the old selectors exactly, and wrong everywhere else.
+    """
+    theme = ThemeManager(clean_app, Mode.LIGHT)
+    light = clean_app.styleSheet()
+
+    theme.apply(Mode.DARK)
+    dark = clean_app.styleSheet()
+    assert dark != light
+    assert len(dark) == len(light)  # the same rules, different values
+
+    theme.apply(Mode.LIGHT)
+    assert clean_app.styleSheet() == light
+    # The dark page, not the dark surface: `#191919` is the dark surface and
+    # also the light theme's ink, so it is in both sheets by design.
+    assert tokens.DARK.page not in clean_app.styleSheet()
+    assert tokens.DARK.surface == tokens.LIGHT.ink
+
+
+def test_the_switch_moves_the_application_palette_too(clean_app: QApplication) -> None:
+    """A stylesheet does not reach everything Qt draws, so a theme that only
+    sets the stylesheet leaves parts of the interface in the previous one."""
+    theme = ThemeManager(clean_app, Mode.LIGHT)
+    light = clean_app.palette().color(QPalette.ColorRole.Window).name()
+    theme.apply(Mode.DARK)
+    dark = clean_app.palette().color(QPalette.ColorRole.Window).name()
+
+    assert light == tokens.LIGHT.page
+    assert dark == tokens.DARK.page
+
+
+def test_toggling_reports_and_returns(clean_app: QApplication) -> None:
+    theme = ThemeManager(clean_app, Mode.LIGHT)
+    assert theme.toggle() is Mode.DARK
+    assert theme.mode is Mode.DARK
+    assert theme.palette is tokens.DARK
+    assert theme.toggle() is Mode.LIGHT
+
+
+def test_anything_that_paints_itself_is_told_the_colours_moved(
+    clean_app: QApplication, qtbot: object
+) -> None:
+    """A chart paints its own series colours, so a stylesheet swap does not
+    reach it. The signal is how it finds out."""
+    theme = ThemeManager(clean_app, Mode.LIGHT)
+    heard: list[str] = []
+    theme.changed.connect(heard.append)
+    theme.apply(Mode.DARK)
+    assert heard == ["dark"]
+
+
+# ---------------------------------------------------------------------------
+# Fonts
+# ---------------------------------------------------------------------------
+
+HEBREW_FAMILIES = {"Segoe UI", "Arial", "Tahoma", "Noto Sans Hebrew", "DejaVu Sans", "Alef"}
+
+
+def hebrew(family: str) -> bool:
+    return family in HEBREW_FAMILIES
+
+
+def test_the_preferred_family_is_used_when_it_is_installed() -> None:
+    choice = choose_fonts(
+        {"Segoe UI", "Arial", "Comic Sans MS"}, covers_hebrew=hebrew, platform="win32"
+    )
+    assert choice.primary == "Segoe UI"
+    assert choice.covers_hebrew
+    assert choice.families[-1] == tokens.GENERIC_FALLBACK
+
+
+def test_a_family_that_is_not_installed_is_not_asked_for() -> None:
+    choice = choose_fonts({"Arial"}, covers_hebrew=hebrew, platform="win32")
+    assert "Segoe UI" not in choice.families
+    assert choice.primary == "Arial"
+
+
+def test_a_hebrew_capable_family_is_added_when_the_stack_has_none() -> None:
+    """The requirement in the build plan, and the case that matters: an
+    interface half of whose text is Hebrew must not render it as boxes."""
+    choice = choose_fonts(
+        {"Comic Sans MS", "Noto Sans Hebrew", "Alef"}, covers_hebrew=hebrew, platform="win32"
+    )
+    assert choice.covers_hebrew
+    assert "Alef" in choice.families  # sorted, so the same family every run
+
+
+def test_a_machine_with_no_hebrew_font_at_all_says_so_rather_than_pretending() -> None:
+    choice = choose_fonts({"Comic Sans MS"}, covers_hebrew=hebrew, platform="win32")
+    assert not choice.covers_hebrew
+    assert choice.families == (tokens.GENERIC_FALLBACK,)
+
+
+def test_an_unknown_platform_still_gets_a_stack() -> None:
+    choice = choose_fonts({"DejaVu Sans"}, covers_hebrew=hebrew, platform="freebsd14")
+    assert choice.primary == "DejaVu Sans"
+    assert choice.covers_hebrew
+
+
+def test_this_machine_can_draw_hebrew(qapp: QApplication) -> None:
+    """Not a unit test of anything: a check that the machine running the
+    suite could show a Hebrew statement at all."""
+    from fintrack.ui.theme import load_fonts
+
+    choice = load_fonts(qapp)
+    assert isinstance(choice, FontChoice)
+    assert choice.covers_hebrew, choice.families
+
+
+def test_a_money_font_has_tabular_figures_and_a_hero_number_does_not(
+    qapp: QApplication,
+) -> None:
+    families = ("Arial", tokens.GENERIC_FALLBACK)
+    money = qfont(tokens.Text.MONEY, families)
+    hero = qfont(tokens.Text.DISPLAY, families)
+
+    assert money.pixelSize() == tokens.Text.MONEY.size_px
+    assert hero.pixelSize() == 28
+    assert hero.weight() == QFont.Weight(600)
+    assert money.featureTags() == [QFont.Tag("tnum")]
+    assert hero.featureTags() == []
+
+
+def test_the_font_carries_the_whole_fallback_list(qapp: QApplication) -> None:
+    font = qfont(tokens.Text.BODY, ("Segoe UI", "Alef", tokens.GENERIC_FALLBACK))
+    assert font.families() == ["Segoe UI", "Alef", tokens.GENERIC_FALLBACK]
+
+
+def test_disabled_text_is_readable_in_both_themes(qapp: QApplication) -> None:
+    """Qt's own default for disabled text is a grey chosen for a light theme,
+    and it disappears on a dark one."""
+    for mode in Mode:
+        palette = qpalette(tokens.palette(mode))
+        disabled = palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text).name()
+        assert disabled == tokens.palette(mode).ink_secondary

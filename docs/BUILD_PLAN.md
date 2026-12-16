@@ -745,6 +745,58 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 6 — The application
 
 ### S39 — Design system
+> **Done.** `ui/theme/tokens.py`, `ui/theme/qss.py`, `ui/theme/__init__.py`,
+> `tests/ui/test_theme.py`, 40 tests. All three acceptance criteria hold, though one of them
+> had to be rebuilt once it was clear the test could not fail.
+>
+> **The validity test as planned could not have failed, and the control is what found it.**
+> `QApplication.setStyleSheet` never complains about anything: not an unterminated rule, not a
+> selector of three exclamation marks, not prose. Only the widget-level call reports a parse
+> failure, so the test moved to a widget. A second test is the stronger one anyway: it renders
+> a real window and reads the page colour back out of the image, because a stylesheet can parse
+> perfectly and still apply to nothing if a selector names a class no widget has.
+>
+> **The hex-literal guard catches three leaks, not one.** The plan says grep for hex literals,
+> and a widget calling `setStyleSheet("background: red")` has no hex in it at all. So the scan
+> walks the syntax tree of every file in `ui/` outside this package looking for hex colours,
+> `Npx` sizes, and any stylesheet written in place - and skips docstrings, because a docstring
+> naming a colour is prose and a guard that cannot tell the difference is one people switch
+> off. It has a control: a sample that definitely offends, which it has to catch completely.
+> Today `ui/` is almost empty, so without that control a broken scanner and a clean interface
+> would look identical from here.
+>
+> **Qt's stylesheet language is a subset of CSS, and two gaps shaped the design.** `box-shadow`
+> does not exist - emitting it costs a parse warning and produces no shadow - so the one
+> elevation in the system is a token that widgets apply with `QGraphicsDropShadowEffect`. And
+> `font-family` is set on the application font rather than in the stylesheet, because Hebrew
+> fallback is a *list* that Qt walks glyph by glyph, which is `QFont.setFamilies` and not
+> anything a stylesheet declaration does reliably.
+>
+> **The type scale is pixels, which DESIGN.md does not say.** Its table gives bare numbers, and
+> read as points a 14 body would be half again the size the word "dense" implies, with the whole
+> scale then moving with whatever DPI the screen reports.
+>
+> **A theme switch moves the palette as well as the stylesheet.** Qt draws some things from
+> `QPalette` regardless of QSS, so setting only the sheet leaves parts of the interface in the
+> theme before it - the half-switched state that is hardest to notice and hardest to find.
+>
+> **Eight series slots and no ninth.** `series_color` raises past the eighth rather than
+> wrapping, because a wrapped slot 9 comes back as slot 1's blue and puts two categories in one
+> colour with nothing on screen to say which is which. The chart rules that are numbers -
+> eight slots, three for scatter - are tokens here so that S48 has nothing to hard-code.
+>
+> **One overlap in the source design, found by a test that was wrong about it.** `#191919` is
+> the dark theme's surface and also the light theme's ink, so "no colour of the other theme
+> appears in this stylesheet" is false of a perfectly correct sheet. The test compares the
+> colours that are genuinely exclusive to one theme, and pins the overlap so the next person
+> does not rediscover it as a bug.
+>
+> **Open gap: nothing uses any of this yet.** No screen exists, so the guard currently scans
+> files that contain nothing but a docstring. It becomes load-bearing with S40, and the control
+> is what keeps it honest until then.
+>
+> Twenty-eight guards were checked by breaking them, and all twenty-eight were caught.
+
 **Depends:** S01
 **Files:** `ui/theme/tokens.py`, `ui/theme/qss.py`, `ui/theme/__init__.py`, `tests/ui/test_theme.py`
 **Build:** Every token from DESIGN.md §6 as Python constants, compiled into QSS for light and dark. A theme switch that repaints live. Font loading with a Hebrew-capable fallback.
