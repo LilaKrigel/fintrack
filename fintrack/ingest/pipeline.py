@@ -37,6 +37,7 @@ from fintrack.ingest.normalize import NormalisationResult, RowProblem, normalise
 from fintrack.ingest.readers.base import RawRow, find_header, select_data_rows
 from fintrack.ingest.readers.csv_reader import read_csv
 from fintrack.ingest.readers.html_xls import read_html_xls
+from fintrack.ingest.readers.pdf import read_pdf
 from fintrack.ingest.readers.xls import read_xls
 from fintrack.ingest.readers.xlsx import read_xlsx
 from fintrack.ingest.sniff import FileFormat, Sniffed, sniff
@@ -64,14 +65,16 @@ _READERS: Final[dict[FileFormat, Callable[..., list[RawRow]]]] = {
     FileFormat.XLSX: read_xlsx,
     FileFormat.XLS: read_xls,
     FileFormat.HTML: read_html_xls,
+    FileFormat.PDF: read_pdf,
 }
 """Which reader a file goes to, decided by what `sniff.py` found in its first
 bytes and never by its name. The HTML entry is the one that earns its keep:
 an Israeli bank's `transactions.xls` is routinely an HTML table, and it lands
 here rather than in the legacy-spreadsheet reader that would reject it.
 
-PDF is work package S12, and until then its absence from this map is what
-makes the gap an explicit, named error instead of an empty result."""
+Every format this project reads is now in this map. What is left out is left
+out on purpose: a format absent from here fails by name rather than by
+returning nothing, which is the one outcome worse than refusing."""
 
 
 class PipelineError(Exception):
@@ -382,15 +385,17 @@ def _narrowed(
 
 
 def _cannot_read(sniffed: Sniffed) -> str:
-    """Say what the file is and which work package will read it."""
-    where = {
-        FileFormat.PDF: "PDF statements arrive in work package S12",
-    }.get(
-        sniffed.file_format,
-        "FinTrack does not recognise this as a statement. It reads CSV, "
-        "Excel workbooks, and the HTML tables some banks name .xls",
+    """Say what the file turned out to be, and what would have worked.
+
+    Naming what `sniff.py` found matters more than it looks: the person
+    believes they chose a statement, and being told the file is actually a
+    ZIP archive or a Word document is usually the whole answer.
+    """
+    return (
+        f"{sniffed.name or 'this file'} is {sniffed.file_format}: FinTrack does "
+        "not recognise this as a statement. It reads CSV, Excel workbooks, PDF, "
+        "and the HTML tables some banks name .xls"
     )
-    return f"{sniffed.name or 'this file'} is {sniffed.file_format}: {where}"
 
 
 def _read_bytes(path: Path) -> bytes:

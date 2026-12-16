@@ -269,10 +269,25 @@ _EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[a-z]{2,}", re.IGNORECASE)
 
 FIXTURE_FILES = sorted(p for p in FIXTURES.iterdir() if p.suffix not in (".py", ".md"))
 
+PDF_FIXTURES = (
+    "pdf_unruled_two_pages.pdf",
+    "pdf_unruled_two_pages.csv",
+    "pdf_ruled_one_page.pdf",
+    "pdf_english_one_page.pdf",
+    "pdf_letter_no_table.pdf",
+    "pdf_scanned.pdf",
+)
+"""The PDF reader's fixtures (work package S12), tested in
+tests/unit/test_pdf_reader.py. Named here so that the scan below covers them
+and so that no file can appear in this directory without somebody listing
+it."""
 
-def test_there_are_fixtures_to_check() -> None:
-    """So the scan below cannot pass by finding nothing."""
-    assert len(FIXTURE_FILES) == len(CASES)
+
+def test_every_fixture_is_accounted_for() -> None:
+    """So the scan below cannot pass by finding nothing, and so that a file
+    dropped into this directory by hand is noticed rather than scanned by
+    accident or not at all."""
+    assert {path.name for path in FIXTURE_FILES} == {c.fixture for c in CASES} | set(PDF_FIXTURES)
 
 
 @pytest.mark.parametrize("path", FIXTURE_FILES, ids=lambda p: p.name)
@@ -285,13 +300,31 @@ def test_a_fixture_carries_nothing_that_looks_personal(path: Path) -> None:
     these files are four zeros; nothing else should carry nine digits in a
     row.
     """
-    text = path.read_bytes().decode("utf-8", errors="replace")
-    if "\x00" in text:  # a spreadsheet: search the strings inside it
-        text = " ".join(_strings_in(path))
+    text = _readable_text(path)
 
     assert not _LONG_NUMBER.search(text), f"{path.name} contains a long run of digits"
     assert not _IBAN.search(text), f"{path.name} contains something shaped like an IBAN"
     assert not _EMAIL.search(text), f"{path.name} contains something shaped like an email"
+
+
+def _readable_text(path: Path) -> str:
+    """Everything in this file a person could read, whatever it is made of.
+
+    Three formats, three answers. Text files are themselves. A workbook is a
+    ZIP, so its strings live in the XML inside it. A PDF keeps its text
+    compressed, which makes it the one format where reading the bytes finds
+    nothing and a real statement would sail through this scan.
+    """
+    if path.suffix == ".pdf":
+        import pdfplumber
+
+        with pdfplumber.open(path) as document:
+            return " ".join(page.extract_text() or "" for page in document.pages)
+
+    text = path.read_bytes().decode("utf-8", errors="replace")
+    if "\x00" in text:  # a spreadsheet: search the strings inside it
+        text = " ".join(_strings_in(path))
+    return text
 
 
 def _strings_in(path: Path) -> list[str]:
@@ -308,13 +341,35 @@ def _strings_in(path: Path) -> list[str]:
         ]
 
 
+def test_the_only_picture_in_the_fixtures_is_one_we_rendered() -> None:
+    """A scan cannot be searched for an account number, so there is exactly
+    one, and it is built by rendering another fixture rather than by anybody
+    scanning anything. A second image-only PDF appearing here would mean a
+    real statement had been dropped in, and the scan above would pass it.
+    """
+    import pdfplumber
+
+    pictures = []
+    for path in FIXTURE_FILES:
+        if path.suffix != ".pdf":
+            continue
+        with pdfplumber.open(path) as document:
+            if not any(page.chars for page in document.pages):
+                pictures.append(path.name)
+
+    assert pictures == ["pdf_scanned.pdf"]
+    source = (FIXTURES / "build_pdf_fixtures.py").read_text(encoding="utf-8")
+    assert "def build_scanned" in source
+
+
 def test_the_fixture_builder_describes_what_it_builds() -> None:
     """The fixtures are committed bytes, two of them binary. The builder
     beside them is what makes that reviewable."""
-    builder = FIXTURES / "build_fixtures.py"
-    assert builder.exists()
-    source = builder.read_text(encoding="utf-8")
-    assert "Nothing here is a real statement" in source
+    for name in ("build_fixtures.py", "build_pdf_fixtures.py"):
+        builder = FIXTURES / name
+        assert builder.exists()
+        source = builder.read_text(encoding="utf-8")
+        assert "Nothing here is a real statement" in source
 
 
 def test_every_template_file_is_readable_json() -> None:

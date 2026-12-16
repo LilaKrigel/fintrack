@@ -332,7 +332,9 @@ def anonymise_file(source: Path, destination: Path, worker: Anonymiser) -> Path:
     elif sniffed.file_format is FileFormat.PDF:
         raise SystemExit(
             "PDF statements are not anonymised here. Rewriting one produces a file that no "
-            "longer behaves like the original, which makes it useless as a fixture."
+            "longer behaves like the original, which makes it useless as a fixture. For a "
+            "PDF fixture, model one in tests/fixtures/statements/build_pdf_fixtures.py: it "
+            "builds a statement out of invented data rather than hiding a real one."
         )
     else:
         raise SystemExit(f"{source.name} is not a statement this tool recognises.")

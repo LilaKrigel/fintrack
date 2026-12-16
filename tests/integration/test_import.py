@@ -87,6 +87,22 @@ DECOY_TEMPLATE = Template(
     institution="Test Bank",
 )
 
+PDF_FIXTURE = (
+    Path(__file__).resolve().parents[1] / "fixtures" / "statements" / ("pdf_unruled_two_pages.pdf")
+)
+
+PDF_TEMPLATE = Template(
+    id="test-pdf",
+    name="Test Bank PDF statement",
+    columns=ColumnMap(purchase_date=0, merchant=1, reference=2, debit=3, credit=4, balance=5),
+    date_format="%d/%m/%Y",
+    file_format=FileFormat.PDF,
+    header_row=3,
+    sign=SignConvention.DEBIT_CREDIT,
+    drop_row_markers=('סה"כ', "עמוד"),
+    institution="Test Bank",
+)
+
 BANK_HEADER = "תאריך,בית עסק,סכום"
 CARD_HEADER = "תאריך עסקה,שם בית עסק,סכום חיוב"
 
@@ -438,14 +454,49 @@ def test_a_given_template_skips_matching(
     assert result.match is None
 
 
-def test_a_pdf_says_which_work_package_will_read_it(
+def test_a_pdf_statement_imports_like_any_other_file(
+    service: ImportService, repos: Repositories, account: Account
+) -> None:
+    """The whole point of a reader behind one interface: nothing in the
+    pipeline, the dedup step or the writer knows this file was a PDF.
+
+    The fixture is a two-page Hebrew statement whose header is printed once,
+    which is the case the reader had to be built around; here it only has to
+    arrive in the ledger with its merchants readable and its signs right.
+    """
+    assert account.id is not None
+    path = PDF_FIXTURE
+
+    preview = service.preview(path, account_id=account.id, template=PDF_TEMPLATE)
+    assert len(preview.new) == 14
+    assert preview.problems == ()
+
+    batch = service.commit(preview)
+    stored = repos.transactions.page(descending=False)
+
+    assert batch.row_count == 14
+    assert repos.transactions.count() == 14
+    assert [t.merchant_raw for t in stored[:2]] == [
+        "רמי לוי שיווק השקמה",
+        "קפה לנדוור תל אביב",
+    ]
+    # The statement opens at 20,000 and closes at 29,933.15; the difference
+    # is what the month did, and it is what the ledger has to come to.
+    assert repos.transactions.total() == Money.parse("9933.15")
+
+
+def test_a_file_that_is_not_a_statement_says_what_it_is(
     service: ImportService, account: Account, tmp_path: Path
 ) -> None:
+    """Every format FinTrack reads now has a reader, so this error is no
+    longer about a missing work package. It is for the file that was never a
+    statement - and naming what it actually is tends to be the whole answer.
+    """
     assert account.id is not None
-    path = tmp_path / "statement.pdf"
-    path.write_bytes(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
+    path = tmp_path / "statement.csv"
+    path.write_bytes(bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + bytes(64))
 
-    with pytest.raises(UnsupportedFormatError, match="S12"):
+    with pytest.raises(UnsupportedFormatError, match="unknown"):
         service.preview(path, account_id=account.id)
 
 

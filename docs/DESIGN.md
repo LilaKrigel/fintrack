@@ -103,7 +103,7 @@ fintrack/
   ingest/
     sniff.py          format and encoding detection
     templates.py      import template model, JSON load/save
-    readers/          csv_reader, xlsx, xls, html_xls (pdf: S12)
+    readers/          csv_reader, xlsx, xls, html_xls, pdf
     normalize.py      raw rows → Transaction, sign conventions
     pipeline.py       sniff → read → normalize → dedup → preview → commit
     banks/            built-in templates as JSON

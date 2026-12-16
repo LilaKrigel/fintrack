@@ -5,7 +5,8 @@
 Eight files, one per institution FinTrack ships a template for, each in the
 format that institution actually serves — including two HTML tables named
 `.xls`, Hebrew in Windows-1255, and a byte-order mark where one issuer puts
-one. They are what `tests/unit/test_bank_templates.py` reads.
+one. They are what `tests/unit/test_bank_templates.py` reads. The PDF reader
+has five more of its own, further down.
 
 ## Where they come from
 
@@ -18,11 +19,39 @@ of them is to be real bytes in the real format. The builder is committed too,
 so that a binary `.xlsx` in a repository is not something anyone has to take
 on trust.
 
+## The PDF fixtures
+
+Five more files, for the PDF reader (work package S12), built by
+`build_pdf_fixtures.py` beside this one:
+
+| file                        | what it is                                 |
+|-----------------------------|--------------------------------------------|
+| `pdf_unruled_two_pages.pdf` | Hebrew, no ruling lines, header on page 1  |
+|                             | only. `pdf_unruled_two_pages.csv` holds    |
+|                             | the same ledger, and the two must read     |
+|                             | identically                                |
+| `pdf_ruled_one_page.pdf`    | the same table drawn with lines            |
+| `pdf_english_one_page.pdf`  | the control: a left-to-right table         |
+| `pdf_letter_no_table.pdf`   | prose, no table                            |
+| `pdf_scanned.pdf`           | a render of the first file: a picture      |
+
+**Run that builder on a desktop, not headless.** Qt needs a font database to
+put text in a PDF; with `QT_QPA_PLATFORM=offscreen` it draws every glyph as
+an outline and writes a PDF with no text in it. The builder checks its own
+output and says so rather than writing one.
+
+`pdf_scanned.pdf` is the one fixture here that cannot be scanned for personal
+data, because there is nothing in it but a picture. That is why it is built
+by rendering another fixture, and why a test asserts it is the only
+image-only PDF in this directory.
+
 ## Adding one from a real export
 
 Use the anonymiser, which keeps the file's encoding, junk rows, column order,
 date format and number format while replacing names, account and card
-numbers, and amounts:
+numbers, and amounts. It refuses PDFs: rewriting one produces a file that no
+longer behaves like a PDF statement, so a PDF fixture is modelled in the
+builder instead of being made out of a real one.
 
     python tools/anonymise_statement.py ~/Downloads/transactions.xls -o tests/fixtures/statements/newbank.xls
 

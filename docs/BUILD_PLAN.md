@@ -240,6 +240,48 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Interpreting the cells (S13).
 
 ### S12 — PDF reader
+> **Done.** `ingest/readers/pdf.py`, `tests/unit/test_pdf_reader.py`,
+> `tests/fixtures/statements/build_pdf_fixtures.py` and five committed PDFs, 37 tests.
+> Both acceptance criteria hold: the digital fixture and its CSV twin produce identical
+> rows, cell for cell, and a scan is refused by a named error that says to download the
+> CSV instead.
+>
+> **A PDF has no table in it.** It has glyphs with coordinates, and the table is something
+> an eye assembles. So rows are lines of text, and columns are either the ruling lines the
+> file draws or the vertical strips of white space no row crosses — measured across the
+> whole document, which is what lets page two keep the columns of the page that had the
+> header. Both paths are load-bearing: removing either one fails a test.
+>
+> **`pdfplumber.extract_table` is not used**, though the plan named it. On the two-page
+> fixture it returns six columns on the page with a header and five on the page without,
+> because its text strategy measures each page alone, and it splits a merchant whose name
+> contains a space across two columns. Neither is a defect in it — it has no way to know
+> that two pages are one table. pdfplumber is still what reads the file: its words,
+> characters, images and edges are the input to all of the above.
+>
+> **Hebrew comes out of a PDF backwards, and the plan did not anticipate it.** Extraction
+> sorts characters by position, so `תאריך` arrives as `ךיראת` and the columns arrive in the
+> mirror of their reading order. Reversing it back is not a guess: glyph positions carry no
+> reading order, so a coordinate-sorted extractor produces visual order whatever the file
+> stored. What *is* a judgement is which way the columns run, and that is a majority vote on
+> the script with a flag to override it. Both transformations have a control — a latin
+> statement that must come back untouched — and those two tests are the ones to keep if this
+> file ever has to shrink.
+>
+> **The fixtures are built with Qt and committed**, because Qt needs a font database to put
+> text in a PDF and a headless runner has none: under `QT_QPA_PLATFORM=offscreen` it draws
+> every glyph as an outline and the result is a PDF containing no text at all. The builder
+> refuses to write a fixture that came out that way, since a silently text-free fixture
+> would make these tests pass while proving nothing. The scanned fixture is a render of the
+> digital one, so the two say the same thing, and a test asserts it is the only image-only
+> PDF in the directory — a scan cannot be searched for an account number, so one that was
+> not built here would walk straight through the fixture safety scan.
+>
+> **Open gap, same as every other format here: the layout is modelled, not measured.** No
+> public source describes an Israeli bank's PDF well enough to copy. The two numbers most
+> likely to need changing against a real file are `MINIMUM_CORRIDOR` (how wide a gap has to
+> be before it separates two columns) and `LINE_TOLERANCE`.
+
 **Depends:** S11
 **Files:** `ingest/readers/pdf.py`, `tests/unit/test_pdf_reader.py`
 **Build:** Extract transaction tables with `pdfplumber`, which handles unruled tables with custom settings. Multi-page statements where the header appears once. **Detect a scanned image PDF and fail clearly** rather than returning nothing or nonsense.
@@ -784,7 +826,7 @@ is demonstrable until that chain is complete, so it should be staffed first.
 | Package | Risk |
 |---|---|
 | ~~S06~~ | ~~SQLCipher on Windows relies on a community wheels fork.~~ **Resolved** — verified working, see the note on S06. |
-| S12 | PDF table extraction will not work for every statement. Budget for partial success. |
+| S12 | PDF table extraction will not work for every statement. Budget for partial success. **Still true after S12**: it works on the fixtures, and the first real statement will find a layout the corridor rule gets wrong. |
 | S16 | Bank formats drift; templates break. The wizard matters more than the built-ins. |
 | S24 | Transfer matching has real edge cases, and errors here corrupt every report. |
 | S36 | CPI-linked amortization is intricate; verify against a real lender statement. |
