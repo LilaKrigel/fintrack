@@ -446,6 +446,63 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Institutions not listed — those go through the mapping wizard.
 
 ### S17 — Installments
+> **Done.** `core/installments.py`, `tests/unit/test_installments.py`, 69 tests. The
+> acceptance case holds: one row saying `תשלום 3 מתוך 12` produces the whole deal - what it
+> cost, when it was bought, which two charges happened before this ledger existed, and the
+> nine still to come.
+>
+> **A statement never says what the thing cost.** It says ₪100 this month, and it will say
+> ₪100 next month. That the sofa was ₪1,200 and that ₪900 is still owed are both rebuilt
+> rather than read, which is why the three views the plan asks for are three different right
+> answers to "how much": the whole purchase on the day it was bought, what the bank will
+> actually take this month, and the debt that appears in no statement at all. A test asserts
+> they agree - sliced any way, it is the same money.
+>
+> **`3/12` is both a marker and a false positive, and the plan asks for both.** It is listed
+> among the markers to recognise and again among the things that must not be mistaken for
+> one, and both are right: the resolution is context. `find_marker` requires a word that says
+> payment, so a bare pair in a line of merchant text stays the third of December.
+> `read_installment_field` reads the bare pair, because a column headed `מספר תשלום` has
+> nothing else to put in it. That column does not exist in `ColumnMap` yet - adding it is the
+> mapping wizard's file (S29/S30), not this one, so the function is ready and nothing calls
+> it.
+>
+> **Numbers that arrive the wrong way round are refused, not swapped.** Hebrew extracted from
+> a PDF is in visual order unless something reverses it, and reversed, `תשלום 3 מתוך 12` reads
+> as payment 12 of 3. Swapping it back is the friendly thing to do and the wrong one: it hides
+> a broken extraction behind a plan that looks perfectly fine.
+>
+> **The stored row cannot hold an uneven schedule**, which the plan did not anticipate.
+> `installment_plan` is an amount, a count and a first date, and `payment_amounts()` divides
+> the amount evenly again with whatever will not divide going to the earliest charges. An
+> issuer that puts the odd agorot on the *last* charge instead is a few agorot per payment
+> away from that. Nothing is lost - the exact amounts are on the transactions - but a screen
+> drawing the schedule from the stored plan would be quietly wrong, so `Plan` reports
+> `schedule_survives_storage` and S36 can decide which source to trust. Changing the schema
+> to hold the real schedule is a storage package's work, not this one's.
+>
+> **A total built from part of a deal is an estimate and says so.** ₪1,000 over three charges
+> is 333.33 + 333.33 + 333.34; a ledger holding only the two regular ones can reach ₪999.99
+> and no further. The agora is not the bug - claiming to be sure of the total would be - so
+> every projected charge is marked as projected and `is_fully_observed` is what a screen
+> should check before printing a number as fact.
+>
+> **What identifies a deal is the month its first charge fell in.** Payment 3 in November and
+> payment 4 in December both point at September, so they join; two twelve-payment deals at the
+> same shop bought in different months do not. A deal whose charges drift across a month
+> boundary splits into two plans rather than becoming one wrong one, which is the failure
+> worth having - two plans on screen is a question the user can answer.
+>
+> **Open gap, as with every other format here: the marker spellings are modelled, not
+> measured.** There are no real statements to read them off, so the list is what is publicly
+> described plus the abbreviations a narrow column forces. A spelling nobody listed costs one
+> alternation in `_KEYWORD` and nothing else.
+>
+> Twenty-two guards were checked by breaking them. One survived: the month a deal started is
+> only ever compared with another charge's, so an off-by-one grouped exactly as well and was
+> still wrong. A test now holds it against the schedule, which reaches the same month by
+> counting backwards instead.
+
 **Depends:** S13
 **Files:** `core/installments.py`, `tests/unit/test_installments.py`
 **Build:** Recognise installment markers in Hebrew and English ("תשלום 3 מתוך 12", "payment 3 of 12", "3/12"). Reconstruct the plan: original amount, total payments, first charge date. Produce the three views — full purchase on its original date, this month's cash flow, remaining liability with a schedule.
