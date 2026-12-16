@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler
-from PySide6.QtGui import QFont, QPalette
+from PySide6.QtGui import QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
 
 from fintrack.ui.theme import (
@@ -541,13 +541,47 @@ def test_an_unknown_platform_still_gets_a_stack() -> None:
     assert choice.covers_hebrew
 
 
+def test_an_empty_font_database_does_not_cost_the_platform_stack() -> None:
+    """Qt's offscreen plugin on Windows lists no families at all - not a short
+    list, zero - and nothing resolves. Filtering the preferred stack against
+    that would leave the application asking for a generic sans and nothing
+    else, on a machine that has Segoe UI installed and working.
+
+    Found by CI: both Windows jobs failed on the commit that added this file,
+    while both Linux jobs passed, because the Linux offscreen plugin still
+    goes through fontconfig.
+    """
+    choice = choose_fonts(set(), covers_hebrew=hebrew, platform="win32")
+    assert choice.families == ("Segoe UI", "Arial", "Tahoma", tokens.GENERIC_FALLBACK)
+    assert not choice.verified
+    assert not choice.covers_hebrew  # not checked, which is not the same as no
+
+
+def test_a_missing_hebrew_font_and_an_unanswered_database_are_told_apart() -> None:
+    """One is worth telling the user about and the other is not."""
+    no_hebrew = choose_fonts({"Comic Sans MS"}, covers_hebrew=hebrew, platform="win32")
+    no_answer = choose_fonts(set(), covers_hebrew=hebrew, platform="win32")
+
+    assert no_hebrew.verified and not no_hebrew.covers_hebrew
+    assert not no_answer.verified and not no_answer.covers_hebrew
+
+
 def test_this_machine_can_draw_hebrew(qapp: QApplication) -> None:
     """Not a unit test of anything: a check that the machine running the
-    suite could show a Hebrew statement at all."""
+    suite could show a Hebrew statement at all.
+
+    Skipped where there is no font database to ask, which is every Windows
+    run under the offscreen platform. The machine is not the subject when it
+    cannot answer the question.
+    """
     from fintrack.ui.theme import load_fonts
+
+    if not QFontDatabase.families():
+        pytest.skip(f"the {qapp.platformName()} platform lists no fonts to choose between")
 
     choice = load_fonts(qapp)
     assert isinstance(choice, FontChoice)
+    assert choice.verified
     assert choice.covers_hebrew, choice.families
 
 

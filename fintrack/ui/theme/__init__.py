@@ -44,10 +44,22 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class FontChoice:
-    """The family list to hand Qt, and whether anything in it draws Hebrew."""
+    """The family list to hand Qt, and what is known about it."""
 
     families: tuple[str, ...]
+
     covers_hebrew: bool
+    """A family in this list was confirmed to draw Hebrew."""
+
+    verified: bool = True
+    """False when the font database listed nothing at all, so neither the
+    families nor their Hebrew coverage could be checked.
+
+    Worth keeping apart from `covers_hebrew`: a machine with no Hebrew font is
+    something to tell the user about, and a font database that did not answer
+    is not. Treating the second as the first would put a warning in front of
+    every user whose platform enumerates fonts lazily.
+    """
 
     @property
     def primary(self) -> str:
@@ -68,6 +80,14 @@ def choose_fonts(
     two runs of the same machine, because a font that changes between runs
     makes every comparison of two screenshots useless.
 
+    **An empty font database is not a machine with no fonts.** Qt's offscreen
+    platform plugin on Windows enumerates nothing whatsoever - zero families,
+    and no family name resolves - so filtering the preferred stack against it
+    would throw away Segoe UI and leave the application asking for a generic
+    sans and nothing else. When the database answers with nothing, the whole
+    platform stack is handed to Qt unfiltered: naming a family that turns out
+    not to exist costs nothing, because Qt falls through to the next one.
+
     Takes the available families and the Hebrew test as arguments so the
     choosing can be tested without a font database, including the cases a
     real machine will not reproduce on demand: no preferred family installed,
@@ -75,6 +95,13 @@ def choose_fonts(
     """
     installed = set(available)
     stack = tokens.FONT_STACKS.get(platform, tokens.FONT_STACKS["linux"])
+    if not installed:
+        return FontChoice(
+            families=(*stack, tokens.GENERIC_FALLBACK),
+            covers_hebrew=False,
+            verified=False,
+        )
+
     chosen = [family for family in stack if family in installed]
 
     hebrew_ready = any(covers_hebrew(family) for family in chosen)

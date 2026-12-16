@@ -746,7 +746,7 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 
 ### S39 — Design system
 > **Done.** `ui/theme/tokens.py`, `ui/theme/qss.py`, `ui/theme/__init__.py`,
-> `tests/ui/test_theme.py`, 40 tests. All three acceptance criteria hold, though one of them
+> `tests/ui/test_theme.py`, 42 tests. All three acceptance criteria hold, though one of them
 > had to be rebuilt once it was clear the test could not fail.
 >
 > **The validity test as planned could not have failed, and the control is what found it.**
@@ -791,11 +791,22 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 > colours that are genuinely exclusive to one theme, and pins the overlap so the next person
 > does not rediscover it as a bug.
 >
+> **Found by CI, on Windows only, and it was a real weakness.** Both Windows jobs failed while
+> both Linux jobs passed, because Qt's offscreen platform plugin on Windows enumerates no fonts
+> at all - not a short list, zero, and no family name resolves - while the Linux one still goes
+> through fontconfig. The test that asserted the machine could draw Hebrew was the visible
+> casualty, but the code was wrong too: filtering the preferred stack against an empty database
+> threw away Segoe UI and left the application asking for a generic sans on a machine that has
+> it installed and working. An unanswered database now yields the whole platform stack
+> unfiltered, since naming a family that does not exist costs nothing - Qt falls through to the
+> next one. `FontChoice.verified` keeps "no Hebrew font on this machine", which is worth telling
+> a user about, apart from "the database did not answer", which is not.
+>
 > **Open gap: nothing uses any of this yet.** No screen exists, so the guard currently scans
 > files that contain nothing but a docstring. It becomes load-bearing with S40, and the control
 > is what keeps it honest until then.
 >
-> Twenty-eight guards were checked by breaking them, and all twenty-eight were caught.
+> Thirty guards were checked by breaking them, and all thirty were caught.
 
 **Depends:** S01
 **Files:** `ui/theme/tokens.py`, `ui/theme/qss.py`, `ui/theme/__init__.py`, `tests/ui/test_theme.py`
