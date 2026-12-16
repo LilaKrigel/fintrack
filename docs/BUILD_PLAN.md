@@ -816,6 +816,61 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Any screen.
 
 ### S40 — Reusable widgets
+> **Done.** `ui/widgets/` - `money.py`, `chips.py`, `meters.py`, `feedback.py`, `dates.py`,
+> `table.py` - and `tests/ui/test_widgets.py`, 129 tests. All eleven components from
+> DESIGN.md section 6, each rendering in both themes and both directions, which is 44 of
+> those tests on its own.
+>
+> **The S39 guard held, and that is the result worth reporting.** Eleven widgets, and not one
+> of them needed a colour, a pixel value or a stylesheet written in place. The one case that
+> looked like it would break the rule - a category chip whose dot colour is the user's own
+> choice and arrives at runtime - is painted rather than styled, which is better anyway: a
+> per-instance stylesheet is exactly what a theme switch fails to repaint.
+>
+> **A half-typed amount could silently become a different amount.** `Money.parse` strips every
+> thousands separator before reading the number, which is right for a file whose template
+> already said what the separators are. For a person mid-keystroke it is not: half of
+> `1,234.50` is `1,2`, and stripped of its comma that is twelve shekels, so tabbing away at
+> that moment stored twelve. The field now refuses grouping that does not group, and leaves
+> text with no comma in it entirely alone. Found by a test that asserted the behaviour the
+> docstring promised and got the behaviour the code had.
+>
+> **A ledger table sorted amounts as text.** `-14.00` sorts before `-212.40`, because that is
+> the order those two strings are in, so a user sorting by amount to find their largest expense
+> was shown their smallest. The sort proxy now prefers a sort key the model supplies - agorot
+> for money, an ISO date for dates - and falls back to Qt's own comparison, which is correct
+> for text. Also found by a test, written expecting the obvious thing.
+>
+> **Hebrew has no digits.** The plan asks the money field to accept them, and Hebrew numerals
+> are letters: no keyboard and no statement produces them for an amount. The digit problem that
+> is real in Israel is the Arabic one, and Arabic-Indic digits do not survive
+> `unicodedata.normalize` either, so the field translates them before parsing.
+>
+> **Mirroring is checked as geometry, not as pixels.** Two widgets paint rather than lay out -
+> the chip's dot and the meter's target tick - and both return where they draw. An off-by-one
+> in a mirrored coordinate is invisible in a screenshot and obvious in a number, and the
+> platform CI runs on cannot reliably draw text at all.
+>
+> **One change outside this package, named rather than made quietly.** `pyproject.toml` now
+> ignores N802 under `fintrack/ui/`: Qt's virtual methods are `paintEvent`, `sizeHint`,
+> `lessThan` and `enterEvent`, and they cannot be renamed without ceasing to be overrides.
+>
+> **Smaller decisions that are load-bearing.** A toast stops its clock while the pointer is
+> over it, because one that expires under the hand reaching for Undo has turned an undo back
+> into a confirm. An empty money field means nothing rather than zero, since a budget of
+> nothing is not a budget of zero. A badge below 60% confidence calls itself a guess, because
+> `learned 41%` reads as a fact with a number beside it. The last visible column cannot be
+> hidden, since the chooser lives on the header that would go with it.
+>
+> **Open gap: the check beside a chosen date range is a glyph, not a 16 px icon.** There is no
+> icon set in this package; `tokens.CHECK_SIZE` is the slot it moves into when there is one.
+> What holds today is that the selection is marked by something other than colour.
+>
+> Thirty-nine mutations, thirty-eight caught. The one survivor was equivalent: `add_months`
+> works out the month arithmetically and clamps only the day, so the `.replace(day=1)` guarding
+> "last month" against the 31st could never change an answer. It was removed rather than
+> tested.
+
 **Depends:** S39, S02
 **Files:** `ui/widgets/*.py`, `tests/ui/test_widgets.py`
 **Build:** Every component in DESIGN.md §6: `MoneyLabel`, `MoneyField`, `DateRangePicker`, `CategoryChip`, `TagChip`, `ConfidenceBadge`, `ProgressMeter`, `StatTile`, `Toast`, `EmptyState`, `DataTable`.

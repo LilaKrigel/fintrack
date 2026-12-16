@@ -91,6 +91,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"fintrack/ui/*" = ["N802"]  # Qt virtuals are camelCase: paintEvent, lessThan
 "tests/*" = ["S101"]        # asserts are the point
 "tools/*" = ["T201"]        # prints are the point
 
