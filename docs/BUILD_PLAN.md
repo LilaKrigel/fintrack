@@ -511,6 +511,56 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Showing it on the balance sheet (S36).
 
 ### S18 — Reconciliation
+> **Done.** `core/reconcile.py`, `tests/unit/test_reconcile.py`, 31 tests. The acceptance case
+> holds: delete the pharmacy charge and the gap reads exactly -150.00, and with a statement
+> either side of it the range named is the window between them.
+>
+> **This is the only check in the application that can prove the ledger is complete.** Every
+> other number is self-consistent by construction - a report adds up the rows it was given and
+> is right about those rows whether or not they are all the rows. So the useful output is not
+> "off by 250", which makes a user distrust the whole application. It is *where*, because that
+> is the statement they go and re-import.
+>
+> **The range comes from having more than one assertion, and the plan did not say so.** A
+> window's gap is this statement's gap minus the previous one's, and those window gaps sum to
+> the total, so a run of clean windows is not an opinion - it narrows the search to one window
+> with certainty. That is also what tells a wrong opening balance apart from a missing row,
+> which the plan asks for and which a single statement cannot answer: both look identical until
+> the *next* statement balances. Hence `reconcile_series` beside `reconcile`.
+>
+> **A gap is reported once, not every month afterwards.** One missing row in January would
+> otherwise be a complaint about February, March and every statement for the rest of the year.
+> A result whose own window is clean carries no causes and says `is_inherited`; the result that
+> actually broke is the one holding the explanation.
+>
+> **The gap is signed statement-minus-ledger** so that the number on screen *is* the missing
+> row rather than its mirror image. Delete a charge of -150 and the gap reads -150, which is
+> what the user goes looking for.
+>
+> **The sum is over charge dates**, matching `AccountRepository.balance()`. Summing by purchase
+> date would open a gap on every card statement ever imported, since a November purchase
+> debited in December is not in the November balance. A test holds core and storage to the same
+> number - if the two layers added up an account differently, every gap reported here would be
+> an argument between two parts of one application rather than a fact about the bank.
+>
+> **Only an exact arithmetic match is called a duplicate.** Two genuine coffees on one morning
+> are a repeated row too, and a reconciliation that pointed at every one of them would be
+> ignored within a week. `accounts_for_gap` is the line between evidence and a hint: rows that
+> really are repeated and really do add up to the gap, or a clean run of later windows that
+> leaves the error nowhere else to be.
+>
+> **Open gap: nothing calls this yet.** The import pipeline does not capture a statement's
+> closing balance - no template declares one - so the assertions it reconciles against are the
+> ones a user types in. Reading the closing balance out of a statement is the template's work
+> and the banner that shows this is S49's.
+>
+> Twenty mutations, and six survived the first run. Three were real holes and now have tests: a
+> charge dated the same day as the statement, two broken windows at once, and a result whose
+> own window is clean. The other three were the finding: an early return and a sort over the
+> candidate causes that could not change any answer, and a guard that was unreachable. Rather
+> than write tests for code that did nothing, all three were deleted, and the order the causes
+> are appended in is now the order they are reported in - which two mutations do catch.
+
 **Depends:** S07, S15
 **Files:** `core/reconcile.py`, `tests/unit/test_reconcile.py`
 **Build:** Compare `opening_balance + Σ transactions` against a `balance_assertion` from a statement. Report the gap and candidate causes: a missing date range, a suspected duplicate, an unparsed row.
