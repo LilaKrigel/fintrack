@@ -1320,6 +1320,81 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** —
 
 ### S46 — Charts
+> **Done.** `ui/charts/{data,palette,marks,base,forms,flow,table_model}.py`,
+> `tests/ui/test_charts.py`, 94 tests. Both acceptance criteria hold.
+>
+> **The rules are the API, not a style guide beside it.** The acceptance criterion
+> says a wrong chart must be impossible to construct rather than merely discouraged,
+> so: there is no public `QChart` and no method that takes an axis; a form is handed
+> its colours and cannot choose them; and the table view is built by the panel every
+> form inherits, so it cannot be the one thing a seventh form forgets.
+>
+> **The single-axis guard runs after every redraw, not once per form.** Reading the
+> axes of the six forms that exist today says nothing about the form S48 adds. So
+> `_guard_axes` counts them on every build and every theme switch, and a test in the
+> file is a form whose only job is to attach a second value axis - it must fail to
+> build. A redraw also rebuilds the axes from nothing, so an axis attached from
+> outside does not survive the next repaint; that is tested too, because the two
+> behaviours have to happen in that order to make sense.
+>
+> **"Stable under filtering" is checked on the marks, not on the assignment.** The
+> claim is that hiding a category does not repaint the others, so the test charts
+> five entities, charts three of them through the same `SlotAssignment`, and compares
+> the colours Qt is actually holding. The assignment is the memory that makes it true:
+> colour follows the entity, and a chart that coloured by position would give the
+> first visible category slot 1 every time.
+>
+> **A ninth entity is refused by name, with both ways out in the sentence.** `fold_other`
+> keeps the largest, sums the rest into "Other" exactly, and leaves the survivors in
+> the order they arrived - a fold that reordered them would repaint the series that
+> survived it, which is the same bug the slots exist to prevent. The other way out is
+> small multiples, which is a screen's decision and not this package's.
+>
+> **Money stays Money until the coordinate.** `plot_value` is the one float in the
+> package and nothing reads back from it: every tooltip, label and table cell formats
+> from the `Money` the mark was drawn from. A test pins that with an amount of seven
+> agorot.
+>
+> **The flow diagram paints itself**, because QtCharts has no such form, and it
+> returns its geometry rather than only drawing it: `node_rects` and `ribbons` are
+> numbers a test can check on a platform that draws nothing. Columns come out of the
+> graph - a node nobody pays into is a source - and a circle of flows is refused
+> rather than laid out in some arbitrary order. A node is as big as the larger of what
+> goes in and what comes out, not their sum.
+>
+> **Found by a test: the flow diagram's synthetic series was eating colour slot 1.**
+> The panel gives every series a slot, and a flow diagram has one series - the one its
+> table is built from - so income started at slot 2 and every node was one colour
+> along. Its entities are its nodes, and that is what takes slots now.
+>
+> **Two pieces of code were deleted rather than tested.** Assigning slots eagerly when
+> the data was checked made no difference any test could see, because the paint order
+> and the data order are the same list; and `setBackgroundPen(NoPen)` only restated
+> what QtCharts already does. The no-border rule is now a test of the outcome across
+> every form, which is what fails if that default ever moves.
+>
+> **Open gap: the mark specs are derived here, not in the theme.** docs/DESIGN.md
+> section 7's numbers - 2 px lines, 8 px markers, 4 px bar ends, a 2 px surface gap -
+> are not in `ui/theme/tokens.py`, and S39 owns that file. `marks.py` derives each
+> from an existing token rather than typing a pixel count, the way `meters.py` already
+> does, so the hex-and-pixel guard stays satisfied and there is one place to move them
+> from when S39 is next opened.
+>
+> **Open gap: QtCharts draws square bars.** The 4 px rounded end anchored to the
+> baseline is in `marks.BAR_RADIUS` and applied by the flow diagram, which paints its
+> own blocks; the bar forms cannot apply it without painting their bars by hand. The
+> 2 px gap between adjacent bars is bar width instead, which leaves the surface
+> showing but is not the same thing as a drawn gap.
+>
+> **Open gap: nothing uses any of this yet**, like every other UI package so far. The
+> charts are built for S47 and S48, and `ThemeManager.changed` is what a screen
+> connects to `set_mode`: a chart paints its own series colours, so a stylesheet
+> switch alone would leave it in the theme before it.
+>
+> Fifty-one mutations were run and all were caught. Four survived the first pass: two
+> were real holes - a fold reordering its survivors, and an axis of no width on a
+> month where every amount is zero - and two were the code deleted above.
+
 **Depends:** S39
 **Files:** `ui/charts/*.py`, `tests/ui/test_charts.py`
 **Build:** QtCharts wrappers enforcing every rule in DESIGN.md §7 — the fixed palette order, single y-axis, legend and direct-label rules, mark specs, the hover layer, and the table-view toggle. Forms: horizontal bar, grouped bar, line, area, stacked bar, flow diagram.
