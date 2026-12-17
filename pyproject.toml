@@ -72,6 +72,14 @@ omit = ["fintrack/ui/*"]   # UI is covered by tests/ui, not by line coverage
 line-length = 100
 target-version = "py311"
 
+[tool.ruff.format]
+# Without this, `ruff format` writes the platform's line ending, so running
+# it on Windows turns every file it touches into CRLF - which is where this
+# repository's mixed endings came from. .gitattributes keeps the committed
+# bytes LF either way; this keeps the working tree from flipping back and
+# forth underneath it.
+line-ending = "lf"
+
 [tool.ruff.lint]
 select = [
     "E", "W",    # pycodestyle

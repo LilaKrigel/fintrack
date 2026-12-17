@@ -1128,6 +1128,95 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Template authoring beyond saving what the wizard produced.
 
 ### S44 — Transactions screen
+> **Done.** `ui/models/transaction_model.py`, `ui/views/transactions.py`,
+> `ui/views/transaction_detail.py`, `services/transactions.py`,
+> `tests/ui/test_transactions.py`, 99 tests. All three acceptance criteria hold.
+>
+> **A fourth file, which the plan does not list.** All three it names are in `ui/`, and
+> DESIGN.md section 2 says `ui/` holds no business logic. "Every bulk action is
+> undoable" is a rule about how writes are recorded, not a property of a table widget,
+> so the bulk edits live in `services/transactions.py` and the screen calls them.
+>
+> **Three design questions were settled by measurement before anything was written.**
+> A page of two hundred rows takes 4 ms at the top of a hundred thousand and 6 ms at
+> the bottom, so paging is affordable. Two hundred `names_for` calls take 1 ms, so the
+> tags column is affordable per page and does not need a bulk query `storage` has not
+> got. And `DataTable`'s sort proxy is lazy when nothing sorts it - 588 `data` calls
+> over a hundred thousand rows - so the existing table widget could be used as it is.
+>
+> **Nothing may sort this model from outside.** A `QSortFilterProxyModel` sorts by
+> reading every row, which here means fetching all five hundred pages to produce an
+> order the database gives in one query. So the model carries no `SORT_KEY`, the
+> screen turns the view's own sorting off, and header clicks ask for a different
+> `ORDER BY`. Two tests guard it: one asserts the view's sorting is off, one counts
+> page queries after a click.
+>
+> **`transaction_tag` has a composite key and no `id`, and the audit log addresses
+> every row as `WHERE id = ?`.** Recording a tag change there would write an entry
+> that looked undoable and failed at the moment somebody tried it, which is worse than
+> either alternative. Tag undo is therefore done by the service from its own memory
+> and is **session-scoped** - the life of an Undo toast - while categorise and delete
+> go through the audit log and survive a restart. `BulkAction.undo_is_durable` says
+> which is which rather than letting the screen imply they are the same.
+>
+> **Locking the session closes the database under a built screen.** Found by the test
+> fixtures and true in the application: that is exactly what S42's auto-lock does.
+> `data` runs inside Qt's event loop, where an exception is printed and the paint
+> abandoned, so the model and the screen read a closed database as an empty table. The
+> row count is not changed from inside `data` - changing it during a read is the one
+> thing a model may not do - and `refresh` is what the lock calls next.
+>
+> **Undoing a delete was returning a stripped transaction.** `ON DELETE CASCADE` takes
+> the tags and splits and the audit log never sees them, so an undo restored the row
+> and lost the work somebody had done to it. The service remembers both and puts them
+> back.
+>
+> **The footer was running one query per selected row.** Selecting five hundred rows
+> meant five hundred `get()` calls on every change of selection. It reads the model's
+> own pages now, which also makes it work on a locked database, where the model simply
+> has nothing.
+>
+> **Saved views stay in memory, deliberately.** They hold filter criteria, and a
+> filter criterion is user content: a view called "lawyer" with a search string to
+> match is exactly as revealing as the transactions it finds. Window geometry and the
+> last database's path live in `QSettings` because neither says anything about
+> anybody's money. A saved search does, so it belongs in the encrypted database - and
+> there is no table for it. Until there is, views last as long as the window.
+>
+> **The slow query is measured and named rather than discovered later.** Sorting by
+> merchant at the far end of a hundred thousand rows takes about 236 ms, against 6 ms
+> for the same page by charge date: `COALESCE(m.display_name, t.merchant_raw)` is an
+> expression over a join, so SQLite sorts the whole table. Making it fast needs an
+> index or a denormalised column in `storage`, which is S07's. A test holds a ceiling.
+>
+> **Two guards deleted rather than tested.** `selectionModel()` is non-optional in
+> PySide6's stubs, so both `is None` checks were unreachable. Forty-seven mutations
+> were run; the two that survived to the end were a test that could not tell "ignored"
+> from "fell back to the default", and a cost mutation that kept every answer correct
+> while quietly loading the whole table - which is what `rows_held` now bounds.
+>
+> **Open gap: S21 is not built, so nothing fills in the provenance.** The detail pane
+> reads `category_source` and `confidence` off the transaction and explains them in
+> words; until the categoriser exists, only categories set by hand have anything to
+> explain. The dependency was unmet and the screen was built against the fields S07
+> already stores.
+>
+> **Open gap: the pickers are S45's.** `c`, `t` and `s` emit a request with the
+> selected ids, and `categorise_selection` and `tag_selection` are what those dialogs
+> will call. Delete needs no dialog - section 9 prefers an Undo toast - and is wired.
+>
+> **Open gap: "mark as transfer" is not here.** Section 8 lists it as a bulk action,
+> but a transfer's two legs must sum to zero across two accounts, and pairing them is
+> `core/transfers.py` (S30). A flag set on one row without its counterpart would be a
+> transfer the model says cannot exist.
+>
+> Smaller things, recorded: the screen is reachable from nothing, like the wizard and
+> the unlock view, because wiring it in means changing S41's files; both date columns
+> sort by whichever basis the filter bar is set to, so that "sort by purchase date"
+> and "filter November by purchase date" cannot be answered two different ways; and
+> the single-letter shortcuts are scoped to the table, because a window-wide `c` would
+> mean the search box could never contain the letter.
+
 **Depends:** S07, S21, S40
 **Files:** `ui/views/transactions.py`, `ui/models/transaction_model.py`, `ui/views/transaction_detail.py`, `tests/ui/test_transactions.py`
 **Build:** The virtualized table, filter bar, saved views, inline category editing, multi-select bulk actions, the detail pane showing provenance and the reason for the chosen category, and the keyboard map from DESIGN.md §8.
