@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler
 from PySide6.QtGui import QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
 from fintrack.ui.theme import (
     FontChoice,
@@ -378,6 +378,44 @@ def test_the_theme_reaches_the_pixels(mode: Mode, clean_app: QApplication) -> No
     assert rendered.pixelColor(2, 2).name() == tokens.palette(mode).page
     assert title.font().pixelSize() == tokens.Text.H1.size_px
     assert theme.mode is mode
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_a_card_paints_a_surface_and_a_plain_widget_does_not(
+    mode: Mode, clean_app: QApplication
+) -> None:
+    """The second half of the test above, and the one that was missing.
+
+    "A stylesheet can parse cleanly and still apply to nothing, if a
+    selector names a class no widget has" - which is exactly what happened
+    to `role="card"`. The rule names `QFrame`, a QSS type selector does not
+    match a base class, and an unstyled `QWidget` does not paint a
+    stylesheet background at all. Four widgets set the property on a
+    `QWidget` and drew the page colour for three work packages.
+
+    The plain widget is the control. Without it this test would pass on a
+    rule that painted everything.
+    """
+    ThemeManager(clean_app, mode)
+    palette = tokens.palette(mode)
+    host = QWidget()
+    host.resize(300, 200)
+
+    card = QFrame(host)
+    card.setProperty("role", "card")
+    card.setGeometry(0, 0, 140, 80)
+
+    impostor = QWidget(host)
+    impostor.setProperty("role", "card")
+    impostor.setGeometry(150, 0, 140, 80)
+
+    host.show()
+    clean_app.processEvents()
+    rendered = host.grab().toImage()
+
+    assert rendered.pixelColor(70, 40).name() == palette.surface
+    assert rendered.pixelColor(220, 40).name() == palette.page
+    assert palette.surface != palette.page, "this test cannot tell them apart otherwise"
 
 
 @pytest.mark.parametrize("mode", list(Mode))

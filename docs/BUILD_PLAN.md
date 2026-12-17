@@ -878,8 +878,18 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 > have been drawing the page colour with no surface, no hairline and no radius -
 > confirmed by sampling the pixel, which reads `#f9f9f9` where `#ffffff` was intended.
 > The toast shown after an import is therefore flat against the page. The same mistake
-> is in S43's `ReconciliationBanner` and `FileRow`. Fixing it is one word per class,
-> in S39's and S40's files.
+> is in S43's `ReconciliationBanner` and `FileRow`.
+>
+> **Fixed.** All four are `QFrame`s now, which is the whole change. Widening the
+> selector would not have been enough on its own: a plain `QWidget` does not paint a
+> stylesheet background whatever the rule says. Six guards were added and each was
+> checked by putting the class back - `Toast` and `StatTile` here, the two S43
+> widgets in `tests/ui/test_import_wizard.py`, the unlock card in
+> `tests/ui/test_unlock.py`, and in `tests/ui/test_theme.py` a card beside a plain
+> widget carrying the same property, which is the control that says why the class
+> matters. That last one sits next to a test whose docstring had already named this
+> exact failure - "a stylesheet can parse cleanly and still apply to nothing, if a
+> selector names a class no widget has" - and had only ever checked the page colour.
 
 **Depends:** S39, S02
 **Files:** `ui/widgets/*.py`, `tests/ui/test_widgets.py`

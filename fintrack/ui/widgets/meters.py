@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
-from PySide6.QtWidgets import QLabel, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from fintrack.core.money import Money
 from fintrack.ui.theme import tokens
@@ -137,7 +137,7 @@ class ProgressMeter(QProgressBar):
         painter.end()
 
 
-class StatTile(QWidget):
+class StatTile(QFrame):
     """A label, one large number, and how it compares with last time.
 
     The delta carries an arrow as well as a sign, for the same reason every

@@ -40,7 +40,7 @@ from enum import IntEnum, StrEnum
 from typing import Final
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from fintrack.core.models import Account, BalanceAssertion, BalanceSource, Transaction
 from fintrack.core.money import Money
@@ -448,7 +448,7 @@ def check_balance(
     )
 
 
-class ReconciliationBanner(QWidget):
+class ReconciliationBanner(QFrame):
     """Where the user types the number on their statement, and is answered."""
 
     stated_changed = Signal(object)

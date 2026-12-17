@@ -48,11 +48,12 @@ from fintrack.services.import_service import ImportService
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import Database
 from fintrack.storage.repositories import Repositories
-from fintrack.ui.theme import ThemeManager
+from fintrack.ui.theme import ThemeManager, tokens
 from fintrack.ui.views.import_review import (
     BalanceState,
     Column,
     ImportReview,
+    ReconciliationBanner,
     ReviewModel,
     RowBadge,
     badge_for,
@@ -1376,3 +1377,32 @@ def test_one_transaction_is_not_plural() -> None:
 
 def test_the_outcome_knows_whether_anything_was_written() -> None:
     assert not ImportOutcome().wrote_anything
+
+
+def test_the_reconciliation_banner_sits_on_a_surface(ui: QApplication) -> None:
+    """It was a plain `QWidget` with `role="card"`, which paints nothing."""
+    from PySide6.QtGui import QPixmap
+
+    banner = ReconciliationBanner()
+    banner.resize(400, 60)
+    banner.show()
+    ui.processEvents()
+    picture = QPixmap(banner.size())
+    banner.render(picture)
+
+    assert picture.toImage().pixelColor(200, 30).name() == tokens.LIGHT.surface
+
+
+def test_a_file_row_sits_on_a_surface(ui: QApplication, tmp_path: Path, account: Account) -> None:
+    from PySide6.QtGui import QPixmap
+
+    page = ChooseFilesPage(accounts=[account], templates=[BANK_TEMPLATE])
+    page.add_files([three_rows(tmp_path / "march.csv")])
+    row = page.rows[0]
+    row.resize(600, 48)
+    row.show()
+    ui.processEvents()
+    picture = QPixmap(row.size())
+    row.render(picture)
+
+    assert picture.toImage().pixelColor(300, 24).name() == tokens.LIGHT.surface

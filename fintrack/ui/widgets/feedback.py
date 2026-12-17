@@ -18,7 +18,14 @@ from typing import Final
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QEnterEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from fintrack.ui.theme import tokens
 
@@ -26,7 +33,7 @@ DEFAULT_SECONDS: Final = tokens.TOAST_SECONDS
 MILLISECONDS: Final = 1000
 
 
-class Toast(QWidget):
+class Toast(QFrame):
     """A transient confirmation with an undo, which waits while you read it.
 
     The timer is injectable in milliseconds so a test can watch the whole

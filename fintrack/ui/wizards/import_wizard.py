@@ -58,6 +58,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -382,7 +383,7 @@ class CommitWorker(QThread):
 # ---------------------------------------------------------------------------
 
 
-class FileRow(QWidget):
+class FileRow(QFrame):
     """One file in the list, with everything the user can change about it."""
 
     changed = Signal()

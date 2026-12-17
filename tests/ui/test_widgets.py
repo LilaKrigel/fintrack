@@ -25,7 +25,7 @@ from decimal import Decimal
 
 import pytest
 from PySide6.QtCore import QEvent, QPointF, QStringListModel, Qt
-from PySide6.QtGui import QEnterEvent, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QEnterEvent, QPixmap, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QApplication, QWidget
 
 from fintrack.core.dates import Period
@@ -127,6 +127,20 @@ DESIGNED = {
     "EmptyState",
     "DataTable",
 }
+
+
+def surface_at_centre(widget: object) -> str:
+    """The colour a widget actually paints in its middle, as a hex name.
+
+    Rendered rather than read off a property: `role="card"` is a claim, and
+    whether it reaches the pixels depends on the widget's class.
+    """
+    widget.resize(300, 80)  # type: ignore[attr-defined]
+    widget.show()  # type: ignore[attr-defined]
+    QApplication.processEvents()
+    picture = QPixmap(widget.size())  # type: ignore[attr-defined]
+    widget.render(picture)  # type: ignore[attr-defined]
+    return picture.toImage().pixelColor(150, 40).name()
 
 
 def test_every_component_the_design_names_exists() -> None:
@@ -863,3 +877,27 @@ def test_isolating_text_is_reversible_and_leaves_the_text_alone() -> None:
 def test_latin_digits_pass_through_untouched() -> None:
     assert to_latin_digits("1,234.50") == "1,234.50"
     assert to_latin_digits("") == ""
+
+
+# ---------------------------------------------------------------------------
+# The card surface
+# ---------------------------------------------------------------------------
+
+
+def test_a_toast_sits_on_a_surface(ui: QApplication) -> None:
+    """A toast floats over the content, so it needs something under it.
+
+    It was a plain `QWidget` carrying `role="card"` for three work
+    packages, which paints nothing: the stylesheet rule names `QFrame`, and
+    an unstyled `QWidget` does not draw a stylesheet background at all. The
+    confirmation after an import was flat against the page.
+    """
+    toast = Toast("412 transactions imported", undo=lambda: None)
+
+    assert surface_at_centre(toast) == tokens.LIGHT.surface
+
+
+def test_a_stat_tile_sits_on_a_surface(ui: QApplication) -> None:
+    tile = StatTile("Spent", Money.parse("1234.50"))
+
+    assert surface_at_centre(tile) == tokens.LIGHT.surface
