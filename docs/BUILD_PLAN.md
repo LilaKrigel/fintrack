@@ -1225,6 +1225,93 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Split and tag dialogs (S45).
 
 ### S45 — Split, tag and categorise dialogs
+> **Done.** `ui/views/dialogs/{splitting,split_editor,tag_picker,category_picker}.py`,
+> `tests/ui/test_dialogs.py`, 96 tests. Both acceptance criteria hold.
+>
+> **A fourth module, because the arithmetic is not the dialog's.** docs/DESIGN.md
+> section 2 says `ui/` holds no business logic, and "the parts must sum to the parent"
+> is the business. `splitting.py` holds it with no Qt in it, imports `core` and the
+> standard library and nothing else - which is what `core/splits.py` is allowed - and
+> is written to be lifted there unchanged when S22 is built.
+>
+> **Open gap: S22 and S23, both declared dependencies, are not built.** The split rule
+> is therefore written here rather than in `core/splits.py` (above). S23 is reporting
+> over tags, which the picker does not need: it reads `repos.tags` and writes through
+> S44's service, so nothing was duplicated for it.
+>
+> **"A split cannot be saved unbalanced" is promised twice, so it is tested twice.**
+> The Save button is disabled while anything is unplaced, which is what a person
+> meets; `save()` raises `SplitError` whatever the button looks like, which is what a
+> caller meets. A guarantee that lived only in an enabled state would be one
+> `setEnabled(True)` away from gone, and one that lived only in the method would let
+> somebody press a button that does nothing.
+>
+> **A part of a debit is a debit.** Somebody typing `50` into a part of a purchase of
+> `-212.40` means fifty shekels of that purchase. The sign of the transaction is put
+> on every part, so `50` and `-50` are the same part and neither can break invariant 3.
+>
+> **Percentages are whole numbers.** `33.33` is a float, and a float multiplied by an
+> amount is how money stops being exact. Whole percentages go through `Money.split`,
+> which places the odd agora deterministically; the case they cannot express - three
+> equal thirds - is what "Divide equally" is for, and it switches the editor back to
+> amounts because that is what it writes. Below a hundred there are no parts at all,
+> only previews, because a rounded guess returned as a part is how an editor saves
+> something nobody saw.
+>
+> **The preview carries the unplaced remainder as a weight.** Rounding each row on its
+> own would show previews that differ by an agora from the amounts the save writes. At
+> a hundred percent the previews are those amounts exactly, and a test holds the two
+> together.
+>
+> **Found by a test: unreadable text left the Save button enabled.** `MoneyField`
+> deliberately keeps the last amount it understood, and emits nothing when what was
+> typed does not parse - so an editor listening only for a changed value kept showing
+> the balance that worked while the field said otherwise. It listens for the text now,
+> after the field's own reader has decided, and refuses to save while any field is
+> unreadable.
+>
+> **The offer's count is exact because the rows are in hand.** The merchant's other
+> transactions are fetched once when the picker opens, and the offer is that list minus
+> the selection and minus the rows already in the chosen category. The number in the
+> question and the rows the button changes are the same list, so they cannot drift
+> apart while somebody reads it - and arrowing down forty categories is no queries at
+> all, which a test proves by making a second query raise.
+>
+> **The offer has a ceiling and says so without a number.** Past `OFFER_CAP` rows for
+> one merchant the offer is withdrawn, because fetching a merchant's whole history is
+> only safe while it is bounded and one click should not write an unbounded number of
+> audit rows. The fetch stops one row past the cap, so the sentence says "more than
+> 1,000" rather than guessing at a total it never counted, and points at the table,
+> where the same work can be done under a filter.
+>
+> **One batch, so one undo.** The picker returns the selection and the accepted others
+> as a single list of ids; the caller makes one `categorise` call and one Undo takes
+> the whole correction back. Two calls would have meant two Undo toasts for one action.
+>
+> **The tag picker writes nothing.** It returns a word and the service creates the tag
+> on first use, so changing your mind leaves no tag behind - which matters because the
+> tag table has no undo of its own, as S44 recorded. It also refuses to make a second
+> tag differing only in case: `tag.name` is `UNIQUE` but the comparison is
+> case-sensitive, so `Trip` and `trip` are two tags that read as one. **Open gap:** the
+> real fix is a case-insensitive constraint in the schema (S08/S23); anything writing
+> tags another way can still make the pair.
+>
+> **Nothing here is reachable from anything**, like the wizard, the unlock view and the
+> transactions screen: wiring the keyboard's `c`, `t` and `s` to these dialogs means
+> changing S41's files. S44 left `categorise_selection`, `tag_selection` and the three
+> request signals for exactly this, and they match what these dialogs return.
+>
+> **Open gap: saved splits do not go through the audit log.** The editor hands its
+> splits to the caller and `set_splits` replaces them wholesale; `transaction_tag` and
+> `split` are both rows the log cannot address by id. Undoing a split edit needs the
+> same thing tag undo needs, and that is S08's.
+>
+> Forty-nine mutations were run and all were caught. Three survived the first pass and
+> each was a real hole rather than an equivalent mutant: half-filled percentages
+> raising instead of answering "nothing yet", "Divide equally" leaving the mode on
+> percentages, and applying with nothing chosen emitting an empty tag and closing the
+> dialog. All three are tests now.
+
 **Depends:** S22, S23, S44
 **Files:** `ui/views/dialogs/*.py`, `tests/ui/test_dialogs.py`
 **Build:** The split editor with live remainder, the tag picker with creation, and the category picker with search and the "also apply to N others" offer.
