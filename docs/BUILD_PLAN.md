@@ -870,6 +870,16 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 > works out the month arithmetically and clamps only the day, so the `.replace(day=1)` guarding
 > "last month" against the 31st could never change an answer. It was removed rather than
 > tested.
+>
+> **Amendment, found while building S42: the card surface has never rendered.**
+> The stylesheet rule is `QFrame[role="card"]`, and `Toast` and `StatTile` are plain
+> `QWidget`s that set `role="card"`. A QSS class selector does not match a base class,
+> and an unstyled `QWidget` does not paint a stylesheet background at all, so both
+> have been drawing the page colour with no surface, no hairline and no radius -
+> confirmed by sampling the pixel, which reads `#f9f9f9` where `#ffffff` was intended.
+> The toast shown after an import is therefore flat against the page. The same mistake
+> is in S43's `ReconciliationBanner` and `FileRow`. Fixing it is one word per class,
+> in S39's and S40's files.
 
 **Depends:** S39, S02
 **Files:** `ui/widgets/*.py`, `tests/ui/test_widgets.py`
@@ -941,6 +951,85 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Screen content.
 
 ### S42 — Unlock and session
+> **Done.** `services/session.py`, `ui/views/unlock.py`, `tests/ui/test_unlock.py`,
+> 76 tests. All three acceptance criteria hold: the window keeps running while
+> Argon2id works, every way of failing says one identical sentence, and auto-lock
+> fires on the timeout.
+>
+> **The session knows nothing about Qt.** DESIGN.md section 2 puts `session.py` in
+> `services/` and says the layering is what "would make a phone app possible later",
+> so the idle policy is arithmetic over an injected clock and whoever owns an event
+> loop asks it. That is also why the timeout can be checked at the second either side
+> of the deadline instead of by waiting a minute.
+>
+> **The key is looked for, not assumed gone.** The test for "locking clears the key"
+> walks the session's own object graph afterwards and fails if the data key's bytes
+> are reachable from it - and asserts first that it *can* find them while unlocked,
+> so the search is known to work. A test reading `session.database is None` would
+> pass on an implementation that kept the key in a second attribute. The same search
+> shows the session never holds the passphrase, and that both workers drop theirs
+> when they finish.
+>
+> **One sentence, whatever happened.** A wrong passphrase, a folder that is not a
+> database, a path that is not there and a deleted keyring all raise one exception
+> type with one message; the test collects all four and compares the set. The real
+> cause is carried on the exception for a log that never reaches the screen. A folder
+> that is not a database is refused when it is *chosen*, where saying so costs
+> nothing, rather than at the passphrase prompt where every answer has to be the same.
+>
+> **The progress indicator is indeterminate, and that is the honest shape.** Argon2id
+> reports no progress, so a bar creeping to 100% would be an animation pretending to
+> be a measurement. A test asserts the range is still (0, 0).
+>
+> **Responsiveness is proved while the work is in flight.** A session that blocks
+> inside `unlock` on an event the test holds is run on the worker; while it is
+> definitely stopped there, the main thread's timer is counted. A test that only
+> waited for the worker to finish would pass on a `QThread` that secretly ran on the
+> UI thread.
+>
+> **The activity filter goes on the application, not on a widget.** Found by a test:
+> under the offscreen platform a `MouseMove` sent to a widget never reaches a filter
+> installed on that widget, so the first version passed for key presses and proved
+> nothing about the mouse. Paints and timers are deliberately not activity - a window
+> that redraws itself is not a person, and counting them would mean the application
+> never locked.
+>
+> **Screen lock and sleep are half-verifiable, and the half that is not says so.**
+> Which Windows message means which `LockReason` is a pure function with five tests.
+> Whether Windows delivers those messages at all depends on a registration that can
+> fail, so `SystemLockWatcher.is_watching` reports whether it worked - an interface
+> that claimed to lock on screen lock without checking would be promising a protection
+> the user does not have. The native filter itself is covered by no test.
+>
+> **Three guards deleted rather than tested.** `IdlePolicy` refused a timeout between
+> "never" and one minute, which no integer can be. `should_lock` and `remaining` each
+> checked `is_locked` before checking the activity stamp, which `lock` clears - the
+> invariant they now lean on has a test of its own. Fifty mutations were run and all
+> fifty are caught.
+>
+> **Open gap: nothing constructs this view.** Showing it means changing
+> `ui/shell/main_window.py` and `main.py`, which belong to S41. The shell still opens
+> straight onto a dashboard of empty states with no database behind it.
+>
+> **Open gap: *Restore from backup* needs S50.** The link is present and disabled,
+> saying so, rather than absent - a missing link reads as a feature nobody thought of.
+> It takes a callable, so the day `storage/backup.py` exists it is one argument.
+>
+> **Open gap in `storage`, found here: `Database.close()` leaves `_data_key` set.**
+> The session drops its reference, so nothing reachable from the session holds the
+> key, which is what this package can promise. The `Database` object itself still
+> carries it until it is collected. Python `bytes` cannot be overwritten in place, so
+> a real fix means holding the key in a `bytearray` and zeroing it - that belongs in
+> `storage/crypto.py` and `storage/db.py`.
+>
+> Smaller things, recorded: the idle default is ten minutes, a number this file chose
+> because DESIGN.md names the setting and not the value; `nativeEventFilter`'s
+> argument is `event_type` rather than Qt's `eventType`, because PySide6 dispatches
+> positionally and renaming it is cheaper than widening a lint rule in pyproject.toml;
+> `wtsapi32` is reached through `getattr` rather than `ctypes.windll`, because mypy
+> checks this project on Linux, where the direct attribute needs an ignore that is
+> then reported as unused on Windows.
+
 **Depends:** S06, S41
 **Files:** `ui/views/unlock.py`, `services/session.py`, `tests/ui/test_unlock.py`
 **Build:** The unlock screen per DESIGN.md §8. Argon2id runs off the UI thread with progress. Auto-lock on idle, screen lock and sleep. Create-new and restore-from-backup paths.
