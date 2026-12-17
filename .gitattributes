@@ -1,0 +1,24 @@
+# Line endings, settled once.
+#
+# Without this the repository drifts. Git is configured with
+# core.autocrlf=false, so nothing normalises anything, and any tool that
+# writes a file through Python's default newline translation turns it CRLF
+# on Windows. That is how eight source files and two documents ended up
+# stored with CRLF while everything beside them was LF, and why a six-line
+# change could arrive as a two-thousand-line diff.
+#
+# LF in the repository and LF in the working tree, on every platform.
+* text=auto eol=lf
+
+# Binary, said out loud rather than left to detection. pdf_scanned.pdf
+# contains CRLF byte sequences; if git ever decided it was text and tidied
+# them, the file would no longer be a PDF.
+*.pdf  binary
+*.xls  binary
+*.xlsx binary
+
+# Statement fixtures are kept byte for byte, never normalised. A real bank
+# export may well have CRLF line endings, and the point of a fixture is to
+# be the file the reader actually has to cope with - one git has tidied is
+# a different file, testing a case that does not occur.
+tests/fixtures/statements/*.csv -text
