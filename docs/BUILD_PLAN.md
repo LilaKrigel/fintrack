@@ -949,6 +949,78 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Onboarding (S52).
 
 ### S43 — Import wizard
+> **Done.** `ui/wizards/import_wizard.py`, `ui/views/import_review.py`,
+> `tests/ui/test_import_wizard.py`, 82 tests. All three acceptance criteria hold:
+> cancelling at every step leaves every row of every table as it was, the mapping
+> step never appears when a template matched, and the reconciliation banner computes
+> its gap with `core.reconcile`.
+>
+> **Exactly one step writes, and that is a property of the enum.** `Step.writes` is
+> true for `COMMITTING` and nothing else, and a test asserts the list. The cancel
+> tests compare every row of every table before and after rather than asserting that
+> `commit` was not called - a test of the call would pass just as happily if some
+> other path wrote a row. Not the file's own hash: SQLCipher holds the database
+> open and Windows will not let a second reader at it.
+>
+> **The mapping step is reached by failing to match, not by asking.** The pipeline
+> raises `NoTemplateError` when nothing in the registry clearly fits, and that
+> exception travels on its own signal to become step two. So the skip is decided by
+> the same matcher that will do the real import, rather than by a second guess living
+> in the UI that could disagree with it. A template built in the wizard goes into the
+> live registry, so a folder of twelve monthly statements is mapped once.
+>
+> **Qt flattened a `StrEnum` and the mapping step built the wrong template.** Item
+> data in a `QComboBox` goes through a QVariant, and a `StrEnum` member comes back as
+> a plain string - so `currentData() is SignConvention.SIGNED` was quietly always
+> false and every signed file got a debit/credit template. Found by a test that
+> expected a template and got `None`.
+>
+> **A row that would not parse was shown as a merchant.** The first version put the
+> offending cell in the merchant column, so a bad date read as a merchant named
+> `not a date`: a false statement about the file, in the one table the user is
+> reading to decide whether to write. The cell is empty now and the value sits in the
+> reason beside the column it came from, with the row number to go and look at.
+>
+> **Two guards were deleted rather than tested.** The mapping page checked that a
+> signed template has an amount column and that a debit/credit one has its two.
+> `Template.__post_init__` already refuses both, and more strictly, so no mutation of
+> either guard could make a test fail. Fifty-five guards were broken and all
+> fifty-five are caught.
+>
+> **The reconciliation banner will not tick when it has checked nothing.** No template
+> in this project captures a closing balance, so the default state is a request for
+> the number from the statement rather than a green tick - a banner that said nothing
+> when it knew nothing would read, at a glance, exactly like one that had checked. The
+> check runs against the ledger *as it would be after this import*, because run
+> against the ledger as it is, the gap would be the whole statement on every first
+> import. Duplicates are deliberately not added twice, and rows held back for review
+> are named beside the gap, because they are its commonest innocent cause.
+>
+> **Open gap in `ingest`, found here: rows a template drops never reach the preview.**
+> `normalise` fills `NormalisationResult.skipped` and `pipeline.preview` passes it
+> through to `ImportPreview.skipped`, but `select_data_rows` runs first and removes
+> blank and drop-marker rows before normalisation ever sees them - so the field always
+> arrives empty and the user is never told that four lines of their file were
+> discarded. The review table has a fifth badge, `skipped`, for the day `ingest`
+> carries them; it is tested against a preview built by hand. Fixing this belongs in
+> `ingest`, not here.
+>
+> **Open gap: the wizard is reachable from nothing.** It takes an `ImportService`, a
+> list of accounts and a `ledger` callable, and no screen constructs one yet - the
+> shell has no database to give it until S42. The `ledger` callable is a seam that
+> should be a method on `ImportService`; this package may not add one.
+>
+> **Open gap: a saved template does not survive the run.** "Save as a reusable
+> template" adds it to the live registry, which is what makes the second file in a
+> folder match. Keeping it between runs needs a settings path that does not exist yet.
+>
+> Smaller things, recorded: `peek` repeats the reader dispatch that `ingest.pipeline`
+> keeps private, because this package may not change another's files; DESIGN.md names
+> a "card" dropdown and `ColumnMap` calls that column `reference`, which on these
+> statements is the same column; multi-file imports commit one batch per file, so
+> cancelling after the third of five leaves three imported and says so, rather than
+> pretending to a transaction that spans a folder - one Undo covers the whole run.
+
 **Depends:** S15, S16, S41
 **Files:** `ui/wizards/import_wizard.py`, `ui/views/import_review.py`, `tests/ui/test_import_wizard.py`
 **Build:** The three steps from DESIGN.md §8 — choose files, map columns, review. Row badges, the reconciliation banner, atomic commit, and the undo toast. Import runs in a worker with progress and cancel.
