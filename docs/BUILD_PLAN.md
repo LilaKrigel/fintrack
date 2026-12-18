@@ -662,6 +662,67 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Choosing categories.
 
 ### S20 — Rules engine
+> **Done.** `core/rules.py`, `tests/unit/test_rules.py`, 52 tests. All three
+> acceptance criteria hold: order is respected, a regex rule cannot crash the
+> engine, and every match names the rule that fired.
+>
+> **A broken rule does not break the engine, and it is not swallowed either.**
+> A regex is a small program somebody typed into a text box, and `(` is a
+> thing people type. Patterns are compiled once when the engine is built, and
+> the ones that will not compile go into `broken` with the error, to be shown.
+> Surviving alone would be satisfied by quietly dropping the rule, and a rule
+> that silently stops matching is worse than one that never matched: the user
+> goes on believing in it.
+>
+> **A pathological pattern can still be slow, and that is recorded rather
+> than solved.** `(a+)+b` backtracks for ever and the standard library has no
+> timeout. The bound here is on the subject, not the pattern: merchant text is
+> short, so it is truncated at 500 characters before any pattern sees it,
+> which takes the exponent off the worst case. A real timeout needs a regex
+> engine from outside the standard library, and `core` imports nothing.
+>
+> **Precedence is tested through `all_matches`, not through a hope.** A test
+> that only read the winner would pass on an engine with one rule in it. The
+> tests set up rows that several rules match, assert which one won *and* which
+> others also matched, and `shadowed()` names the rules that match but never
+> win - a warning for the rule editor, and the thing that proves the order was
+> really there.
+>
+> **Amounts are compared signed, like `TransactionFilter`.** So a rule for
+> "spending between 100 and 200" is written `amount_min=-200,
+> amount_max=-100`. It reads oddly; two conventions for the same word would be
+> worse, because one of them would be wrong on whichever screen you were not
+> looking at. The test says so in its own name.
+>
+> **`in_order` sorts as well as SQL does, and that is not belt and braces.**
+> The engine is also handed rules a user is dragging around in an editor, and
+> "first match wins" means nothing until something has said what first is. A
+> rule with no id yet sorts last within its priority, because it is the one
+> being typed and it should not quietly take over the rules already saved;
+> `sort=False` leaves a dragged list exactly as given.
+>
+> **Performance is asserted twice, and the second one is the real test.** Ten
+> thousand rows against two hundred rules is two million attempts, and the
+> budget is five seconds - loose against docs/DESIGN.md section 5's three
+> seconds for a five-thousand-row import preview, which is where this runs.
+> But a timing budget passes on a fast machine with a slow engine, so the
+> other test counts `re.compile` calls: fifty at build, none while matching.
+>
+> **Open gap: a date window cannot be saved.** `Rule` has no date fields and
+> the `rule` table has no columns for them, and both belong to other packages
+> (S03 and S07). The engine supports a window through `RuleSpec`, so the
+> matching is built and tested - including the decision that a dated rule
+> refuses an undated row rather than guessing - but a window will not survive
+> a restart until two columns and a migration exist.
+>
+> **Open gap: nothing calls this yet.** The categoriser (S21) is its first
+> caller and the import pipeline its second.
+>
+> Thirty mutations were run and all were caught. One survived the first pass:
+> every regex in the tests was either anchored or an exact match, so swapping
+> `search` for `fullmatch` changed nothing - and an unanchored rule silently
+> ceasing to fire is exactly the failure that would not be noticed.
+
 **Depends:** S04
 **Files:** `core/rules.py`, `tests/unit/test_rules.py`
 **Build:** Ordered rules matching on merchant text (contains, equals, regex), amount range, account and date range; setting a category, a merchant or a tag. First match wins; the matching rule is reported for explainability.
