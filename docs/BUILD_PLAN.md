@@ -731,6 +731,74 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The learned layer.
 
 ### S21 — Categoriser
+> **Done.** `core/categorize.py`, `tests/unit/test_categorize.py`, 54 tests.
+> Every acceptance criterion holds: each layer is reachable and reported, a
+> correction changes the outcome for future rows from that merchant, and a
+> decision below the threshold is not offered at all.
+>
+> **"Each layer is reachable" is tested by making the layers above it fail.**
+> A test that fed a row to a categoriser with one layer loaded proves the
+> layer works and says nothing about whether it is ever reached. So the
+> precedence tests load all three, arrange for every one of them to have an
+> answer for the same row, and remove them one at a time from the top.
+> `explain()` returns what each layer said, which is the "why this category"
+> pane and the proof that the layers below the winner had answers of their
+> own.
+>
+> **The merchant layer's confidence is how consistent the history is.** Nine
+> of ten is 90, and a merchant somebody has filed three different ways is
+> 33 - below the threshold, so it does not decide, which is the case the
+> layer exists to be careful about. A single sighting is unanimous and thin
+> at the same time, so it gets 55 rather than 100; an unbroken history is
+> capped at 95, because a rule is 100 and nothing else reaches it. The first
+> version floored every history at 55 and a test caught it deciding for the
+> three-way merchant.
+>
+> **Nothing leaves the machine, and that is not promised here - it is
+> checked.** The model is a list of strings the user typed a category onto,
+> compared by character trigram with a cosine distance. `tests/unit/
+> test_layering.py` walks the import graph and fails if `core` imports
+> anything outside the standard library, so the privacy claim is a test over
+> the whole package rather than a sentence in this one.
+>
+> **Below `MIN_CONFIDENCE` it says nothing at all.** An uncategorised row is
+> a job somebody can see; a wrongly categorised row is a wrong number in a
+> report nobody will look for. The threshold is 50, deliberately lower than
+> the badge's `SURE_ENOUGH` of 60: between the two a decision is offered and
+> shown as a guess, which is the honest middle. A verdict sitting exactly on
+> 50 is offered, and that boundary is a test - with the layer asserted, not
+> only "something was decided", because the layer underneath would otherwise
+> answer and hide the move.
+>
+> **Determinism is tested against insertion order, not against a rerun.**
+> Calling a function twice is a weak claim. The test builds the same memory
+> from corrections made in the opposite order and insists on the same answer,
+> which is the property that matters when two databases hold the same facts
+> in a different sequence. Ties go to the lower category id for the same
+> reason.
+>
+> **Four pieces of code were deleted rather than tested.** Two early exits in
+> `similarity` returned 0.0, which the arithmetic below them already
+> returned; an empty-memory guard returned UNDECIDED, which the line after it
+> already returned; and a `floor` parameter nothing ever passed. A condition
+> on the rule layer went the same way: a rule that sets only a tag yields a
+> verdict whose `decided` is False, and every caller already filters on that.
+> The outcome tests are kept.
+>
+> **Open gap: the memory is in memory.** `Memory` is two dicts and a list,
+> and nothing persists them. The merchant half belongs in the `merchant`
+> table's default category, which already exists; the corrections half needs
+> a table nobody has written. Until then the model is rebuilt per session,
+> which is correct and slow rather than wrong.
+>
+> **Open gap: nothing calls this yet.** The import pipeline is its caller and
+> the transactions screen its second; wiring it in is theirs.
+>
+> Twenty-nine mutations were run and all were caught. Eight survived the
+> first pass: four were the deleted code above, and four were real holes -
+> the merchant layer's sentence was never read, and the threshold boundary
+> needed a verdict landing exactly on it.
+
 **Depends:** S19, S20
 **Files:** `core/categorize.py`, `tests/unit/test_categorize.py`
 **Build:** Three layers in order — explicit rules, then the merchant's remembered category, then a local similarity model over the user's own corrections. Return the category, the layer that decided, and a confidence. The model is a simple local nearest-neighbour over character n-grams; **no external service, no API, nothing leaves the machine**.
