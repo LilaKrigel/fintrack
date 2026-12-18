@@ -573,6 +573,87 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 3 — Making sense of it
 
 ### S19 — Merchant normalisation
+> **Done.** `core/merchants.py`, `tests/unit/test_merchants.py`, 204 tests.
+> The grouping table holds 108 strings and they land on the 38 merchants it
+> was written with - checked in both directions.
+>
+> **The table is asserted twice, in opposite directions, and the second one
+> is the one that matters.** Every string landing on a sensible merchant is
+> satisfied by a grouping too timid to merge anything. Only counting the
+> merchants that come out catches a grouping that is too eager, and that is
+> the dangerous failure: a false merge moves money from one merchant to
+> another and every total still adds up.
+>
+> **Nothing merges across scripts without evidence.** The obvious trick is a
+> transliteration skeleton - drop the vowels, fold the letters, compare what
+> is left - and it does make `סופר פארם` meet
+> `SUPER-PHARM`. It also merges `LEVY` with `LIMA`, and it splits
+> `רמי לוי` from `RAMI LEVY`, because the vav in Levy is a
+> consonant and the vav in Super is a vowel and nothing in the letters says
+> which. So a cross-script merge needs either a **chain** - a name the module
+> is told about, with its spellings - or an **alias**, which is a correction
+> somebody made. The skeleton is still here and only `suggest()` uses it:
+> `SHOPERSAL` is offered Shufersal and nothing is applied until somebody
+> confirms it, which is what teaches the alias. The test that the skeleton
+> gets Rami Levy wrong is kept deliberately: it is the reason the chain table
+> exists rather than an embarrassment to hide.
+>
+> **A chain is matched by whole words, never by a substring.** The first
+> version matched the squashed name anywhere inside the squashed candidate,
+> and a test caught it reading `AROMATHERAPY CENTER` as Aroma. A name shorter
+> than five letters has to be the whole thing, which is what keeps `PAZ
+> YELLOW` away from Paz and `HOT DOG STAND` away from HOT; longer names are
+> found as a contiguous run of words, so `SUPER FOOD PHARM` is not
+> Super-Pharm either. A glued-up spelling like `סופרפארם`
+> is listed as a spelling rather than guessed at.
+>
+> **Noise is only dropped while something survives it.** A row whose whole
+> description is a city or a terminal number still has to be called
+> something, and calling it nothing would merge every such row into one. Two
+> cities, two legal suffixes and the terminal's own words all go; `TEL AVIV`
+> is removed as a phrase, before the text becomes tokens, because neither
+> word is a city on its own.
+>
+> **A correction is taught by key, not by the string.** Correcting
+> `SUPER-PHARM 042 REHOVOT` covers branch 51 in another town, because the
+> branch number and the town are not part of the key - the difference between
+> teaching a rule about a shop and recording a note about one row. An alias
+> beats the chain table: somebody who says this is not Super-Pharm knows more
+> than a table written a year ago.
+>
+> **Grouping is not identity, and the two are tested against each other.**
+> `core/identity.py` keeps the digits on purpose, so `SHELL 442` and `SHELL
+> 517` are two purchases; this drops them, so they are one petrol company.
+> A test asserts both halves of that in one place, because the day somebody
+> reuses one for the other is the day a statement silently loses a row.
+>
+> **Found by a mutation: the noise lists never matched any Hebrew.** They
+> were written the way a person writes them, with the final letter forms, and
+> `clean` folds those - so every Hebrew city and every Hebrew branch word sat
+> in the set unmatched. The lists are cleaned at import now, and `is_noise`
+> says in its docstring that it reads tokens that have already been through
+> `clean`.
+>
+> **Open gap: nothing calls this yet.** `ingest/normalize.py` stores
+> `merchant_raw` and the pipeline never resolves it, so the merchant table in
+> the database is still filled by whatever S13 put there. Wiring it in is the
+> categoriser's business (S21) and the import pipeline's, not this module's.
+>
+> **Open gap: the alias book lives in memory.** `MerchantIndex.aliases` is a
+> dict, and `MerchantRepository` already has `add_alias` and `find_by_alias`.
+> Joining them is a storage question and it belongs with S21, which is what
+> will have a reason to persist a correction.
+>
+> Thirty-one mutations were run and all were caught. Seven survived the first
+> pass: a direction mark at the edge of a word, where dropping it and turning
+> it into a space look the same (in the middle of a word they do not, and
+> that is the test now); a seven-digit terminal number, which only the
+> all-digits rule catches; a chain's words present but not adjacent; two
+> chain names where one contains the other, which the shipped table has none
+> of and a purpose-built index now covers; both suggestion guards, which
+> needed an index built to trip them; and the table's counts, which were
+> never asserted - only its set of keys.
+
 **Depends:** S04
 **Files:** `core/merchants.py`, `tests/unit/test_merchants.py`
 **Build:** Strip branch codes, terminal numbers, city names and transliteration noise. `SUPER-PHARM 042 REHOVOT` and `סופר פארם רחובות` both resolve to one normalised key. Alias storage so a user correction teaches the mapping.
