@@ -865,6 +865,61 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The split dialog.
 
 ### S23 — Tags
+> **Done.** `core/tags.py`, `tests/unit/test_tags.py`, 47 tests. The
+> acceptance criterion holds: a tag total equals the sum of its
+> transactions, splits included.
+>
+> **The interesting half of that criterion is the word "including".** A
+> split divides a transaction between categories; it does not divide it
+> between tags, because the tag is on the row. So a tagged transaction of
+> 900 contributes 900 whether it is split three ways or not at all, and the
+> test asserts that splitting one changes its tag total by nothing.
+>
+> **Where a split does show through is the breakdown.** "What did the trip
+> cost, by category" attributes each split portion to its own category, the
+> way a category report does - otherwise a hotel bill split with dinner
+> appears entirely under whichever category the parent row happens to carry.
+> A test asserts that the breakdown adds back up to the total, which is the
+> property that makes a tag report as trustworthy as a category one.
+>
+> **Tags overlap on purpose, so their lines do not add up to the ledger.** A
+> row tagged `trip` and `work` is counted once under each, and a report that
+> summed every tag would double it. The answer is not to divide the row
+> between its tags - a row is not half a trip - it is to say so:
+> `TagReport.is_exclusive` tells a caller whether these particular rows each
+> carried exactly one of these tags, and therefore whether printing a total
+> is honest. Both answers are tested.
+>
+> **Merging is renaming where the destination already exists.** Treating
+> them as two features is how they drift apart, so `merged` is `renamed`
+> applied in turn - and a row that carried two of the merged tags ends up
+> carrying the destination once, because a set is a set, which is what makes
+> merging safe to repeat. That is a test too.
+>
+> **Names fold on case, spacing and a leading hash, and display keeps what
+> was typed.** The interface writes `#trip`, so somebody typing that back is
+> typing the tag they are looking at. The first spelling seen is the one
+> shown, which is tested against a list where first-seen and alphabetical
+> disagree.
+>
+> **One guard was deleted.** `merged` checked for a tag being merged into
+> itself, and `renamed` already returns the row untouched when two names
+> fold together - no mutation could tell the two apart.
+>
+> **Open gap: the dialog still has its own copy of the name rule.**
+> `ui/views/dialogs/tag_picker.py` has a `normalise` that strips the hash
+> and the spaces but not the case, and its own casefolded lookup beside it.
+> It should call `core.tags.canonical`, and that is S45's file.
+>
+> **Open gap: a tag change still cannot go through the audit log.**
+> `transaction_tag` has a composite primary key and no `id`, and the log
+> addresses rows by integer id, so tag undo stays session-scoped - recorded
+> under S44 and still true. Nothing in this package changes that.
+>
+> Twenty-nine mutations were run and all were caught. Two survived the first
+> pass: the deleted guard, and a tag list whose insertion order happened to
+> be alphabetical already.
+
 **Depends:** S07
 **Files:** `core/tags.py`, `tests/unit/test_tags.py`
 **Build:** Many-to-many tags with reporting over a tag as if it were a category, so "what did the trip cost" works across flights, food and car hire.
