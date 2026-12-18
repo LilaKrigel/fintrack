@@ -800,3 +800,22 @@ def test_the_panel_is_the_same_panel_for_every_form(ui: QApplication) -> None:
         assert isinstance(chart, ChartPanel)
         assert chart.toggle.text() == SHOW_TABLE
         assert chart.table.source_model() is not None
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_a_chart_survives_the_event_loop(ui: QApplication, form: type[QtChartPanel]) -> None:
+    """Build it, let Qt run, and read it again.
+
+    Every other test here builds a chart and asks it questions without
+    Qt ever processing an event, and that is how `AreaChart` shipped
+    holding a series Python owned and C++ had been handed: the first
+    screen to put one in a window crashed on the first event, with an
+    access violation rather than an exception. One event loop per form
+    is what that cost, and it is cheap.
+    """
+    chart = form("Survives", two_series())
+    ui.processEvents()
+    chart.set_mode(Mode.DARK)
+    ui.processEvents()
+    assert chart.value_axis_count == 1
+    assert chart.data.count == 2

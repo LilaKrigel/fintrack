@@ -292,6 +292,14 @@ class AreaChart(_PointForm):
         for index, series in enumerate(self.data.series):
             upper = self._line_for(series, index)
             area = QAreaSeries(upper)
+            # `QAreaSeries` does not take ownership of the series it is
+            # given, so without this the upper line is owned by a Python
+            # local that goes out of scope at the end of this loop - and
+            # the area is left pointing at freed memory, which is an
+            # access violation the first time Qt processes an event
+            # rather than an exception. Nothing in S46 processed events,
+            # so the first screen to use this chart is what found it.
+            upper.setParent(area)
             area.setName(series.name)
             colour = marks.qcolor(self.color_of(series))
             area.setPen(marks.mark_pen(self.color_of(series)))

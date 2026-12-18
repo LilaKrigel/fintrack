@@ -1403,6 +1403,113 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Specific reports.
 
 ### S47 — Overview, Budget and Calendar screens
+> **Done.** `ui/views/{overview,budget,calendar,figures}.py`,
+> `tests/ui/test_screens_a.py`, 134 tests. Every element drills through to its
+> transactions, and every figure equals the rows behind it - which is as close to
+> "matches the core calculation" as this package can get, because the core that
+> owns these calculations is not built. See the fourth file, below.
+>
+> **Every figure and the rows behind it are one object, which is what makes
+> the criterion testable.** `Drill` carries the amount, the `TransactionFilter`
+> that finds what it was added up from, and whether the two are meant to be
+> the same number. One test then walks every clickable element of all three
+> screens, asks the database what each filter finds, and insists the figures
+> match - thirty-five of them, and an element added to any of these screens
+> later is covered by it without anybody remembering. Figures that are not
+> sums - safe to spend, a projected balance, one row of a day - say so in the
+> data and have their own tests of their own formulas, rather than being three
+> exceptions buried inside a property test nobody would trust.
+>
+> **A fourth file, for the reason S45 needed one.** S28, S31, S32, S33 and S35
+> own this arithmetic and none of them is built. Three `QWidget`s each working
+> out a running balance in a layout method is the worst available answer, so
+> `figures.py` holds all of it with no Qt in it: the functions over `Money`,
+> `Period` and sequences are the bodies `core/budgets.py`, `core/envelopes.py`
+> and `core/calendar.py` want, and what stays behind is the filter-building,
+> which is a question about the transactions screen.
+>
+> **Safe to spend is the smaller of two honest answers, and says which.** What
+> is left of the budget is one; what will still be in the account at the end of
+> the period is the other. Money is only safe to spend if it is both unbudgeted
+> and there, so the figure is the lesser, floored at zero, and the caption
+> changes when the balance rather than the budget decided it. The budget side
+> counts only the budgeted categories: subtracting every expense from the
+> budget total would charge an unbudgeted rent against the grocery envelope and
+> a half-budgeted database would read "nothing is safe to spend" for ever.
+>
+> **Two date bases, chosen per question, not per screen.** Spending uses the
+> purchase date, because "what did I spend in November" is about when the money
+> was committed - which is why a card purchase on the 20th counts against this
+> month's grocery budget. Cash uses the charge date, because "will I go
+> overdrawn on the 12th" is about when it leaves. A transfer is not spending and
+> is certainly cash leaving, and both filters are tested against a real
+> two-legged transfer rather than against their own flags.
+>
+> **The calendar's last closing balance is the same number as the balance.**
+> That identity is S32's acceptance criterion and it is a test: the month opens
+> with the cash position on the day before it starts, and the last day closes
+> where `cash_balance` says the period ends. A negative day is marked three
+> ways - the glyph, the accessible name and the `critical` token - because
+> section 6 allows nothing to be said by colour alone, and a day that is merely
+> a large spend is tested for having none of the three.
+>
+> **Envelope mode is one strip and one field per row, not a second screen.**
+> `assigned + unassigned == income` is true by construction, because
+> `unassigned` is a subtraction rather than a number somebody keeps in step.
+> Switching modes keeps the caps as the starting assignment: a year of
+> budgeting in caps should not be lost by trying the other mode once. Rollover
+> is walked backwards to the first month that is unbudgeted or not set to roll
+> over and replayed forwards with nothing cached, so editing month one changes
+> month three - which is tested, and bounded at three years so a corrupt chain
+> cannot hang a screen.
+>
+> **Found by this package: `AreaChart` was holding a freed series.** `QAreaSeries`
+> does not take ownership of the line it is given, so the upper series was owned
+> by a Python local that went out of scope, and the chart was left pointing at
+> freed memory - an access violation on the first event Qt processed, not an
+> exception. Nothing in S46 ever ran an event loop, so the first screen to put
+> one in a window is what found it. Fixed in `charts/forms.py` with one line,
+> and `tests/ui/test_charts.py` now builds every form, runs the event loop,
+> switches theme and runs it again.
+>
+> **Found by a mutation: a "Coming up" row claimed to be its whole day.** It
+> carries one transaction's amount and a filter for the day around it, because
+> there is no way to ask for a single transaction by id - so it must not say the
+> two are the same sum. One day with two things due on it is now a test.
+>
+> **Open gap: a chart cannot tell anybody it was clicked.** S46's panel emits
+> `hovered` and nothing else, so `_CategoryBars` adds a `clicked` signal through
+> `_build_plot`, the hook every form already overrides, and wires the chart's
+> table rows to it as well so the bars are reachable without a mouse. S48 will
+> want this on every report chart, and `ChartPanel` is where it belongs.
+>
+> **Open gap: the three screens share one clickable primitive from the wrong
+> place.** `Drillable` is focusable, answers Return, Enter and Space, and carries
+> a figure; Budget and Calendar import it from `overview.py`. It belongs in
+> S40's `ui/widgets/`, which is not this package's file.
+>
+> **Open gap: a card's monthly debit is not on the calendar.** The running
+> balance is cash on the charge date over the asset accounts, and a card's
+> purchases are a liability rather than cash leaving. The debit that is cash
+> leaving is a row S30 has not created yet, so the charge day is absent rather
+> than faked - and "Coming up" sees only what is already dated in the ledger
+> for the same reason.
+>
+> **Open gaps, smaller:** net worth is summed from account balances, so an
+> installment plan's unbilled remainder is missing until S35; the sinking funds
+> and goals section names S29 rather than being left out; the alert list is a
+> `Sequence[Attention]` the screen is handed, which is the shape S33 will fill;
+> and nothing navigates to these screens yet - the signals are there and S41's
+> shell is what connects them.
+>
+> Sixty-two mutations were run and all were caught. Seven survived the first
+> pass and every one was a real hole: no transfer in the fixture; two categories
+> whose alphabetical order happened to match their tightness; nothing dated on
+> the first of the month, so the opening balance could not be wrong; alert kinds
+> whose alphabetical order matched their severity; a bar index that never
+> reached the guard's boundary; and two rebuild tests counting the screen's own
+> lists rather than the widgets left on screen.
+
 **Depends:** S28, S32, S33, S46
 **Files:** `ui/views/{overview,budget,calendar}.py`, `tests/ui/test_screens_a.py`
 **Build:** The three screens per DESIGN.md §8. Overview leads with alerts and the three hero figures. Budget supports both caps and envelope modes. Calendar shows the running balance with negative days flagged by colour **and** icon.
