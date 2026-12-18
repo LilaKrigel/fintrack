@@ -807,6 +807,56 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Bulk application UI.
 
 ### S22 — Splits
+> **Done.** `core/splits.py`, `tests/unit/test_splits.py`, 141 tests. Both
+> acceptance criteria hold: a percentage split of an odd amount sums back
+> exactly, and a split that does not balance cannot be saved.
+>
+> **The module was already written, in the wrong place, on purpose.** S45
+> needed the arithmetic before `core` had anywhere to put it, so
+> `ui/views/dialogs/splitting.py` was written Qt-free, importing nothing but
+> `core` and the standard library, with a docstring saying it was to be
+> lifted here. It has been moved with `git mv`, so the history is one file
+> rather than a copy and a deletion, and the three importers - the split
+> editor, the dialogs package and their tests - now import from `core`. The
+> dialog did not change.
+>
+> **The invariant is the property test, not three examples.**
+> docs/DESIGN.md invariant 3 is `sum(split.amount) == transaction.amount`,
+> and it has to hold for every amount and every division. So the exact-sum
+> test runs nine awkward amounts - a single agora, three agorot, a prime
+> number of them, and the same again positive - across every way of
+> dividing them this module offers, and asserts the total rather than the
+> parts: the parts are allowed to differ by an agora and the total is not
+> allowed to differ at all.
+>
+> **Three equal thirds cannot be written as percentages, and that is why
+> `even_parts` exists.** 33, 33, 34 is the closest whole percentages come to
+> a third and it is not a third; `even_parts` divides without going through
+> percentages at all. Both halves of that are a test.
+>
+> **What S22 added to what S45 wrote**: editing one part, with or without
+> pushing the remainder into another - the second is "editing a split
+> rebalances the remainder"; removing a part, with the target index
+> adjusted for the row that just went, because the caller is looking at the
+> list as it was; and `is_still_a_split`, because removing parts until one
+> is left leaves a transaction with a single category, which is what a
+> transaction has anyway. The answer there is to clear the split, not to
+> store a split of one.
+>
+> **One early return was deleted.** `preview_amounts` special-cased nothing
+> placed yet, and the general path already divides percentages of zero into
+> zeroes - no mutation could tell the two apart.
+>
+> **Open gap: nothing stores a split through this yet.** `to_splits` and
+> `from_splits` are the two ends, `TransactionRepository.set_splits` is the
+> middle, and the service that joins them with an audit entry is S08's
+> problem - the audit log addresses rows by integer id and a split row has
+> one, so unlike a tag this is only unwired rather than impossible.
+>
+> Thirty-four mutations were run and all were caught. Two survived the first
+> pass: the deleted early return, and a part's note, which nothing had ever
+> read on its way to storage.
+
 **Depends:** S02, S07
 **Files:** `core/splits.py`, `tests/unit/test_splits.py`
 **Build:** Divide a transaction across categories by amount or percentage, using `Money.split` so the parts always sum exactly to the parent. Editing a split rebalances the remainder.

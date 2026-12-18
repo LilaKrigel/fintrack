@@ -7,10 +7,11 @@ meets; `save()` raises `SplitError` whatever the button looks like, which is
 what a caller meets. A guarantee that lived only in an enabled state would
 be one `setEnabled(True)` away from gone.
 
-**The arithmetic is not in here.** It is in `splitting.py` beside this file,
-which has no Qt in it and is written to move into `core/splits.py` when S22
-is built; docs/DESIGN.md section 2 says `ui/` holds no business logic, and
-"the parts must sum to the parent" is the business.
+**The arithmetic is not in here.** It is in `core/splits.py`, which has no
+Qt in it; docs/DESIGN.md section 2 says `ui/` holds no business logic, and
+"the parts must sum to the parent" is the business. It was written beside
+this file first, because `core` had nowhere to put it until S22, and moved
+there unchanged.
 
 **Nothing is written from this dialog.** It emits the splits it built and
 the caller stores them, the same shape S44's screen uses: a dialog that
@@ -46,9 +47,7 @@ from PySide6.QtWidgets import (
 
 from fintrack.core.models import Category, Split, Transaction
 from fintrack.core.money import Money
-from fintrack.ui.models.transaction_model import UNCATEGORISED
-from fintrack.ui.theme import tokens
-from fintrack.ui.views.dialogs.splitting import (
+from fintrack.core.splits import (
     NOTHING_TO_DIVIDE,
     WHOLE,
     Balance,
@@ -63,6 +62,8 @@ from fintrack.ui.views.dialogs.splitting import (
     to_splits,
     validated,
 )
+from fintrack.ui.models.transaction_model import UNCATEGORISED
+from fintrack.ui.theme import tokens
 from fintrack.ui.widgets import MoneyField, MoneyLabel
 
 NO_CATEGORY: Final = -1

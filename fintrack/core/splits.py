@@ -1,14 +1,20 @@
-"""The arithmetic a split editor needs, with no Qt anywhere in it.
+"""Dividing one transaction across several categories, losing nothing.
 
-docs/BUILD_PLAN.md gives this rule to S22 (`core/splits.py`), which is not
-built. CONTRIBUTING.md says to build only this package's own files and to
-say so rather than reach elsewhere, so the rule lives here, in S45's own
-directory, and is written so that S22 can lift it unchanged: this module
-imports `core` and the standard library and nothing else, which is exactly
-what `core/splits.py` is allowed. When S22 lands, this file becomes a
-re-export and the dialog above it does not change.
+docs/DESIGN.md invariant 3: `sum(split.amount) == transaction.amount`,
+always. Everything here exists to make that true by construction rather
+than by checking afterwards - every division goes through `Money.split`,
+which places the odd agora deterministically, so the parts sum back to
+the parent exactly and no amount of editing can make them not.
 
-Three decisions are worth reading before the code.
+**This module was written for S45 and lived in `ui/views/dialogs/` until
+now.** The split dialog needed the arithmetic before `core` had anywhere
+to put it, so it was written Qt-free, importing nothing but `core` and
+the standard library, so that this package could lift it unchanged. It
+has been moved with `git mv`, so its history is one file; what S22 added
+is at the end - editing a part, removing one, and knowing when what is
+left has stopped being a split.
+
+Four decisions are worth reading before the code.
 
 **A part of a debit is a debit.** The sign of a transaction is the sign of
 every part of it, so a person who types `50` into a part of a purchase of
@@ -26,6 +32,13 @@ equal thirds - is what `even_parts` is for.
 **Nothing here rounds.** Every division goes through `Money.split`, so the
 parts always sum back to the parent exactly, and the editor's job is only
 to refuse what does not balance.
+
+**A split of one part is not a split.** Removing parts until one is left
+leaves a transaction with a single category, which is what a transaction
+has anyway - so `is_still_a_split` says when the answer is to clear the
+split rather than to store it. The alternative is a row that reports
+correctly and looks, for ever, as though somebody had meant something by
+it.
 """
 
 from __future__ import annotations
@@ -158,8 +171,10 @@ def preview_amounts(total: Money, percentages: Sequence[int]) -> list[Money] | N
     given = sum(percentages)
     if given > WHOLE:
         return None
-    if given == 0:
-        return [Money.zero() for _ in percentages]
+    # No special case for nothing placed yet: the unplaced remainder is
+    # already carried as one more weight, so percentages of zero divide
+    # into zeroes on their own. The early return that used to be here
+    # returned the same list and no mutation could tell it apart.
     weights = [*percentages, WHOLE - given] if given < WHOLE else list(percentages)
     return total.split(weights)[: len(percentages)]
 
@@ -172,6 +187,75 @@ def absorb_remainder(total: Money, parts: Sequence[Part], index: int) -> list[Pa
     return [
         replace(part, amount=part.amount + left) if position == index else part
         for position, part in enumerate(parts)
+    ]
+
+
+def edited(
+    total: Money,
+    parts: Sequence[Part],
+    index: int,
+    amount: Money,
+    *,
+    into: int | None = None,
+) -> list[Part]:
+    """Change one part's amount, carrying the parent's sign.
+
+    With `into`, whatever that makes unplaced is given to another part, so
+    the split stays balanced as somebody types - which is what S22 means
+    by "editing a split rebalances the remainder". Without it the caller
+    gets an unbalanced set and is expected to show the remainder, which is
+    what the split dialog does.
+    """
+    if not 0 <= index < len(parts):
+        raise SplitError(f"there is no part {index} to edit")
+    changed = [
+        replace(part, amount=signed_like(total, amount)) if position == index else part
+        for position, part in enumerate(parts)
+    ]
+    if into is None:
+        return changed
+    if into == index:
+        raise SplitError("a part cannot absorb its own remainder")
+    return absorb_remainder(total, changed, into)
+
+
+def removed(
+    total: Money, parts: Sequence[Part], index: int, *, into: int | None = None
+) -> list[Part]:
+    """Take a part out.
+
+    With `into`, its amount goes to another part and the split stays
+    balanced; without, what it held becomes unplaced. `into` is the index
+    in the *original* list, because that is the one the caller is looking
+    at.
+    """
+    if not 0 <= index < len(parts):
+        raise SplitError(f"there is no part {index} to remove")
+    if into == index:
+        raise SplitError("a part cannot be given to itself")
+    kept = [part for position, part in enumerate(parts) if position != index]
+    if into is None:
+        return kept
+    moved = into - 1 if into > index else into
+    if not 0 <= moved < len(kept):
+        raise SplitError(f"there is no part {into} to give it to")
+    return absorb_remainder(total, kept, moved)
+
+
+def is_still_a_split(parts: Sequence[Part]) -> bool:
+    """Whether what is left is worth storing as a split.
+
+    One part is a category, not a split, and no parts is a transaction.
+    A caller that gets `False` clears the split rather than saving it.
+    """
+    return len(parts) >= 2
+
+
+def from_splits(splits: Sequence[Split]) -> list[Part]:
+    """Read stored splits back into parts, to be edited again."""
+    return [
+        Part(amount=split.amount, category_id=split.category_id, note=split.note)
+        for split in splits
     ]
 
 
@@ -213,9 +297,13 @@ __all__ = [
     "absorb_remainder",
     "allocated",
     "balance_of",
+    "edited",
     "even_parts",
+    "from_splits",
+    "is_still_a_split",
     "percentage_parts",
     "preview_amounts",
+    "removed",
     "signed_like",
     "to_splits",
     "validated",

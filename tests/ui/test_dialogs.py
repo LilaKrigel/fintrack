@@ -41,6 +41,23 @@ from fintrack.core.models import (
     Transaction,
 )
 from fintrack.core.money import Money
+from fintrack.core.splits import (
+    A_PART_OF_NOTHING,
+    NOTHING_TO_DIVIDE,
+    TOO_FEW,
+    WHOLE,
+    BalanceState,
+    Part,
+    SplitError,
+    absorb_remainder,
+    balance_of,
+    even_parts,
+    percentage_parts,
+    preview_amounts,
+    signed_like,
+    to_splits,
+    validated,
+)
 from fintrack.services.transactions import TransactionService
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import Database
@@ -67,23 +84,6 @@ from fintrack.ui.views.dialogs.split_editor import (
     TOO_MUCH,
     Mode,
     SplitEditor,
-)
-from fintrack.ui.views.dialogs.splitting import (
-    A_PART_OF_NOTHING,
-    NOTHING_TO_DIVIDE,
-    TOO_FEW,
-    WHOLE,
-    BalanceState,
-    Part,
-    SplitError,
-    absorb_remainder,
-    balance_of,
-    even_parts,
-    percentage_parts,
-    preview_amounts,
-    signed_like,
-    to_splits,
-    validated,
 )
 from fintrack.ui.views.dialogs.tag_picker import (
     NO_TAGS_YET,

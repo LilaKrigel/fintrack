@@ -10,21 +10,12 @@ of these. They have a shape in common, which is worth stating once:
 * **The guarantee is in the method, not in the button.** A disabled Save is
   what a person meets; `SplitEditor.save()` raises whatever the button
   looks like, so a caller cannot get an unbalanced split out of it either.
-* **The arithmetic is Qt-free and sits beside them.** `splitting.py` is
-  written to become `core/splits.py` when S22 is built.
+* **The arithmetic is not here at all.** It was written Qt-free beside
+  these dialogs because `core` had nowhere to put it yet, and S22 moved
+  it to `core/splits.py`. These import it from there now.
 """
 
-from fintrack.ui.views.dialogs.category_picker import (
-    CategoryPicker,
-    Choice,
-    Neighbourhood,
-    Offer,
-    look_around,
-    offer_in,
-    path_of,
-)
-from fintrack.ui.views.dialogs.split_editor import Mode, SplitEditor
-from fintrack.ui.views.dialogs.splitting import (
+from fintrack.core.splits import (
     Balance,
     BalanceState,
     Part,
@@ -38,6 +29,16 @@ from fintrack.ui.views.dialogs.splitting import (
     to_splits,
     validated,
 )
+from fintrack.ui.views.dialogs.category_picker import (
+    CategoryPicker,
+    Choice,
+    Neighbourhood,
+    Offer,
+    look_around,
+    offer_in,
+    path_of,
+)
+from fintrack.ui.views.dialogs.split_editor import Mode, SplitEditor
 from fintrack.ui.views.dialogs.tag_picker import TagPicker, coverage_sentence, normalise
 
 __all__ = [
