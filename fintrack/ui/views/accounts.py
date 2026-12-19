@@ -1,0 +1,377 @@
+"""The accounts screen: a card each, and the panel that checks one.
+
+An account card shows the balance and the last time anybody checked
+it against a statement, because an unreconciled balance is a number
+the application believes and nobody has confirmed - and three months
+of those is how a ledger quietly stops being true.
+
+**The reconcile panel reports the gap and stops.** S18 works out what
+is missing and offers candidate causes; this shows them in the words
+S18 chose and never adjusts anything. A reconciliation that could
+write a balancing entry would be a reconciliation that always
+balances, which is worth nothing.
+
+**A cause is a candidate, and the screen says so.** S18 distinguishes
+"this would explain it" from "this is worth looking at", and that
+distinction survives onto the screen: a cause that accounts for the
+whole gap is offered as an answer and one that does not is offered as
+somewhere to look.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Final
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from fintrack.core.models import Account, BalanceAssertion
+from fintrack.core.money import Money
+from fintrack.core.reconcile import Cause, Reconciliation, reconcile_series
+from fintrack.storage.repositories import Repositories, TransactionFilter
+from fintrack.ui.theme import tokens
+from fintrack.ui.views.figures import Drill
+from fintrack.ui.views.overview import EMPTY_GLYPH, Drillable, clear_layout
+from fintrack.ui.widgets import EmptyState, MoneyLabel
+
+NEVER_CHECKED: Final = "never checked"
+BALANCES: Final = "balances"
+OFF_BY: Final = "off by"
+EXPLAINED: Final = "this would explain it"
+WORTH_A_LOOK: Final = "worth a look"
+STALE_DAYS: Final = 45
+"""How long a balance may go unconfirmed before the card says so. A
+month and a half: longer than one statement cycle, shorter than two."""
+
+ROW_CAP: Final = 100_000
+
+
+class AccountsError(ValueError):
+    """An accounts screen that cannot be built as asked."""
+
+
+# ---------------------------------------------------------------------------
+# One account
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Standing:
+    """What a card says about one account, worked out without Qt."""
+
+    account: Account
+    balance: Money
+    checked_on: date | None
+    gap: Money | None
+
+    @property
+    def is_checked(self) -> bool:
+        return self.checked_on is not None
+
+    @property
+    def balances(self) -> bool:
+        return self.gap is not None and self.gap.is_zero
+
+    def is_stale(self, today: date, *, days: int = STALE_DAYS) -> bool:
+        """Whether nobody has confirmed this balance lately.
+
+        An unconfirmed balance is a number the application believes
+        and nobody has checked, and three months of those is how a
+        ledger quietly stops being true.
+        """
+        if self.checked_on is None:
+            return True
+        return (today - self.checked_on).days > days
+
+    def sentence(self, today: date) -> str:
+        if self.checked_on is None:
+            return NEVER_CHECKED
+        if self.gap is not None and not self.gap.is_zero:
+            return f"{OFF_BY} {abs(self.gap).format()}"
+        return f"{BALANCES} at {self.checked_on.isoformat()}"
+
+
+def standing_of(
+    repos: Repositories, account: Account, *, rows: Sequence[object] | None = None
+) -> Standing:
+    """One account's balance and the last statement it was checked against."""
+    if account.id is None:
+        raise AccountsError("an unsaved account has no standing")
+    balance = repos.accounts.balance(account.id)
+    assertions = repos.accounts.assertions(account.id)
+    if not assertions:
+        return Standing(account, balance, None, None)
+
+    latest = max(assertions, key=lambda item: item.as_of)
+    results = reconcile_series(
+        account=account,
+        transactions=repos.transactions.page(
+            TransactionFilter(account_ids=(account.id,), include_transfers=True),
+            limit=ROW_CAP,
+            offset=0,
+        ),
+        assertions=assertions,
+    )
+    found = next(item for item in results if item.as_of == latest.as_of)
+    return Standing(account, balance, latest.as_of, found.gap)
+
+
+class AccountCard(Drillable):
+    """One account: what it holds, and whether anybody has checked."""
+
+    reconcile_requested = Signal(object)
+
+    def __init__(self, standing: Standing, today: date, parent: QWidget | None = None) -> None:
+        account = standing.account
+        assert account.id is not None
+        super().__init__(
+            Drill(
+                label=account.name,
+                amount=standing.balance,
+                filters=TransactionFilter(account_ids=(account.id,)),
+                caption=account.kind.value.replace("_", " "),
+                sums_its_rows=False,
+            ),
+            parent=parent,
+        )
+        self.standing = standing
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(*(tokens.Space.M,) * 4)
+        column.setSpacing(tokens.Space.XS)
+
+        header = QHBoxLayout()
+        self.name = QLabel(account.name)
+        self.name.setProperty("role", "heading")
+        header.addWidget(self.name, 1)
+        self.amount = MoneyLabel(standing.balance)
+        header.addWidget(self.amount)
+        column.addLayout(header)
+
+        self.state = QLabel(standing.sentence(today))
+        self.state.setProperty("role", "caption")
+        if standing.is_stale(today):
+            # A state as well as a colour, because docs/DESIGN.md
+            # section 6 forbids saying anything by colour alone.
+            self.state.setProperty("state", "warning")
+        column.addWidget(self.state)
+
+        self.check = QPushButton("Check against a statement")
+        self.check.clicked.connect(lambda: self.reconcile_requested.emit(standing.account))
+        column.addWidget(self.check)
+
+        self.setAccessibleName(
+            f"{account.name}: {standing.balance.format()}, {standing.sentence(today)}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# The reconcile panel
+# ---------------------------------------------------------------------------
+
+
+def cause_sentence(cause: Cause) -> str:
+    """One candidate, with how much weight to give it.
+
+    S18 already distinguishes "this would explain it" from "this is
+    worth looking at", and that distinction is the useful part - a
+    screen that printed every candidate the same way would make the
+    person do the sorting.
+    """
+    weight = EXPLAINED if cause.accounts_for_gap else WORTH_A_LOOK
+    return f"{cause.explanation} ({weight})"
+
+
+class ReconcilePanel(QWidget):
+    """What a statement balance says, against what the ledger says."""
+
+    checked = Signal(object)
+    """The `Reconciliation` this panel is showing."""
+
+    def __init__(
+        self,
+        repos: Repositories,
+        account: Account,
+        *,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        if account.id is None:
+            raise AccountsError("an unsaved account cannot be reconciled")
+        self._repos = repos
+        self._account = account
+        self._result: Reconciliation | None = None
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(*(tokens.Space.M,) * 4)
+        column.setSpacing(tokens.Space.S)
+
+        heading = QLabel(f"Check {account.name}")
+        heading.setProperty("role", "heading")
+        column.addWidget(heading)
+
+        self.expected = MoneyLabel(Money.zero())
+        self.computed = MoneyLabel(Money.zero())
+        self.gap = MoneyLabel(Money.zero())
+        for label, widget in (
+            ("The statement says", self.expected),
+            ("The ledger says", self.computed),
+            ("Difference", self.gap),
+        ):
+            row = QHBoxLayout()
+            caption = QLabel(label)
+            caption.setProperty("role", "caption")
+            row.addWidget(caption, 1)
+            row.addWidget(widget)
+            column.addLayout(row)
+
+        self.verdict = QLabel()
+        self.verdict.setProperty("role", "body")
+        column.addWidget(self.verdict)
+
+        self.causes_panel = QFrame()
+        self.causes_panel.setProperty("role", "card")
+        self.causes_layout = QVBoxLayout(self.causes_panel)
+        self.causes_layout.setContentsMargins(*(tokens.Space.S,) * 4)
+        self.causes_layout.setSpacing(tokens.Space.XS)
+        column.addWidget(self.causes_panel)
+        column.addStretch(1)
+
+        self.causes_panel.setVisible(False)
+
+    @property
+    def result(self) -> Reconciliation | None:
+        return self._result
+
+    def check(self, assertion: BalanceAssertion) -> Reconciliation:
+        """Reconcile against one statement balance and show the answer."""
+        assert self._account.id is not None
+        assertions = [*self._repos.accounts.assertions(self._account.id), assertion]
+        rows = self._repos.transactions.page(
+            TransactionFilter(account_ids=(self._account.id,), include_transfers=True),
+            limit=ROW_CAP,
+            offset=0,
+        )
+        results = reconcile_series(account=self._account, transactions=rows, assertions=assertions)
+        found = next(item for item in results if item.as_of == assertion.as_of)
+        self._show(found)
+        self.checked.emit(found)
+        return found
+
+    def _show(self, result: Reconciliation) -> None:
+        self._result = result
+        self.expected.set_amount(result.expected)
+        self.computed.set_amount(result.computed)
+        self.gap.set_amount(result.gap)
+        self.verdict.setText(_verdict(result))
+
+        clear_layout(self.causes_layout)
+        for cause in result.causes:
+            label = QLabel(cause_sentence(cause))
+            label.setProperty("role", "caption")
+            label.setWordWrap(True)
+            self.causes_layout.addWidget(label)
+        self.causes_panel.setVisible(bool(result.causes))
+
+
+def _verdict(result: Reconciliation) -> str:
+    if result.is_clean:
+        return f"This balances, over {result.counted} transactions."
+    if result.is_inherited:
+        return (
+            "Nothing has gone wrong since the last statement. The difference "
+            "was already there - check the earlier one."
+        )
+    return f"{abs(result.window_gap).format()} is unaccounted for in this window."
+
+
+# ---------------------------------------------------------------------------
+# The screen
+# ---------------------------------------------------------------------------
+
+
+class AccountsView(QWidget):
+    """Every account, and the panel for checking one."""
+
+    drill_through = Signal(object)
+    reconcile_requested = Signal(object)
+
+    def __init__(
+        self,
+        repos: Repositories,
+        *,
+        today: date | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._repos = repos
+        self._today = today if today is not None else date.today()
+        self.cards: list[AccountCard] = []
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(tokens.Space.M)
+
+        self.cards_layout = QVBoxLayout()
+        self.cards_layout.setSpacing(tokens.Space.S)
+        column.addLayout(self.cards_layout, 1)
+
+        self.empty = EmptyState(
+            EMPTY_GLYPH,
+            "No accounts yet. Add one, and import a statement into it.",
+        )
+        self.empty.setVisible(False)
+        column.addWidget(self.empty)
+
+        self.refresh()
+
+    @property
+    def standings(self) -> list[Standing]:
+        return [card.standing for card in self.cards]
+
+    def refresh(self) -> None:
+        clear_layout(self.cards_layout)
+        self.cards = []
+        accounts = self._repos.accounts.list_all(include_closed=True)
+
+        for account in accounts:
+            card = AccountCard(standing_of(self._repos, account), self._today)
+            card.activated.connect(self.drill_through.emit)
+            card.reconcile_requested.connect(self.reconcile_requested.emit)
+            self.cards_layout.addWidget(card)
+            self.cards.append(card)
+        self.cards_layout.addStretch(1)
+        self.empty.setVisible(not accounts)
+
+    def stale(self) -> list[Standing]:
+        """The accounts nobody has checked lately, which is the list a
+        person should be shown first."""
+        return [item for item in self.standings if item.is_stale(self._today)]
+
+
+__all__ = [
+    "BALANCES",
+    "EXPLAINED",
+    "NEVER_CHECKED",
+    "OFF_BY",
+    "ROW_CAP",
+    "STALE_DAYS",
+    "WORTH_A_LOOK",
+    "AccountCard",
+    "AccountsError",
+    "AccountsView",
+    "ReconcilePanel",
+    "Standing",
+    "cause_sentence",
+    "standing_of",
+]

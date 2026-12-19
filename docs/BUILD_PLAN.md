@@ -979,7 +979,10 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 > should run `match` after de-duplication and write the confident pairs;
 > every report that totals money should go through `without_transfers`, and
 > at present none of them does. `Transfer` rows are modelled and the table
-> exists, but no repository writes them - S07 owns that.
+> exists, but no repository writes them - S07 owns that. S49 confirmed what
+> that costs: `include_transfers=False` can never exclude anything, so every
+> report that passes it is quietly a no-op, and S49's reconcile tests had to
+> link two legs in raw SQL to test an account that has a transfer in it.
 
 **Depends:** S04, S07
 **Files:** `core/transfers.py`, `tests/unit/test_transfers.py`
@@ -2660,6 +2663,66 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** —
 
 ### S49 — Accounts, Alerts and Settings screens
+> **Done.** `ui/views/accounts.py`, `ui/views/alerts.py`, `ui/views/settings.py`,
+> `tests/ui/test_screens_c.py`, 78 tests, 95/95 mutations caught.
+>
+> **The passphrase change is the only thing on these three screens that can
+> lose a household's records, so it is the only one tested by reopening the
+> file.** "It did not raise" would pass on a change that re-wrapped the key
+> under the old passphrase. The test writes a row, changes the passphrase,
+> closes the database, and then opens it twice: the old passphrase must raise
+> and the new one must give the same row back. S05 re-wraps the key rather
+> than rewriting the file, so this is instant however large the database is -
+> and the screen says out loud, *before* the change and not after, that every
+> existing backup still opens with the old passphrase. A person who changes
+> it because they think it was seen has not protected last month's backup.
+>
+> **Settings persistence is asserted as a property over `DEFAULTS` rather
+> than as a list of keys.** The test writes a value that is not the default
+> for every setting there is, rebuilds the screen on the same store, and
+> insists it all comes back. A setting added later is covered by it without
+> anybody remembering to say so - and writing the *default* back would have
+> passed on a store that dropped every write, which is why the helper
+> deliberately picks something else.
+>
+> **Reconcile is tested against a gap built by leaving a known row out.** The
+> expected figure is the row's own amount, not a number copied out of the
+> implementation: a charge of -250 is missing from the ledger and the panel is
+> asked whether it says -250. The panel reports and stops - a separate test
+> asserts the balance and the assertion count are untouched afterwards,
+> because a reconciliation that could write a balancing entry would be a
+> reconciliation that always balances.
+>
+> **Two mutations found a real bug in waiting.** Both `standing_of` and the
+> panel pass `include_transfers=True`, and nothing covered it: reports leave
+> transfers out because they are neither income nor spending, and a
+> reconciliation that copied that habit would report a gap the size of every
+> transfer the household ever made. The test now links two rows through the
+> `transfer` table - in SQL, because S24 matches transfers but no repository
+> writes that table yet - and insists the leg still counts against the
+> statement. Recorded against S24: the matcher has no way to persist what it
+> finds.
+>
+> Ninety-five mutations, ten survivors on the first run. Seven were real
+> holes and now have tests: the two sides of the panel shown the right way
+> round, a second `check()` piling causes on the first, a closed account
+> vanishing off the screen, two refreshes leaving the old widgets in the
+> layout, a dismissal that behaved like a long snooze, and a refused settings
+> key still reaching the store. One was dead code: a `Section` enum naming
+> the four panels that nothing ever asked for, deleted rather than tested.
+> One was a setting with no control - `backup/keep` sat in `DEFAULTS` with
+> nothing on screen to change it, so it now has a spinner, since a setting
+> nobody can reach is not a setting. The last was the combo-box fallback,
+> which is a decision worth stating: a settings file from a later version can
+> name a theme this one has never heard of, and showing the first entry is
+> wrong in a small way where refusing to open the screen is wrong in a large
+> one.
+>
+> **The S48 Qt trap is handled here too.** Qt flattens a `StrEnum` through
+> `QVariant`, so `_index_of` compares with `==` and a test asserts that what
+> the store holds is a plain `str` - otherwise a value written this run would
+> not match itself on the next one.
+
 **Depends:** S18, S33, S41
 **Files:** `ui/views/{accounts,alerts,settings}.py`, `tests/ui/test_screens_c.py`
 **Build:** Account cards with reconcile, the reconcile panel showing the gap and candidate causes, grouped alerts with resolving actions, and all settings sections including passphrase change and backup scheduling.
