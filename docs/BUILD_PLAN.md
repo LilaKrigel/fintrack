@@ -2668,6 +2668,74 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** —
 
 ### S50 — Export and backup
+> **Done.** `storage/exporter.py`, `storage/backup.py`,
+> `tests/integration/test_export_backup.py`, 78 tests, 74/74 mutations
+> caught (36 over the exporter and 38 over backup).
+>
+> **The round trip is tested as a round trip.** A stocked database is
+> exported, a *fresh* one is made, the export is read into it, and the
+> second is dumped again - and the two dumps are compared field by
+> field. Comparing a file with itself would prove nothing; this proves
+> the shape survives a trip through plain data, splits, tags, a closed
+> account and all.
+>
+> **Amounts leave as whole agorot**, not as "-820.40". A round trip
+> through a decimal string is a round trip through a decimal separator,
+> and the first machine with a comma for a point loses a factor of a
+> hundred. The export header says `amounts_in: agorot` and a reader
+> that sees anything else refuses.
+>
+> **An export is refused rather than guessed at.** A version or a unit
+> this reader does not know raises instead of importing something
+> subtly wrong.
+>
+> **A backup is a copy of the bundle, not an export.** `data.db` is
+> SQLCipher-encrypted at rest, so a copy of it is too - this module
+> never holds a key and never asks for a passphrase. An export is
+> plaintext; naming one "backup" and the other "export" is most of what
+> stops somebody emailing the wrong file, and `PLAINTEXT_WARNING` is one
+> wording kept here so every caller shows the same sentence.
+>
+> **The restore order is the whole point:** verify, unpack *beside* the
+> destination, move the live bundle aside, move the new one in, and only
+> then remove what was set aside. The corrupted-backup test asserts that
+> the original is still there *and still opens with its passphrase*
+> afterwards - a restore that refused but had already deleted something
+> would pass a weaker test and lose the data.
+>
+> **The size check and the digest check cover different corruptions**,
+> so there is a test for each: an archive that grew is caught by its
+> size, and one corrupted in place at the same length is caught by its
+> digest. Testing only the first would have let the second rot through.
+>
+> **The PDF writer is written by hand**, about a hundred lines, because
+> no PDF library is a dependency and adding one to print a table of text
+> is weight in an executable that is meant to be one file. It writes a
+> titled table in Helvetica on A4, paginated, and nothing else. Its
+> known limit is Hebrew: the base-14 fonts cannot encode it, so Hebrew
+> merchant names come out as question marks - the CSV and XLSX exports
+> carry them properly, and a test asserts the substitution rather than
+> leaving it to be discovered.
+>
+> **Every CSV carries a byte order mark.** Without one, Excel on Windows
+> reads a UTF-8 file as Windows-1255 and turns every Hebrew merchant
+> into mojibake, which is the difference between a file that opens and
+> a file that looks broken.
+>
+> **Three pieces were deleted.** `create` checked each file was present
+> after `is_fintrack_database` had already said both were; `restore`
+> re-checked the unpacked folder that `verify` had already vouched for;
+> `archives_in` guarded a folder that `glob` handles; and
+> `_restore_transaction` called `set_splits` after `add`, which writes
+> them.
+>
+> **Still to wire up:** nothing calls either module. The settings screen
+> that owns the backup schedule is S49's, and the export button on S48's
+> report screen emits its rows and nothing receives them. **Recorded
+> against S07:** `BudgetRepository` has no `list_all`, so a dump
+> collects the distinct period starts with a direct query - the only
+> place in this package that reaches past a repository.
+
 **Depends:** S07, S05
 **Files:** `storage/exporter.py`, `storage/backup.py`, `tests/integration/test_export_backup.py`
 **Build:** Full export to CSV and JSON in a documented shape, report export to XLSX and PDF, encrypted backups manual and scheduled, and restore that **verifies the backup before replacing anything**.
