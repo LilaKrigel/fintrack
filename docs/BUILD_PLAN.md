@@ -1266,6 +1266,57 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** UI.
 
 ### S30 — Recurring and subscription detection
+> **Done.** `core/recurring.py`, `tests/unit/test_recurring.py`, 81 tests,
+> 45/45 mutations caught.
+>
+> **The rhythm is counted in months, not in days**, and that single
+> decision is the acceptance criterion. A bill paid on 31 January and 28
+> February is 28 days apart and one month apart, and only one of those is
+> the truth about it. Day arithmetic turns every February into evidence
+> of irregularity and - the failure the plan names - makes a bi-monthly
+> electricity bill look like a monthly one missing every other month. The
+> test asserts both halves: the cadence comes out bi-monthly *and*
+> `missed()` is empty, with a control showing the eight-month span that
+> a monthly reading would have to explain away.
+>
+> **Three occurrences, not two.** Two charges from one shop a month apart
+> happens to every household several times a month, and forecasting it
+> would fill the calendar with ghosts.
+>
+> **The rhythm alone is not enough, so the amount has to be steady.**
+> Three supermarket trips on the 3rd, the 1st and the 6th keep a perfect
+> monthly rhythm; only the amounts say they are not a subscription. So
+> prices are grouped into levels - runs agreeing within a tenth of the
+> larger - and a series is accepted when it has no more levels than half
+> its occurrences. A subscription that went up once passes; a shop
+> charging differently every visit does not. The test asserts the rhythm
+> passing *and* the series being rejected, so it cannot pass by the
+> rhythm check doing the work.
+>
+> **A level is measured from the charge that opened it**, not from the
+> one before: 100, 109, 118 is two levels, because otherwise a tenth at a
+> time ratchets anywhere. Rises are measured between consecutive levels
+> for the same reason - 34.90 to 39.90 is the rise somebody was told
+> about.
+>
+> **A missed occurrence is reported, never interpolated**, and a gap big
+> enough to break the rhythm means no series is claimed at all rather than
+> a series with holes invented in it.
+>
+> **A rejection says why.** "Why is my Netflix not showing up" is a
+> question this will be asked, and a detector that can only say yes is
+> very hard to argue with.
+>
+> **One guard was deleted.** `classify` returned early when the gap was
+> not a known cadence, and the variable was already `None` at that point
+> and returned below - indistinguishable from no check.
+>
+> **Still to wire up:** nothing calls this. S31's forecast is its first
+> real customer and S33's price-rise alert its second. Nothing is stored
+> either: a series is recomputed from the ledger each time, which is
+> correct but means a person cannot dismiss one or mark it cancelled by
+> hand - that needs a table, and S03 owns the schema.
+
 **Depends:** S19
 **Files:** `core/recurring.py`, `tests/unit/test_recurring.py`
 **Build:** Detect repeating charges by merchant and rhythm — monthly, bi-monthly, quarterly, annual — tolerating a few days of drift and small amount changes. Report cadence, current amount, amount history and next expected date. Flag price rises and missed occurrences.
