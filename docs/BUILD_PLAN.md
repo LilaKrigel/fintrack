@@ -1562,6 +1562,53 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Charts.
 
 ### S35 — Net worth and balance sheet
+> **Done.** `core/networth.py`, `tests/unit/test_networth.py`, 48 tests,
+> 37/37 mutations caught. The acceptance criterion holds at every
+> sampled point of a year, not at one.
+>
+> **The sign of an account comes from its kind, never from its
+> balance.** A current account 500 overdrawn is still an asset account
+> holding a negative number, and a card in credit is still a card - both
+> tested, because reading the sign instead would move an account across
+> the sheet the moment it crossed zero, and a balance sheet that
+> reshuffles itself is not one. `net_worth == assets - liabilities` is
+> then true by construction, because the two are filtered sums of one
+> list rather than figures kept in step.
+>
+> **Instalments are a liability the accounts do not show.** A sofa with
+> four payments left is money owed; the card balance only knows about
+> the instalments already charged. Leaving them out makes a household
+> look better off than it is at exactly the moment it is not, so what
+> remains on every open plan is a line of its own - on the sheet and in
+> the history, both tested.
+>
+> **An account contributes nothing before it existed.** A history that
+> carried this month's savings back through last year would show a jump
+> on the day it was opened and a flat line before it, and both halves of
+> that are fiction. Closed accounts are kept by default, because a sheet
+> for last March has to show the account that was open last March.
+>
+> **Each point of the history is a whole balance sheet**, not a running
+> sum, so editing a past transaction moves every later point with
+> nothing to invalidate - the same shape as S28's rollover chain, and
+> asserted the same way.
+>
+> **Two pieces were deleted.** `installments_owed` skipped settled plans,
+> and `remaining_at` already reports nothing owed on one. And this module
+> has no `adds_up`, unlike S34's `Report`: there, a `Line` stores an
+> amount beside the parts it came from and can disagree with them, while
+> here assets, liabilities, net worth and the lines all come out of
+> `holdings` in one pass, so the check would have been a tautology - a
+> test that cannot fail, dressed as a guarantee. What is asserted
+> instead is that changing a line moves the total by the same amount.
+>
+> **Still to wire up:** nothing calls this, and the balances come from
+> the ledger rather than from `AccountRepository.balance` - a caller in
+> `services/` has to supply the accounts and rows. Property and
+> investment values are whatever the account's opening balance says;
+> S37 owns holdings and prices, and S36 owns a mortgage's real
+> amortised balance rather than the one figure an account carries.
+
 **Depends:** S34
 **Files:** `core/networth.py`, `tests/unit/test_networth.py`
 **Build:** Assets and liabilities at a point in time, including open installment liabilities, and net worth history over a range.
