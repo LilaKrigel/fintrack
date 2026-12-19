@@ -1104,6 +1104,53 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 4 — Looking forward
 
 ### S27 — Budgets: caps
+> **Done.** `core/budget.py`, `tests/unit/test_budget_caps.py`, 55 tests,
+> 40/40 mutations caught. The acceptance criterion - totals matching the
+> transaction list exactly - is asserted twice over: once against a figure
+> added up on paper, and once by `CapRow.adds_up`, which re-adds the rows
+> the screen would show when a person clicks the number. A control hands
+> that method a figure one shekel out and watches it say no.
+>
+> **The spend is built from the rows and nothing else.** There is no
+> cached total and no second path; the same walk produces the figure and
+> the list behind it. That is why those two can be asserted equal rather
+> than hoped equal, and `adds_up` is public so a screen can refuse to show
+> a number it cannot justify.
+>
+> **A split is counted in its own categories and the parent is not counted
+> at all.** Three assertions, because only the third catches a walk that
+> adds the parent *and* the parts: 600 lands on one cap, 300 on the other,
+> and the ledger total is 900 rather than 1,800.
+>
+> **Transfers do not count**, with the control beside it - 5,000 moved to
+> savings reads as a catastrophic overrun when the exclusion is removed.
+>
+> **Pace is arithmetic, not prophecy**, and the docstring says so in those
+> words. It is tested at five points in a month, including the first day
+> (where one day has gone, not none - the other reading divides by zero)
+> and the last, where "at this rate" and "what actually happened" have to
+> be the same number. That last one is the property that stops a
+> projection drifting, and it is asserted on an amount with awkward agorot
+> in it.
+>
+> **A category that got back more than it spent reports a negative spend.**
+> Strange to read and true; clamping it at zero would make the figure
+> disagree with the rows behind it, which is the one thing this package
+> exists not to do.
+>
+> **One guard was deleted.** `will_overrun` checked that the period had
+> started, and a period that has not started projects to zero, which is
+> over nothing - indistinguishable from no check.
+>
+> **Still to wire up:** `ui/views/figures.py` has its own `budget_rows`,
+> written for S47 before this package existed and documented there as
+> waiting for it. The two now compute the same thing two ways, which is
+> exactly the duplication this module's docstring argues against; lifting
+> the screen onto `cap_rows` is a change to S47's file and is left for
+> whoever owns that wiring. An annual cap seen from inside a month is not
+> answered here - the pro-rata view belongs with S28's rollover - and
+> nothing nets refunds (S26) before the caps are totalled.
+
 **Depends:** S07, S22
 **Files:** `core/budget.py`, `tests/unit/test_budget_caps.py`
 **Build:** Monthly and annual caps per category. Spend against cap including split portions and excluding transfers. Pace projection: at this rate, will the category overrun before period end?
