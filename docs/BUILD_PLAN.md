@@ -989,6 +989,52 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Credit-card bill linking (S25).
 
 ### S25 — Billing cycles and card payments
+> **Done.** `core/billing.py`, `tests/unit/test_billing.py`, 41 tests,
+> 40/40 mutations caught. The acceptance criterion is asserted directly:
+> a month of card purchases plus the bank debit that pays for them totals
+> the figure worked out by hand, and the control beside it shows the same
+> ledger totalling twice that without the settlement.
+>
+> **The cycle is derived from the charge date, not from `Account.charge_day`.**
+> A row already carries the day its money left, put there by the template
+> that read the statement; a cycle is every row leaving on the same day,
+> and its bounds run back a month from there with the day clamped, so a
+> cycle debited on 2 January bills most of December and one debited on 31
+> March opens the day after February ends. Recomputing it from a setting
+> would mean overruling the statement with a preference.
+>
+> **A debit that does not equal its cycle is reported, never adjusted.**
+> Nine times in ten it means a row is missing from the import, which is
+> exactly what a person needs told, so the settlement carries the
+> difference and which way it goes and nothing edits an amount to make two
+> numbers agree. `could_pay` deliberately does not test the amount: a
+> matcher that insisted on equality would report every short cycle as
+> unpaid and the discrepancy would never be found.
+>
+> **An exact debit wins outright; otherwise a single candidate is accepted
+> with its discrepancy named, and several near misses are a question.**
+> Two identical debits are a question too - paying the same bill twice is
+> a thing that happens, and guessing which row is the payment hides the
+> other one. That is the same answer S24 gives to an ambiguous transfer.
+>
+> **Rows already linked as transfers are not on any statement.** Where the
+> files show both sides of the payment - the debit on the bank and the
+> credit on the card - S24 has paired them already, and a credit that pays
+> the card is not a purchase. Skipping linked rows is what keeps the two
+> modules from disagreeing about the same money.
+>
+> **One guard was deleted.** `could_pay` refused a row on the card the
+> cycle belongs to, which the card check above it had already refused -
+> no mutation could tell the two apart.
+>
+> **Still to wire up:** nothing calls this yet, and `without_card_payments`
+> has the same standing as S24's `without_transfers` - every report that
+> totals money should go through both and at present none does. The
+> `billing_cycle` table exists and `assigned` produces the rows to write,
+> but no repository writes them; S07 owns that. The gap between a cycle
+> closing and the debit landing is a parameter here and belongs on the
+> account - S03 owns the column.
+
 **Depends:** S03, S24
 **Files:** `core/billing.py`, `tests/unit/test_billing.py`
 **Build:** Group card transactions into billing cycles by charge date. Link the bank's monthly debit to the cycle it pays. Verify the debit equals the cycle total and raise a discrepancy if not.
