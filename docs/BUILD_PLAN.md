@@ -1499,6 +1499,61 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 5 — Reporting
 
 ### S34 — Aggregation engine
+> **Done.** `core/reports.py`, `services/report_service.py`,
+> `tests/unit/test_reports.py`, 85 tests, 63/63 mutations caught (43 over
+> the core module and 20 over the service).
+>
+> **The acceptance criterion is checked automatically.** One awkward
+> ledger is parametrised across all six groupings and both date bases -
+> twelve reports - and each is asked to prove itself from its own rows
+> with `Report.adds_up`. A control hands a report a line one shekel out
+> and watches it say no. A report that only proved itself for categories
+> would be the usual kind of report.
+>
+> **Six groupings, one walk.** Category, merchant, tag, account, profile
+> and period are the same operation with a different key, and writing
+> them separately would give six slightly different answers to the
+> questions they share - what a split contributes, what a transfer counts
+> as, where a refund lands - which is how two screens come to disagree.
+>
+> **The date basis is a parameter, not a default with an exception.** A
+> card bought on 20 November and debited on 10 December is in November on
+> one basis and December on the other, and both answers are asserted:
+> that they merely *differ* would also be satisfied by a report that lost
+> the row.
+>
+> **`is_exclusive` is a question about the money, not the rows.** A split
+> row appears in two lines with its amount divided between them, so the
+> total still equals the ledger; a row with two tags appears in two lines
+> at its full amount, and the total is then double-counting. Only the
+> second makes printing a total dishonest. Defining it by row counts -
+> which was the first attempt - called a perfectly honest split report
+> non-exclusive, so `Report.ledger` now re-sums the distinct rows and
+> `is_exclusive` compares the two.
+>
+> **A refund is re-attributed, not subtracted.** The credit's money is
+> handed to the charge's key before grouping, which for a merchant or an
+> account report is where it already was - tested, because a rule that
+> only worked for categories would be a special case pretending to be a
+> rule - and for a category report is the whole point. The drill-down
+> shows both rows, so a person clicking a netted zero can see why.
+>
+> **The service fetches and nothing else.** Rows in pages with a cap that
+> refuses rather than truncates, the names to show, and the category
+> kinds that keep a salary from being read as a refund. Its tests run
+> against a real database rather than a stub, because the two things it
+> does that core cannot - asking the right question of the filter and
+> paging the answer - are exactly what a stub would be written to agree
+> with. A page size of two over eight rows is asserted to give the same
+> answer as one page.
+>
+> **Still to wire up:** the transfer exclusion is proved against the core
+> and, in the service, asserted on the filter it builds rather than on a
+> stocked database: `txn.transfer_id` has a foreign key to a `transfer`
+> table that no repository writes yet. S07 owns that. Nothing calls the
+> service either - S34 is what S35's net worth and the charts in S46 are
+> meant to be built on.
+
 **Depends:** S22, S23, S24
 **Files:** `core/reports.py`, `services/report_service.py`, `tests/unit/test_reports.py`
 **Build:** Group transactions by category, merchant, tag, account, profile or period, over any range, **by purchase date or charge date as a parameter**. Split portions attributed correctly; transfers excluded; refunds netted.
