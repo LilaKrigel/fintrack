@@ -1325,6 +1325,56 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Alert delivery (S33).
 
 ### S31 — Forecast and safe-to-spend
+> **Done.** `core/forecast.py`, `tests/unit/test_forecast.py`, 40 tests,
+> 37/37 mutations caught. The acceptance criterion holds: a March worked
+> out on paper in the test's own docstring - 8,400 opening, rent, a card
+> debit, a subscription and a salary - comes out at 17,650.10 to the
+> agora, and the balance on each of six days matches the same
+> arithmetic.
+>
+> **Everything is an `Expected`, whatever it came from.** A card debit, a
+> subscription, a salary and a one-off somebody typed are one shape with
+> a label and a kind, so there is one running total and one place for the
+> arithmetic to be wrong. That is what makes a hand-worked scenario worth
+> writing down.
+>
+> **Money out on payday counts; money in that day does not.** Nobody
+> knows which the bank posts first, so the outgoing is counted and the
+> incoming is not, and the same rule orders items within a day - a
+> running balance that dips and recovers has still dipped. Both have
+> tests, including the collision case where rent and salary land together.
+>
+> **The worst day is reported, not only the last one.** The worked month
+> ends at 17,650 and goes 349.90 under on the 12th, and a forecast that
+> only gave the closing figure would be cheerful about it.
+>
+> **The forecast does not invent income.** S30 detects repeating charges;
+> recognising a salary needs the income categories, which belong further
+> up, and a forecast that guessed would be wrong in the direction that
+> costs money. So income is passed in, defaulting to `LIKELY` - and
+> `Forecast.certain` is then deliberately the pessimistic view: the same
+> arithmetic over the settled items only, so the two can never disagree
+> about anything except what was included. A caller sure of a salary says
+> so.
+>
+> **The day before and the day after a charge date** is one test pair
+> that catches an off-by-one in every window at once. On the 9th the debit
+> is ahead of you; on the 11th the balance is 3,200 lower and the
+> commitment is gone - and safe-to-spend is the same number both times,
+> which is asserted directly as the property the pair is really about.
+>
+> **A cancelled subscription is not forecast**, because carrying a gym
+> membership somebody left last spring is the commonest way a forecast
+> goes quietly wrong; a merely overdue one is kept, because a late bill
+> is still a bill.
+>
+> **Still to wire up:** nothing calls this, and the opening balance is a
+> parameter rather than something read from the accounts - a caller in
+> `services/` has to supply it from `AccountRepository.balance`. Standing
+> orders and scheduled one-offs have no table, so they can only be passed
+> in; S03 owns that schema. S32's calendar is the next thing to build on
+> it, and `closing` is the figure its running balance has to agree with.
+
 **Depends:** S25, S30
 **Files:** `core/forecast.py`, `tests/unit/test_forecast.py`
 **Build:** Projected end-of-month balance from current balances, expected income, standing orders, scheduled items and accrued card charges not yet debited. Safe-to-spend: what remains after everything committed before the next income date.
