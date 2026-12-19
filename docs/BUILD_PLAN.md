@@ -1159,6 +1159,54 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Envelopes, rollover.
 
 ### S28 — Envelopes and rollover
+> **Done.** `core/envelopes.py`, `tests/unit/test_envelopes.py`, 39 tests,
+> 35/35 mutations caught. Both acceptance criteria hold.
+>
+> **`assigned + unassigned == income` is true by construction**, because
+> `unassigned` is a subtraction and not a second figure somebody keeps in
+> step - the alternative, where both are stored and a save updates one of
+> them, is a bug waiting for a slow afternoon. It is tested as an
+> invariant over six awkward months rather than on one example, and again
+> after an edit, because the way it fails in practice is the case nobody
+> thought of.
+>
+> **The cascade is the absence of a cache rather than a feature beside
+> one.** A chain is computed forwards from its first month every time, so
+> editing March changes April and everything after it with no
+> invalidation step to forget to run. The test is a diff over twelve
+> months: months 1 and 2 must be identical and every one of 4 to 12 must
+> have moved by the same amount - asserting only that month 12 changed
+> would pass on a chain that recomputed nothing but its ends. Both kinds
+> of edit are tested, a changed spend and a changed assignment, and a
+> third test confirms the same inputs twice give the same answer.
+>
+> **A deficit carries as readily as a surplus.** Overspending groceries in
+> March means March took the money from somewhere, and starting April as
+> though it had not is how an envelope system turns into a wish list. A
+> negative envelope is a state with a name and a sentence, not an error,
+> and a six-month chain proves the deficit travels as far as a surplus
+> would.
+>
+> **Carrying forward is per category and opt-in**, with the control
+> beside it: without the flag, last month's leftover goes back into the
+> pot to be assigned again rather than into the envelope. That is the
+> right behaviour for a bus pass and the wrong one for a holiday fund,
+> which is why it is a decision per category rather than a setting.
+>
+> **A category spent in with nothing assigned to it gets an envelope
+> anyway**, and shows as overspent. Leaving it off the screen would hide
+> exactly what zero-based budgeting exists to show: money left an envelope
+> that had none in it.
+>
+> **Still to wire up:** the same gap as S27. `ui/views/figures.py` has its
+> own `Assignment`, `Envelope` and `rollover_into`, written for S47 before
+> this package existed and documented there as waiting for it; the two now
+> compute the same thing two ways. Lifting the screen onto `chain` is a
+> change to S47's file and belongs to whoever owns that wiring. Nothing
+> persists an assignment either - the `budget` table holds the cap and its
+> rollover flag, which is what this reads, but an envelope edited on
+> screen has nowhere to go until S07 and S03 give it one.
+
 **Depends:** S27
 **Files:** `core/envelopes.py`, `tests/unit/test_envelopes.py`
 **Build:** Zero-based assignment — income assigned to categories, with an unassigned remainder that must reach zero. Rollover of surplus or deficit into the next period, per category, with a full recalculation chain when a past month changes.
