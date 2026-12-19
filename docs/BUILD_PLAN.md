@@ -1745,6 +1745,67 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Fetching prices — the app never does this automatically.
 
 ### S38 — What-if simulator
+> **Done.** `core/simulate.py`, `tests/unit/test_simulate.py`, 66 tests,
+> 46/46 mutations caught.
+>
+> **Every result is a range.** Three runs - the assumed return, and it
+> less and plus the spread - come back as one band per year, and the
+> single figure a screen will want is a property of the band rather
+> than a second calculation that could differ from it. The band has no
+> width at the start, because nothing has happened yet for an
+> assumption to be wrong about, and widens every year after.
+>
+> **The null case is the same arithmetic with zeros in it**, not a
+> special path: 10,000 to start and 400 a month for ten years at no
+> return is 58,000, which anybody can check. Every lever is then
+> measured against a run of the same simulator rather than against a
+> figure, and each has a size as well as a direction - cutting 500 a
+> month for ten years is exactly 60,000, because direction alone would
+> pass on a simulator that moved everything a shekel the right way.
+>
+> **Compounding is checked against the closed form, derived in the
+> test.** The future value of an annuity and of a lump both have
+> formulas, and computing them there is a real second opinion rather
+> than running the code twice. They differ by a few agorot over 360
+> months because the simulation rounds to the agora monthly and the
+> formula does not; the tolerance is a shekel in eight hundred
+> thousand, and that ratio is itself asserted.
+>
+> **A lump sum comes from somewhere**, and getting that wrong was the
+> one real defect this package produced. The first attempt rebuilt the
+> repaid track as a shortened `Track` with its full principal, which
+> left the debt untouched and *raised* the payment - early repayment
+> came out as a bad idea. The schedules now come straight from S36's
+> `repay_early`, which already holds the payments before the lump, the
+> smaller balance after it and the earlier end date; reconstructing
+> them here was a second answer to a question that already had one.
+> The lump leaves the invested pot in the month it is paid, so net
+> worth is unchanged that day and better every month after - tested on
+> all three of pot, debt and net worth at once.
+>
+> **There is no "save more" lever that takes from nothing.** You cannot
+> save more without earning more or spending less, so what there is
+> instead is how much of the surplus is invested rather than left in
+> the current account: 400 a month left in cash for ten years is
+> 48,000 and not an agora more, whatever the market did. A *deficit*
+> comes out of the invested pot in full rather than being shared,
+> because a household short this month does not sell three quarters of
+> the shortfall and overdraw for the rest.
+>
+> **Everything is nominal unless inflation is set.** A figure in
+> today's shekels and one in 2056 shekels are different numbers, and
+> the assumption defaults to zero so that a caller has to decide rather
+> than inherit a silent answer.
+>
+> **One short-circuit was deleted:** `_share` returned early for a
+> share of nothing, which the multiplication below already handled.
+>
+> **Still to wire up:** nothing calls this, and a `Position` is
+> assembled by hand - S35's balance sheet is where `invested`, `cash`
+> and the mortgage should come from, and S34's reports are where the
+> monthly income and spending should. Those joins need a caller in
+> `services/`, which belongs with the screen that will use it.
+
 **Depends:** S35, S36
 **Files:** `core/simulate.py`, `tests/unit/test_simulate.py`
 **Build:** Project 1–30 years from current net worth, income, spending and loan schedules, with levers for cutting a category, changing savings, a salary change, a different mortgage strategy and an assumed return. **Returns a range, not a single figure.**
