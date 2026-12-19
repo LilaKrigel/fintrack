@@ -1617,6 +1617,65 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Loans (S36), investments (S37).
 
 ### S36 — Loans and mortgages
+> **Built, not accepted.** `core/loans.py`, `tests/unit/test_loans.py`,
+> 116 tests, 52/52 mutations caught - and the plan's own condition for
+> accepting this package is that a schedule has been checked against a
+> real lender statement. **That has not been done.** No statement was
+> available and none may go in the repository, so the figures here
+> should be treated as unverified until somebody holds one next to
+> them. This note stays until they do.
+>
+> What stands in for it meanwhile:
+>
+> * **Published figures.** The closed-form payment is asserted against
+>   four a reader can look up - 100,000 at 6 % over 30 years is 599.55,
+>   200,000 at 5 % over 30 years is 1,073.64, 1,000,000 at 4 % over 25
+>   years is 5,278.37, 1,000,000 at 3 % over 30 years is 4,216.04.
+> * **A loan worked out on paper.** 1,200 at 12 % over two months, every
+>   line of it in the test file's own comment, including the last
+>   payment of 609.02 that absorbs the agora the rounding left.
+> * **Three invariants over eight tracks**, covering both methods, a
+>   rate of nothing, two rate changes and a moving index: principal
+>   repaid equals principal borrowed plus indexation, the last closing
+>   balance is exactly zero, and every payment is its own interest plus
+>   its own principal.
+>
+> **The payment is held level and recomputed only when something
+> changes it** - the first month, a rate that moved, an indexation.
+> Recomputing it every month on a balance rounded to the agora made it
+> wobble by an agora either way; harmless arithmetically, and not what a
+> statement shows. A test caught that, which is the clearest evidence so
+> far that this is the package the plan warned about.
+>
+> **Linkage multiplies the debt, it does not add interest.** A linked
+> track's balance is restated by the step between two index readings -
+> from where the balance *is*, not from the original principal, or
+> indexation would be charged on money already repaid - and that
+> restatement is its own line on the payment, because it is neither
+> interest nor principal.
+>
+> **A mortgage is its tracks, not a blended rate.** The monthly payment
+> is their sum and it changes as each one finishes, which a single
+> blended model cannot show.
+>
+> **Repaying early is modelled as two real schedules**, not as a
+> schedule against a formula: the payments before the lump are kept
+> exactly as they were. Shortening the term saves more than lowering the
+> payment, and both are offered because the choice is real.
+>
+> **One guard was deleted and one private function was promoted.**
+> `_restate` short-circuited a month with no new reading, which the
+> arithmetic below it already handled. And `_months_to_clear` was
+> unreachable through `repay_early`, so rather than delete its bounds it
+> became public `months_to_clear` - "how long would this take at this
+> payment" is a real question, and S38's what-if screen will ask it.
+>
+> **Still to wire up:** nothing calls this, and no track is stored - the
+> schema has no table for a mortgage track, its rate history or its
+> index readings, which is S03's. Until then a track is built in memory
+> from figures somebody types. S35's balance sheet carries a loan
+> account's single balance rather than the amortised one this computes.
+
 **Depends:** S02, S03
 **Files:** `core/loans.py`, `tests/unit/test_loans.py`
 **Build:** Multi-track mortgages — prime, fixed unlinked, fixed CPI-linked, variable — each with its own rate, term and amortization schedule. Monthly payment split into principal and interest. CPI-linked tracks adjusted by index values. Early repayment modelling against total interest and end date.
