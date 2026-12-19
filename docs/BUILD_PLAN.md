@@ -1043,6 +1043,55 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Display.
 
 ### S26 — Refund matching
+> **Done.** `core/refunds.py`, `tests/unit/test_refunds.py`, 39 tests,
+> 44/44 mutations caught. The acceptance criterion holds in both of the
+> directions it can fail: the returned 400 coat leaves the clothing total
+> at zero *and* adds nothing to a month that had no income. A control
+> beside it shows the same ledger getting both wrong when nothing is
+> matched - clothing still showing the 400 spent, and 400 of income that
+> never existed.
+>
+> **Both rows stay.** Netting happens in the reporting, not by deleting a
+> row or editing an amount: the statement said two things happened and it
+> was right, and a ledger that removed the coat would not reconcile
+> against the bank. The refund lands on the *charge's* category rather
+> than the credit's, because a shop does not know what you filed its
+> charge under and a credit that arrived uncategorised would otherwise net
+> against nothing.
+>
+> **A credit with no charge behind it is income, and stays income.** This
+> is the mirror of S24's danger and the worse of the two: a salary, a
+> rebate or a gift reclassified as a refund disappears out of the income
+> total and quietly reduces a category it has nothing to do with. Four
+> guards are tested one at a time - no earlier charge from that shop, a
+> credit already filed under an income category, a credit on a different
+> account, and a credit that arrived before its charge. The test for the
+> second uses an exact amount match on a shop you really do buy from,
+> which is precisely when a matcher is most tempted.
+>
+> **A charge can only be refunded once over.** Three 200 credits against
+> one 400 charge is not three refunds; each charge carries a remaining
+> balance the matcher draws down, so repeated partials add up instead of
+> multiplying, and the credit that finds nothing left is income again.
+>
+> **Nothing is created or destroyed**, and that is a property test over
+> five awkward ledgers rather than an argument: `net_total` equals the raw
+> sum of every amount. The case that would hide an off-by-one is a credit
+> larger than its charge - 300 back against a 200 charge is 200 explained
+> and 100 still income, and rounding that either way loses a hundred
+> shekels.
+>
+> **One guard was deleted.** The matching loop checked that a charge had
+> something left on it, which `_best_first` had already filtered for; no
+> mutation could tell the two apart.
+>
+> **Still to wire up:** nothing calls this yet. Category reporting should
+> go through `net_by_category` and income through `income_after`, and at
+> present neither does. `refund_of_txn_id` exists on the row and `linked`
+> produces it, but no repository writes it - S07 owns that - and a credit
+> undoing two charges can only point at the first of them, which is a
+> limit of the column rather than of the matcher.
+
 **Depends:** S24
 **Files:** `core/refunds.py`, `tests/unit/test_refunds.py`
 **Build:** Match a positive amount on an expense account to an earlier charge from the same merchant of the same magnitude. Net them in category reporting while keeping both rows visible.
