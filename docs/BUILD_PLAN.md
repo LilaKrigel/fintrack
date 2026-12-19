@@ -2744,6 +2744,59 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Importing from other apps (S51).
 
 ### S51 — Import from other applications
+> **Done.** `ingest/foreign/{base,ofx,qif,generic}.py`,
+> `tests/unit/test_foreign_import.py`, 82 tests, 53/53 mutations caught
+> (14 over OFX, 17 over QIF and 22 over the CSV reader).
+>
+> **Every format lands on one shape.** OFX is SGML, QIF is a line
+> protocol and the app exports are CSV with no two agreeing on a column
+> name, so each reader produces `ForeignRow` and one function turns
+> those into transactions. Three readers each building `Transaction`
+> their own way would be three chances to compute the identity hash
+> differently and three sets of duplicates on the second import - and
+> there is a test that the same purchase read as OFX and as CSV hashes
+> the same.
+>
+> **OFX is read as a tag stream, not as XML.** OFX 1.x leaves tags
+> unclosed, so an XML parser fails on most of what banks hand out; this
+> reads both 1.x and 2.x in about forty lines. A file that stops
+> mid-transaction says so and keeps the complete rows above it.
+>
+> **A QIF file's date order is settled once for the whole file.**
+> `03/04/2026` is the 3rd of April or the 4th of March depending on who
+> wrote it, and guessing per row would read half a file one way and
+> half the other. One date with a number above twelve decides it; a
+> file where no date settles it says so rather than picking, and can be
+> told which way round it is. **That logic was written inverted** and a
+> test caught it immediately: a number above twelve in the *first*
+> position means day-first, and I had it the other way.
+>
+> **The CSV reader works out the sign rather than assuming it.** Three
+> shapes, each detected and each tested: a signed column, YNAB's
+> outflow/inflow pair, and Mint's amount beside a debit/credit type. A
+> file it cannot read names the heading it was missing, because "could
+> not read your file" is not something anybody can act on. Hebrew
+> headings are in the alias table, and a Windows-1255 file reads.
+>
+> **Categories are preserved where the format has them**, and the plan's
+> "one without" is OFX - which has no field for a category at all, so
+> every row comes back uncategorised and the test says so rather than
+> treating it as a failure. A category arrives as the *name* the other
+> application used; matching it to a category here is the import
+> screen's decision.
+>
+> **Two guards were deleted.** The OFX date check refused a string too
+> short to be a date, which `strptime` refuses anyway; and the QIF
+> reader skipped `!Type:` headers, which match none of the field codes
+> below them.
+>
+> **Still to wire up:** nothing calls these. The import wizard (S43) has
+> no page for them, and `categories_in` is the list a mapping step
+> would use - that step does not exist. A QIF split of several parts
+> comes back uncategorised on purpose: this reader has no category ids
+> and cannot build a real split, and the amounts are there for S22 to
+> divide once it does.
+
 **Depends:** S13
 **Files:** `ingest/foreign/{ofx,qif,generic}.py`, `tests/unit/test_foreign_import.py`
 **Build:** Readers for OFX, QIF and the CSV exports of common budgeting apps, mapping into the same pipeline.
