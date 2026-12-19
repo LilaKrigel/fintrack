@@ -1215,6 +1215,49 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** UI.
 
 ### S29 — Sinking funds and goals
+> **Done.** `core/goals.py`, `tests/unit/test_goals.py`, 64 tests, 41/41
+> mutations caught. The acceptance criterion holds for all five cadences
+> and for a fund started mid-cycle, against figures worked out on paper.
+>
+> **Counting the months is the whole of the hard part**, and it is
+> counted one way everywhere: a month counts if it *ends* on or before
+> the day the money is wanted. A bill due on 1 June can be saved for in
+> March, April and May - June is no use, the money is wanted before the
+> month is out - and one due on 30 June can be saved for in June as well.
+> Eight cases pin that rule, including both sides of the month-end
+> boundary and a date already past.
+>
+> **The mid-cycle start needs no special case**, which is the point of
+> getting the month count right: 2,400 a year started in August has five
+> months to find it rather than twelve, so each one is 480 instead of 200,
+> and that falls straight out of the same function.
+>
+> **Rounding goes up.** 1,000 over three months is 333.34, because saving
+> 333.33 leaves you an agora short on the day and short is short; the test
+> adds the three contributions back up to prove they reach the target.
+>
+> **A fund out of months says the money is wanted now** rather than
+> dividing by nothing or showing the whole sum as though it were a monthly
+> figure, either of which would be a lie that costs real money.
+>
+> **"Unreachable" is only meaningful against a stated ceiling.** Any
+> target is reachable if you will find the money, so a goal carries the
+> most you are prepared to put aside, and one without that number is never
+> called impossible. Both are tested, side by side.
+>
+> **A paid fund starts again empty.** Keeping the leftover would make the
+> next cycle quietly cheaper than it is, which is how a fund drifts out of
+> true.
+>
+> **One guard was deleted.** `Goal.is_reachable` short-circuited on a met
+> goal, and a met goal needs nothing a month, which is within any ceiling
+> - indistinguishable from no check.
+>
+> **Still to wire up:** nothing calls this. `commitments` is the figure a
+> budget screen wants and S27's `Summary` does not know about it; there is
+> no table for a fund or a goal either, so neither survives a restart -
+> S03 owns the schema and S07 the repository.
+
 **Depends:** S27
 **Files:** `core/goals.py`, `tests/unit/test_goals.py`
 **Build:** Sinking funds for irregular bills — required monthly contribution from target, due date and cadence. Savings goals with target and date, reporting ahead or behind.
