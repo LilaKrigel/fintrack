@@ -928,6 +928,59 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Tag UI.
 
 ### S24 — Transfer matching
+> **Done.** `core/transfers.py`, `tests/unit/test_transfers.py`, 60 tests,
+> 45/45 mutations caught. The acceptance criterion holds: the month's
+> spending and income totals are identical before a transfer is added and
+> after it is matched, asserted against a control that fails without the
+> matching.
+>
+> **Ambiguity is a result, not a tie to be broken.** Two 500 debits on one
+> day with two 500 credits to choose from have no best answer, and picking
+> one is a coin toss dressed as a decision. So the matcher asks whether the
+> alternatives are *interchangeable* - same account, same amount, same day,
+> so that every pairing leaves the same ledger - and only then pairs them
+> off. When they are not, the whole tangle goes to `ambiguous` together.
+> That is what the plan means by "never cross-matched", and it is tested
+> both ways round: two identical transfers between the same two accounts are
+> both matched, while two 500 debits going to *different* accounts confirm
+> nothing at all. Both sides of the tangle are checked, because a matcher
+> that looks only at the debits gets the second case right and the mirror of
+> it wrong.
+>
+> **A tie is a tie, not the mere existence of an alternative.** A same-day
+> match beside a two-day-later one is not ambiguous: the better pair is
+> confirmed and the worse one never gets looked at. The tangle is built from
+> candidates of *equal* confidence, and transitively - A-x conflicts with
+> A-y, A-y with B-y, so B-y is part of the same decision although it shares
+> no leg with A-x.
+>
+> **A fee can never auto-confirm.** 500 out and 493 in is very probably a
+> transfer with a 7 charge, and it is also exactly what a real 500 expense
+> beside a real 493 refund looks like. It is offered with the fee named and
+> it waits - the penalty is large enough that no amount of other evidence
+> lifts it over the threshold, which is tested with a one-agora fee on an
+> otherwise perfect pair. A fee is taken off the money arriving, never added
+> to it, and its size is judged against the amount *sent*, the only one of
+> the two that does not already have the fee out of it.
+>
+> **Dates are charge dates.** A transfer is a cash movement, so the day that
+> matters is the day the balance moved; a card row bought five weeks before
+> it is debited still pairs on the day the money left.
+>
+> **Two pieces were deleted.** `find_candidates` partitioned the rows into
+> debits and credits before pairing them, which quietly duplicated the sign
+> rule in `could_pair` and made that guard unreachable; it now walks both
+> orders of every pair and the rule lives in one place. And `CANDIDATE_FLOOR`
+> was 50 when the worst score the scorer can produce is 59, so it never
+> filtered anything - the parameter stays, defaulted to nothing, for the
+> unattended caller who wants only strong candidates.
+>
+> **Still to wire up:** nothing calls this yet. The import pipeline (S11)
+> should run `match` after de-duplication and write the confident pairs;
+> every report that totals money should go through `without_transfers`, and
+> at present none of them does. `Transfer` rows are modelled and the table
+> exists, but no repository writes them - S07 owns that.
+
 **Depends:** S04, S07
 **Files:** `core/transfers.py`, `tests/unit/test_transfers.py`
 **Build:** Find pairs with equal magnitude, opposite sign, different accounts of the same owner, within a window of a few days. Return candidates with a confidence score. **Never auto-confirm below the high-confidence threshold.** A confirmed transfer is excluded from income and expense everywhere.
