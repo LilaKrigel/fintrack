@@ -2833,6 +2833,54 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 7 — Shipping
 
 ### S55 — Security test suite
+> **Done.** `tests/security/{conftest,test_no_network,test_encryption,
+> test_no_leaks}.py`, 29 tests. The plan's acceptance condition is met
+> and was checked the way it asks: **a `urllib` call added to the
+> import pipeline makes the suite fail**, and so does a bare socket
+> opened while reading a statement. Both were introduced, watched to go
+> red, and taken out again.
+>
+> **The network test takes the socket away and runs the real cycle.**
+> `tests/unit/test_layering.py` reads the source and catches
+> `import requests`; it cannot catch a dependency that opens a socket
+> from C, a lazy import inside a function, or `urllib` reached through
+> `importlib`. This patches every door - `socket`, `create_connection`,
+> `getaddrinfo` and the rest - and then runs import, categorise, budget
+> and report in one test, because a stage that only reached out when
+> the stage before it had run would pass four separate tests and fail
+> this one.
+>
+> **Every claim has a control**, and the controls are the half that
+> matters. The marker strings are deliberately unnatural -
+> `ZZQQ-CONFIDENTIAL-MERCHANT` cannot appear unless this application
+> put it there - and the encryption suite writes the same strings into
+> an *unencrypted* SQLite file and finds them, which is what proves the
+> search works. "Found nothing" and "looked nowhere" produce the same
+> green otherwise.
+>
+> **The amount is searched for twice**, as a person would read it and
+> as the integer it is stored as. A leak test that only looked for
+> "-8,204.37" would miss the way it is actually written.
+>
+> **The temp sweep reads content, not names.** A file called `tmpab12cd`
+> is exactly as dangerous as one called `transactions.csv`, and
+> `NamedTemporaryFile` produces the first kind. It sweeps the bundle's
+> own folder too, because SQLite writes its journal beside the database
+> rather than in the temp folder - and a journal of an encrypted
+> database had better be encrypted as well.
+>
+> **Logging is captured at DEBUG**, which is the level somebody turns
+> on when something is wrong and therefore the level most likely to say
+> too much - and the one that ends up in a support email. A deliberate
+> `logging.debug` of a merchant and an amount, injected into
+> `TransactionRepository.add`, makes the suite fail; so does a
+> deliberate temporary cache file.
+>
+> **Said out loud in the suite itself:** these tests run with Argon2
+> turned down so they finish, and a test asserts that those parameters
+> are *not* the application's - a security suite that quietly tested
+> weaker settings than it ships would be worse than none.
+
 **Depends:** S15, S34
 **Files:** `tests/security/test_no_network.py`, `tests/security/test_encryption.py`, `tests/security/test_no_leaks.py`
 **Build:** The suite that enforces the privacy claims. **The network-silence test** replaces `socket.socket` with an object that raises on any use, then runs a complete import → categorise → budget → report cycle. Encryption tests assert the raw file contains no plaintext merchant names. Leak tests confirm no financial values reach log files or temporary directories.
