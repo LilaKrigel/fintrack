@@ -1383,6 +1383,48 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Display.
 
 ### S32 — Financial calendar
+> **Done.** `core/calendar.py`, `tests/unit/test_calendar.py`, 46 tests,
+> 36/36 mutations caught.
+>
+> **The acceptance criterion is an identity and is tested as one.** The
+> last day's closing balance equals `Forecast.closing` - not "equals
+> 17,650.10", which would pass even if the two had drifted together -
+> over five different opening balances including a negative one and an
+> empty month. It holds by construction because the calendar is a view of
+> the forecast rather than a second calculation: the running balance is
+> the cumulative sum of the same items, and a separate test asserts each
+> day opens where the last one closed.
+>
+> **A day that dips and recovers has still dipped.** Rent, the car and
+> the phone on the same date as the salary close the day at 17,350 and
+> take the balance 650 under on the way - and the overdraft fee is
+> charged on the dip. So `is_negative` reads the lowest point, not the
+> close, and the test asserts the day ends in the black so that it cannot
+> pass on a day that was simply under all along. The same rule makes the
+> 28th a negative day in the thin month: the morning was spent overdrawn
+> even though payday fixed it by the evening.
+>
+> **Every day exists, including the empty ones.** That is what makes a
+> grid possible and what a person scrolls looking for the first day in
+> red. In the grid `None` means "outside the window" and never "nothing
+> happened" - an empty `Day` already means the second, and a test asserts
+> the difference.
+>
+> **The span is bounded.** `MAX_DAYS` refuses three years of calendar
+> rather than looping; a bad `until` should raise instead of exhausting
+> the machine.
+>
+> **Note on the name.** `fintrack.core.calendar` shadows nothing:
+> imports here are absolute, so `core/dates.py` still gets the standard
+> library's `calendar` when it asks for it, and the layering and date
+> suites were run to confirm it.
+>
+> **Still to wire up:** nothing calls this. `ui/views/calendar.py` has its
+> own `DayItem`, `Day` and `calendar_days`, written for S47 before this
+> package existed and documented there as waiting for it - the same gap
+> as S27 and S28, and the same reason it is not closed here. The grid and
+> the weekday names are duplicated between the two as well.
+
 **Depends:** S31
 **Files:** `core/calendar.py`, `tests/unit/test_calendar.py`
 **Build:** Day-by-day list of expected outgoings and incomings with a running projected balance, flagging days that would go negative.
