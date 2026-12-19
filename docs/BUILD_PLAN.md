@@ -1433,6 +1433,60 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** The calendar view.
 
 ### S33 — Alerts
+> **Done.** `core/alerts.py`, `services/alert_service.py`,
+> `tests/unit/test_alerts.py`, 67 tests, 75/75 mutations caught (50 over
+> the core module and 25 over the service). Every kind fires on its
+> fixture and stays quiet on a near-miss.
+>
+> **The near-miss is the point of each pair.** An alerts system's only
+> failure that matters is crying wolf: a screen with eleven orange badges
+> is a screen nobody reads, and after a fortnight of that the real
+> warning arrives somewhere the person has stopped looking. So the quiet
+> cases here are each one condition from a loud one - 79 % of a budget, a
+> second charge for a different amount, two identical charges a day
+> outside the window, a credit from a shop you use, a gym membership
+> cancelled months ago - and the test for 79 % is taken on the last day
+> of the month so that the pace rule has nothing to say either.
+>
+> **Unusual is judged against the merchant, never the ledger.** 900 at the
+> supermarket is a Friday and 900 at the newsagent is a mistake, and the
+> test puts both in front of the rule. The usual amount is a median
+> rather than a mean, and a charge is compared against the *others* and
+> not itself - two tests that each hide the next big charge when they are
+> got wrong.
+>
+> **Every alert carries a cause that names the problem, not the moment.**
+> Two sweeps over one ledger produce identical causes, which is what
+> makes dismissal possible at all; a duplicate's cause sorts its two row
+> hashes so it does not depend on the order the ledger arrived in; and
+> two categories over budget are two causes, or dismissing one would
+> silence the other.
+>
+> **Dismissal is per occurrence.** Dismissing "the supermarket charged
+> twice on the 3rd" must not silence the next duplicate, and the test
+> dismisses one of three and checks the other two remain. A snooze is the
+> same record with a date in it rather than a second mechanism, so there
+> is one answer to "is this hidden".
+>
+> **One threshold was deleted.** `price_rise_alerts` had a "too small to
+> mention" percentage, and a test showed it could never fire: S30 only
+> splits a price into levels when two charges differ by more than a
+> tenth, so every rise reaching the function is already more than that. A
+> second threshold below the first is a dial nothing can turn. The claim
+> is now a test - 100 to 111 is one price, 100 to 112 is two.
+>
+> **Storage is a protocol with one in-memory implementation.** A
+> dismissal lasts as long as the window is open. The protocol is what a
+> durable store will have to satisfy; the table belongs to S03 and the
+> repository to S07, and writing half of one here would have been worse
+> than the gap.
+>
+> **Still to wire up:** nothing calls the sweep. `Sweep` takes each
+> source as a parameter rather than reading them, so a caller in
+> `services/` has to assemble caps, transactions, recurring series,
+> reconciliations and the forecast itself. The unparsed-row counts come
+> from an import batch and nothing hands them over yet.
+
 **Depends:** S18, S28, S30, S31
 **Files:** `core/alerts.py`, `services/alert_service.py`, `tests/unit/test_alerts.py`
 **Build:** Generate alerts for budget thresholds (80 %, 100 %, projected overrun), duplicate charges, subscription price rises, unusual transactions relative to that merchant's own history, an expected payment that did not arrive, reconciliation gaps and unparsed rows. Each alert has a kind, severity, explanation, the amount involved and a resolving action. Dismiss and snooze are remembered.
