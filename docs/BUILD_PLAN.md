@@ -2591,6 +2591,67 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** —
 
 ### S48 — Reports and Net worth screens
+> **Done.** `ui/views/reports.py`, `ui/views/networth.py`,
+> `tests/ui/test_screens_b.py`, 62 tests, 51/51 mutations caught (28 over
+> the reports screen and 23 over net worth).
+>
+> **"Every report total equals its drill-down" is one property over all
+> six groupings.** The screen asks S34 for a report and the test asks
+> the same database the same question by another route - summing the
+> rows the table shows - and insists the two agree. A grouping added
+> later is covered without anybody remembering.
+>
+> **The export is the table, asserted as an identity.** `rows()` is what
+> the export signal carries and what the table model was built from, so
+> the test reads both and compares them cell by cell. An export that
+> re-ran the query could differ from what the person was looking at,
+> which is the only way "reproduces what is on screen" can be false.
+>
+> **A line that cannot be filtered precisely says so.** `TransactionFilter`
+> keys on ids and only a category line has one; a merchant or month line
+> is marked undrillable rather than offered a filter that would open the
+> wrong list. That is S47's rule for derived figures, applied to a
+> different shape of the same problem.
+>
+> **One real defect, and it was a Qt trap.** Qt flattens a `StrEnum`
+> through `QVariant`, so `QComboBox.currentData()` handed back a plain
+> string; `core.reports` compares groupings with `is`, so nothing
+> matched and every report fell through to the last branch - grouped by
+> month while the title said "By category". The view now rebuilds the
+> value with `GroupBy(...)`, which turns a mismatch into a `ValueError`
+> at the one place the two type systems meet. **Worth noting against
+> S34:** `parts_of` falls through to `PERIOD` for an unrecognised
+> grouping rather than refusing, which is what made this silent. The
+> fix belongs in that package, not this one.
+>
+> **The balance sheet does not second-guess S35.** A card stays on the
+> right-hand side even in credit, and the liability column shows what is
+> owed as a positive figure, because a minus sign under a heading that
+> reads "what you owe" is a double negative. A balance drill opens the
+> *whole* history of one account on charge dates - a month of movements
+> beside an opening balance is a list that does not come to the figure
+> above it - and says `sums_its_rows=False` for exactly that reason.
+>
+> **Two short-circuits were deleted**, both in the chart builders: an
+> empty report already produces an empty `ChartData`, and so does an
+> empty history. And `ReportsView._report` starts as an empty `Report`
+> rather than `None`, which removed a branch in `rows()` that could not
+> be reached.
+>
+> **Found while testing, recorded rather than worked around:**
+> `TransactionRepository.page` deliberately does not load tags - it says
+> so, and loading them would be a query per row - so a tag report over
+> service-fetched rows is all `untagged`. The screen is right and the
+> pipeline below it is not finished; the test says so in those words,
+> and the overlap behaviour is proved against a report built in memory.
+> That gap is S07's.
+>
+> **Still to wire up:** neither screen is in the shell's navigation, and
+> the export signal goes nowhere - S50 owns the writer that will take
+> those rows. The net worth screen takes its instalment plans as a
+> parameter because nothing detects them from the ledger at the service
+> layer yet.
+
 **Depends:** S34, S35, S46
 **Files:** `ui/views/{reports,networth}.py`, `tests/ui/test_screens_b.py`
 **Build:** The report filter sidebar, each report type, the table toggle, exports, and the net worth screen with its drillable balance sheet.
