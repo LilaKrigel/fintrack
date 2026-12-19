@@ -1684,6 +1684,59 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** UI.
 
 ### S37 — Investments
+> **Done.** `core/investments.py`, `tests/unit/test_investments.py`,
+> 73 tests, 49/49 mutations caught. Both acceptance criteria are tested
+> as properties rather than on one example: gain equals value less cost
+> basis over every holding in a portfolio built to be awkward, and
+> allocation sums to exactly 100.00 over seven splits chosen because
+> rounding each share on its own gets them wrong.
+>
+> **A holding with no price is `None`, never zero**, and that
+> distinction is the whole reason this module looks the way it does in
+> an application that will not fetch a price. Reporting an unpriced
+> holding as worth nothing understates a portfolio silently by however
+> much it is worth, so `Portfolio.unpriced` names them and
+> `is_complete` says whether the total can be trusted.
+>
+> **Allocation is apportioned by largest remainder over basis points.**
+> Six percentages rounded to two places come to 99.99 about half the
+> time, and a pie chart whose slices do not meet makes a person doubt
+> everything else on the screen. The leftovers go to whoever was
+> rounded down hardest, which a test pins against the order of the
+> list.
+>
+> **Cost basis is averaged and a partial sale takes its share of the
+> average.** That is what an Israeli fund statement does, and choosing
+> a lot is a tax decision this application is not qualified to make -
+> getting it wrong would put a figure in front of somebody that their
+> accountant would have to undo. Fees are part of the cost basis, both
+> ways round: they raise what a purchase cost and lower what a sale
+> made.
+>
+> **The Israeli vehicles are kinds, not a text field.** A keren
+> hishtalmut is liquid six years after its *first* deposit and three if
+> it is drawn for training; a gemel le'hashkaa is liquid whenever you
+> will pay the tax; a pension's date is a retirement age, which is a
+> fact about the person rather than the fund, so this module answers
+> `None` and refuses to call it liquid. `liquid_value` is then the
+> figure that matters in an emergency, and a long way below the
+> portfolio total for most households.
+>
+> **Three pieces were deleted and one check added in their place.**
+> Guards for a sold-out holding and a holding never sold were both
+> arithmetic that already came to nothing; the first was only defending
+> against selling more than was bought, which is now refused outright
+> with a message naming both numbers.
+>
+> **Still to wire up:** nothing calls this and nothing stores it. There
+> is no table for a holding, a lot, a sale or a price, so a portfolio
+> is built in memory from figures somebody types - S03 owns the schema.
+> S35's balance sheet values an investment account by its opening
+> balance rather than by the holdings in it, which is the join to make
+> once both have somewhere to live. Prices stay manual on purpose:
+> docs/DESIGN.md's privacy claim is that nothing leaves the machine,
+> and a price feed is a network call.
+
 **Depends:** S35
 **Files:** `core/investments.py`, `tests/unit/test_investments.py`
 **Build:** Holdings with units and cost basis, manually entered prices, unrealised gain, allocation. Israeli vehicles — keren hishtalmut with its liquidity date, gemel le'hashkaa, pension — as first-class kinds.
