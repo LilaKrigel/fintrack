@@ -77,6 +77,7 @@ from fintrack.services.session import (
 )
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import is_fintrack_database
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 PATH_KEY: Final = "database/path"
@@ -466,6 +467,8 @@ NO_RECOVERY_WARNING: Final = (
     "not by policy, but because nobody, including us, holds a copy of the key."
 )
 
+NO_DATABASE_CHOSEN: Final = "No database chosen yet."
+
 NOT_A_DATABASE: Final = "That folder is not a FinTrack database."
 
 RESTORE_UNAVAILABLE: Final = "Restoring from a backup is not built yet."
@@ -541,21 +544,21 @@ class UnlockView(QWidget):
 
         self.passphrase = QLineEdit()
         self.passphrase.setEchoMode(QLineEdit.EchoMode.Password)
-        self.passphrase.setPlaceholderText("Passphrase")
-        self.passphrase.setAccessibleName("passphrase")
+        self.passphrase.setPlaceholderText(tr("Passphrase"))
+        self.passphrase.setAccessibleName(tr("passphrase"))
         self.passphrase.textChanged.connect(self._refresh)
         self.passphrase.returnPressed.connect(self.submit)
         column.addWidget(self.passphrase)
 
         self.confirm = QLineEdit()
         self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
-        self.confirm.setPlaceholderText("Passphrase again")
-        self.confirm.setAccessibleName("passphrase again")
+        self.confirm.setPlaceholderText(tr("Passphrase again"))
+        self.confirm.setAccessibleName(tr("passphrase again"))
         self.confirm.textChanged.connect(self._refresh)
         self.confirm.returnPressed.connect(self.submit)
         column.addWidget(self.confirm)
 
-        self.warning = QLabel(NO_RECOVERY_WARNING)
+        self.warning = QLabel(tr(NO_RECOVERY_WARNING))
         self.warning.setProperty("role", "caption")
         self.warning.setProperty("state", "warning")
         self.warning.setWordWrap(True)
@@ -574,7 +577,7 @@ class UnlockView(QWidget):
         column.addWidget(self.submit_button)
 
         self.progress = QProgressBar()
-        self.progress.setAccessibleName("working")
+        self.progress.setAccessibleName(tr("working"))
         self.progress.setRange(0, 0)
         self.progress.setTextVisible(False)
         self.progress.hide()
@@ -592,7 +595,7 @@ class UnlockView(QWidget):
         self.restore_backup = self._link("Restore from backup", self.start_restoring)
         self.restore_backup.setEnabled(restore is not None)
         if restore is None:
-            self.restore_backup.setToolTip(RESTORE_UNAVAILABLE)
+            self.restore_backup.setToolTip(tr(RESTORE_UNAVAILABLE))
         for link in (self.open_other, self.create_new, self.restore_backup):
             links.addWidget(link)
         links.addStretch(1)
@@ -634,18 +637,22 @@ class UnlockView(QWidget):
         showing = mode is Mode.SHOW_RECOVERY
 
         self.heading.setText(
-            {
-                Mode.UNLOCK: f"{LOCK_GLYPH} Unlock FinTrack",
-                Mode.CREATE: "Create a new database",
-                Mode.SHOW_RECOVERY: "Your recovery key",
-            }[mode]
+            tr(
+                {
+                    Mode.UNLOCK: f"{LOCK_GLYPH} Unlock FinTrack",
+                    Mode.CREATE: "Create a new database",
+                    Mode.SHOW_RECOVERY: "Your recovery key",
+                }[mode]
+            )
         )
         self.submit_button.setText(
-            {
-                Mode.UNLOCK: "Unlock",
-                Mode.CREATE: "Create",
-                Mode.SHOW_RECOVERY: "I have written it down",
-            }[mode]
+            tr(
+                {
+                    Mode.UNLOCK: "Unlock",
+                    Mode.CREATE: "Create",
+                    Mode.SHOW_RECOVERY: "I have written it down",
+                }[mode]
+            )
         )
         for widget in (self.passphrase, self.confirm, self.warning):
             widget.setVisible(not showing)
@@ -660,7 +667,7 @@ class UnlockView(QWidget):
         if self._mode is Mode.SHOW_RECOVERY:
             self.submit_button.setEnabled(True)
             return
-        self.path_label.setText(str(self._path) if self._path else "No database chosen yet.")
+        self.path_label.setText(str(self._path) if self._path else tr(NO_DATABASE_CHOSEN))
         self.submit_button.setEnabled(self._can_submit())
 
     def _can_submit(self) -> bool:
@@ -692,7 +699,7 @@ class UnlockView(QWidget):
         if not chosen:
             return
         if not is_fintrack_database(chosen):
-            self._say(NOT_A_DATABASE, state="warning")
+            self._say(tr(NOT_A_DATABASE), state="warning")
             return
         self.set_path(chosen)
         self._set_mode(Mode.UNLOCK)
@@ -708,7 +715,7 @@ class UnlockView(QWidget):
 
     def start_restoring(self) -> None:
         if self._restore is None:
-            self._say(RESTORE_UNAVAILABLE, state="warning")
+            self._say(tr(RESTORE_UNAVAILABLE), state="warning")
             return
         restored = self._restore()
         if restored is None:
@@ -755,7 +762,7 @@ class UnlockView(QWidget):
         if isinstance(recovery, str) and recovery:
             self.recovery_key.setText(recovery)
             self._set_mode(Mode.SHOW_RECOVERY)
-            self._say(WRITE_IT_DOWN, state="warning")
+            self._say(tr(WRITE_IT_DOWN), state="warning")
             return
         self.unlocked.emit()
 
@@ -820,6 +827,7 @@ class UnlockView(QWidget):
 __all__ = [
     "CARD_WIDTH",
     "NOT_A_DATABASE",
+    "NO_DATABASE_CHOSEN",
     "NO_RECOVERY_WARNING",
     "PATH_KEY",
     "RESTORE_UNAVAILABLE",

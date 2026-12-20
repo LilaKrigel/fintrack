@@ -52,6 +52,7 @@ from fintrack.core.money import Money
 from fintrack.storage.repositories import Repositories
 from fintrack.ui.charts.data import ChartData, Series
 from fintrack.ui.charts.forms import AreaChart, BarChart
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.views.figures import (
@@ -334,11 +335,11 @@ class OverviewView(QWidget):
         box.setSpacing(tokens.Space.S)
 
         head = QHBoxLayout()
-        self.attention_title = QLabel(NEEDS_ATTENTION)
+        self.attention_title = QLabel(tr(NEEDS_ATTENTION))
         self.attention_title.setProperty("role", "h2")
         head.addWidget(self.attention_title)
         head.addStretch(1)
-        self.all_alerts = QPushButton(ALL_ALERTS)
+        self.all_alerts = QPushButton(tr(ALL_ALERTS))
         self.all_alerts.setProperty("variant", "quiet")
         self.all_alerts.clicked.connect(self.alerts_requested.emit)
         head.addWidget(self.all_alerts)
@@ -348,7 +349,7 @@ class OverviewView(QWidget):
         self.attention_rows.setSpacing(tokens.Space.XS)
         box.addLayout(self.attention_rows)
 
-        self.attention_empty = EmptyState(OK_GLYPH, ALL_CLEAR)
+        self.attention_empty = EmptyState(OK_GLYPH, tr(ALL_CLEAR))
         box.addWidget(self.attention_empty)
         return card
 
@@ -357,7 +358,7 @@ class OverviewView(QWidget):
         box = QVBoxLayout(self.category_card)
         box.setContentsMargins(0, 0, 0, 0)
 
-        self.bars = _CategoryBars(BY_CATEGORY, ChartData((), ()), mode=self._mode)
+        self.bars = _CategoryBars(tr(BY_CATEGORY), ChartData((), ()), mode=self._mode)
         self.bars.bar_chosen.connect(self._bar_chosen)
         box.addWidget(self.bars)
         return self.category_card
@@ -369,7 +370,7 @@ class OverviewView(QWidget):
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(tokens.Space.S)
 
-        title = QLabel(COMING_UP)
+        title = QLabel(tr(COMING_UP))
         title.setProperty("role", "h2")
         box.addWidget(title)
 
@@ -378,7 +379,7 @@ class OverviewView(QWidget):
         box.addLayout(self.coming_rows)
         box.addStretch(1)
 
-        self.coming_empty = EmptyState(EMPTY_GLYPH, NOTHING_COMING)
+        self.coming_empty = EmptyState(EMPTY_GLYPH, tr(NOTHING_COMING))
         box.addWidget(self.coming_empty)
         return card
 
@@ -390,19 +391,19 @@ class OverviewView(QWidget):
         box.setSpacing(tokens.Space.S)
 
         head = QHBoxLayout()
-        title = QLabel(NET_WORTH)
+        title = QLabel(tr(NET_WORTH))
         title.setProperty("role", "h2")
         head.addWidget(title)
         head.addStretch(1)
         self.net_worth_now = MoneyLabel(Money.zero())
         head.addWidget(self.net_worth_now)
-        self.open_net_worth = QPushButton(OPEN_NET_WORTH)
+        self.open_net_worth = QPushButton(tr(OPEN_NET_WORTH))
         self.open_net_worth.setProperty("variant", "quiet")
         self.open_net_worth.clicked.connect(self.net_worth_requested.emit)
         head.addWidget(self.open_net_worth)
         box.addLayout(head)
 
-        self.net_worth_chart = AreaChart(NET_WORTH, ChartData((), ()), mode=self._mode)
+        self.net_worth_chart = AreaChart(tr(NET_WORTH), ChartData((), ()), mode=self._mode)
         box.addWidget(self.net_worth_chart, 1)
         return card
 
@@ -461,7 +462,7 @@ class OverviewView(QWidget):
         clear_layout(self.attention_rows)
         items = by_severity(self._attention)
         self.attention_title.setText(
-            NEEDS_ATTENTION if not items else f"{NEEDS_ATTENTION} ({len(items)})"
+            tr(NEEDS_ATTENTION) if not items else f"{tr(NEEDS_ATTENTION)} ({len(items)})"
         )
         self.attention_empty.setVisible(not items)
         self.rows: list[_AttentionRow] = []
@@ -486,7 +487,7 @@ class OverviewView(QWidget):
                     (
                         Series(
                             key=SPENT_KEY,
-                            name=BY_CATEGORY,
+                            name=tr(BY_CATEGORY),
                             values=tuple(drill.magnitude for drill in drills),
                         ),
                     )
@@ -540,7 +541,7 @@ class OverviewView(QWidget):
                 series=(
                     Series(
                         key=NET_WORTH_KEY,
-                        name=NET_WORTH,
+                        name=tr(NET_WORTH),
                         values=tuple(amount for _, amount in history),
                     ),
                 ),

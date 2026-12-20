@@ -119,6 +119,8 @@ fintrack/
     widgets/          reusable controls (money field, date range, chips…)
     charts/           QtCharts wrappers that apply the chart rules
     wizards/          onboarding, import, column mapping
+    i18n/             language, layout direction, the translation catalogue
+  locale/             he.ts, the Hebrew catalogue, read at startup
   main.py
 tests/
   unit/  integration/  ui/  fixtures/

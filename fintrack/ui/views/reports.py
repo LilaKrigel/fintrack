@@ -55,6 +55,7 @@ from fintrack.storage.repositories import TransactionFilter
 from fintrack.ui.charts.data import OTHER_NAME, ChartData, Series
 from fintrack.ui.charts.forms import BarChart
 from fintrack.ui.charts.table_model import ChartTableModel
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.views.figures import Drill
@@ -94,8 +95,8 @@ class ReportError(ValueError):
 class View(StrEnum):
     """Which way the same lines are being looked at."""
 
-    CHART = CHART
-    TABLE = TABLE
+    CHART = tr(CHART)
+    TABLE = tr(TABLE)
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +263,7 @@ class ReportsView(QWidget):
         column.setContentsMargins(*(tokens.Space.M,) * 4)
         column.setSpacing(tokens.Space.M)
 
-        heading = QLabel("Report")
+        heading = QLabel(tr("Report"))
         heading.setProperty("role", "heading")
         column.addWidget(heading)
 
@@ -282,7 +283,7 @@ class ReportsView(QWidget):
         self.dates.range_changed.connect(lambda _period: self.refresh())
         column.addWidget(self._labelled("Period", self.dates))
 
-        self.export_button = QPushButton("Export")
+        self.export_button = QPushButton(tr("Export"))
         self.export_button.clicked.connect(self._export)
         column.addWidget(self.export_button)
 
@@ -316,7 +317,7 @@ class ReportsView(QWidget):
         header.addWidget(self.total)
         column.addLayout(header)
 
-        self.warning = QLabel(OVERLAP_WARNING)
+        self.warning = QLabel(tr(OVERLAP_WARNING))
         self.warning.setProperty("role", "caption")
         self.warning.setWordWrap(True)
         self.warning.setVisible(False)
@@ -324,7 +325,7 @@ class ReportsView(QWidget):
 
         self.toggle = QButtonGroup(self)
         toggles = QHBoxLayout()
-        for index, (name, label) in enumerate(((CHART, "Chart"), (TABLE, "Table"))):
+        for index, (name, label) in enumerate(((tr(CHART), "Chart"), (tr(TABLE), "Table"))):
             button = QPushButton(label)
             button.setCheckable(True)
             button.setChecked(index == 0)
@@ -339,7 +340,7 @@ class ReportsView(QWidget):
         self.pages = QStackedWidget()
         self.chart = BarChart("Amount", ChartData((), ()), mode=self._mode)
         self.table = DataTable()
-        self.table.setAccessibleName("report")
+        self.table.setAccessibleName(tr("report"))
         self.rows_panel = QWidget()
         self.rows_layout = QVBoxLayout(self.rows_panel)
         self.rows_layout.setContentsMargins(0, 0, 0, 0)

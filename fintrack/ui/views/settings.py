@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 
 from fintrack.storage.backup import Cadence
 from fintrack.storage.crypto import WrongPassphraseError
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
 
@@ -188,9 +189,9 @@ class PassphraseChange:
         Argon2 to find out.
         """
         if self.replacement != self.confirmation:
-            return MISMATCH
+            return tr(MISMATCH)
         if len(self.replacement) < MIN_LENGTH:
-            return TOO_SHORT.format(least=MIN_LENGTH)
+            return tr(TOO_SHORT).format(least=MIN_LENGTH)
         return None
 
     @property
@@ -210,8 +211,8 @@ def change_passphrase(database: Any, change: PassphraseChange) -> str:
     try:
         database.change_passphrase(change.current, change.replacement)
     except WrongPassphraseError as error:
-        raise SettingsError(WRONG) from error
-    return CHANGED
+        raise SettingsError(tr(WRONG)) from error
+    return tr(CHANGED)
 
 
 # ---------------------------------------------------------------------------
@@ -289,8 +290,8 @@ class SettingsView(QWidget):
         panel, column = self._section("Reports")
 
         self.basis = QComboBox()
-        self.basis.addItem("When it was bought", "purchase")
-        self.basis.addItem("When it was charged", "charge")
+        self.basis.addItem(tr("When it was bought"), "purchase")
+        self.basis.addItem(tr("When it was charged"), "charge")
         self.basis.setCurrentIndex(_index_of(self.basis, self.settings.get(DATE_BASIS)))
         self.basis.currentIndexChanged.connect(
             lambda _index: self._write(DATE_BASIS, str(self.basis.currentData()))
@@ -320,7 +321,7 @@ class SettingsView(QWidget):
         self.keep.valueChanged.connect(lambda value: self._write(BACKUP_KEEP, value))
         column.addWidget(_labelled("Keep this many", self.keep))
 
-        self.now = QPushButton("Back up now")
+        self.now = QPushButton(tr("Back up now"))
         self.now.clicked.connect(self.backup_requested.emit)
         column.addWidget(self.now)
         return panel
@@ -328,7 +329,7 @@ class SettingsView(QWidget):
     def _security(self) -> QWidget:
         panel, column = self._section("Security")
 
-        self.warning = QLabel(BACKUPS_KEEP_THE_OLD_PASSPHRASE)
+        self.warning = QLabel(tr(BACKUPS_KEEP_THE_OLD_PASSPHRASE))
         self.warning.setProperty("role", "caption")
         self.warning.setWordWrap(True)
         column.addWidget(self.warning)
@@ -344,7 +345,7 @@ class SettingsView(QWidget):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             column.addWidget(_labelled(label, field))
 
-        self.change = QPushButton("Change passphrase")
+        self.change = QPushButton(tr("Change passphrase"))
         self.change.clicked.connect(self.apply_passphrase)
         column.addWidget(self.change)
 
@@ -353,7 +354,7 @@ class SettingsView(QWidget):
         self.result.setWordWrap(True)
         column.addWidget(self.result)
 
-        self.warn_plaintext = QCheckBox("Warn before writing an unencrypted export")
+        self.warn_plaintext = QCheckBox(tr("Warn before writing an unencrypted export"))
         self.warn_plaintext.setChecked(bool(self.settings.get(WARN_PLAINTEXT)))
         self.warn_plaintext.toggled.connect(lambda checked: self._write(WARN_PLAINTEXT, checked))
         column.addWidget(self.warn_plaintext)

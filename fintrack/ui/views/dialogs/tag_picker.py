@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 )
 
 from fintrack.core.models import Tag
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 TITLE: Final = "Tag"
@@ -114,46 +115,46 @@ class TagPicker(QDialog):
         self._counts = dict(applied_to or {})
         self.selection_size = selection_size
 
-        self.setWindowTitle(TITLE)
+        self.setWindowTitle(tr(TITLE))
         self.setModal(True)
-        self.setAccessibleName(TITLE)
+        self.setAccessibleName(tr(TITLE))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(tokens.Space.M, tokens.Space.M, tokens.Space.M, tokens.Space.M)
         layout.setSpacing(tokens.Space.S)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText(PROMPT)
-        self.search.setAccessibleName(PROMPT)
+        self.search.setPlaceholderText(tr(PROMPT))
+        self.search.setAccessibleName(tr(PROMPT))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _: self._refresh())
         self.search.returnPressed.connect(self.apply_chosen)
         layout.addWidget(self.search)
 
         self.list = QListWidget()
-        self.list.setAccessibleName("tags")
+        self.list.setAccessibleName(tr("tags"))
         self.list.currentItemChanged.connect(lambda *_: self._refresh_buttons())
         self.list.itemActivated.connect(lambda _: self.apply_chosen())
         layout.addWidget(self.list, 1)
 
         self.hint = QLabel()
         self.hint.setProperty("role", "caption")
-        self.hint.setAccessibleName("about this tag")
+        self.hint.setAccessibleName(tr("about this tag"))
         self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(tokens.Space.S)
-        self.remove_button = QPushButton(REMOVE)
+        self.remove_button = QPushButton(tr(REMOVE))
         self.remove_button.clicked.connect(self.remove_chosen)
         buttons.addWidget(self.remove_button)
         buttons.addStretch(1)
 
-        self.cancel_button = QPushButton(CANCEL)
+        self.cancel_button = QPushButton(tr(CANCEL))
         self.cancel_button.clicked.connect(self.reject)
         buttons.addWidget(self.cancel_button)
 
-        self.apply_button = QPushButton(APPLY)
+        self.apply_button = QPushButton(tr(APPLY))
         self.apply_button.setProperty("variant", "primary")
         self.apply_button.setDefault(True)
         self.apply_button.clicked.connect(self.apply_chosen)
@@ -248,16 +249,16 @@ class TagPicker(QDialog):
     def _refresh_buttons(self) -> None:
         typed = self.typed()
         name = self.chosen()
-        self.apply_button.setText(create_label(typed) if self.is_new else APPLY)
+        self.apply_button.setText(create_label(typed) if self.is_new else tr(APPLY))
         self.apply_button.setEnabled(name is not None)
         self.remove_button.setEnabled(bool(name and self._counts.get(name, 0)))
         self.hint.setText(self._hint(typed, name))
 
     def _hint(self, typed: str, name: str | None) -> str:
         if not self._names and not typed:
-            return NO_TAGS_YET
+            return tr(NO_TAGS_YET)
         if typed and self.list.count() == 0 and self.is_new:
-            return NOTHING_MATCHES
+            return tr(NOTHING_MATCHES)
         if typed and name is not None and name != typed:
             return already_exists(typed, name)
         if name is not None:

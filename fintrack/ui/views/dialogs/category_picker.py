@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 
 from fintrack.core.models import Category, Transaction
 from fintrack.storage.repositories import Repositories, TransactionFilter
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 TITLE: Final = "Category"
@@ -140,13 +141,13 @@ def look_around(
 ) -> Neighbourhood:
     """The one database read this offer makes."""
     if not selection:
-        return Neighbourhood(refusal=NOTHING_SELECTED)
+        return Neighbourhood(refusal=tr(NOTHING_SELECTED))
     merchant_ids = {transaction.merchant_id for transaction in selection}
     if len(merchant_ids) > 1:
-        return Neighbourhood(refusal=MIXED_MERCHANTS)
+        return Neighbourhood(refusal=tr(MIXED_MERCHANTS))
     merchant_id = next(iter(merchant_ids))
     if merchant_id is None:
-        return Neighbourhood(refusal=UNKNOWN_MERCHANT)
+        return Neighbourhood(refusal=tr(UNKNOWN_MERCHANT))
 
     name = repos.merchants.get(merchant_id).display_name
     rows = repos.transactions.page(TransactionFilter(merchant_ids=(merchant_id,)), limit=cap + 1)
@@ -168,7 +169,7 @@ def offer_in(
         if row.id is not None and row.id not in chosen and row.category_id != category_id
     )
     if not others:
-        return Offer(neighbourhood.merchant_name, refusal=NO_OTHERS)
+        return Offer(neighbourhood.merchant_name, refusal=tr(NO_OTHERS))
     return Offer(neighbourhood.merchant_name, others)
 
 
@@ -218,52 +219,52 @@ class CategoryPicker(QDialog):
         self._by_id = {c.id: c for c in self._categories if c.id is not None}
         self._selection = list(selection)
         self._neighbourhood = (
-            Neighbourhood(refusal=NOTHING_SELECTED)
+            Neighbourhood(refusal=tr(NOTHING_SELECTED))
             if repos is None
             else look_around(repos, self._selection, cap=cap)
         )
 
-        self.setWindowTitle(TITLE)
+        self.setWindowTitle(tr(TITLE))
         self.setModal(True)
-        self.setAccessibleName(TITLE)
+        self.setAccessibleName(tr(TITLE))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(tokens.Space.M, tokens.Space.M, tokens.Space.M, tokens.Space.M)
         layout.setSpacing(tokens.Space.S)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText(PROMPT)
-        self.search.setAccessibleName(PROMPT)
+        self.search.setPlaceholderText(tr(PROMPT))
+        self.search.setAccessibleName(tr(PROMPT))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _: self._refresh())
         self.search.returnPressed.connect(self.apply_chosen)
         layout.addWidget(self.search)
 
         self.list = QListWidget()
-        self.list.setAccessibleName("categories")
+        self.list.setAccessibleName(tr("categories"))
         self.list.currentItemChanged.connect(lambda *_: self._refresh_offer())
         self.list.itemActivated.connect(lambda _: self.apply_chosen())
         layout.addWidget(self.list, 1)
 
         self.also = QCheckBox()
-        self.also.setAccessibleName("also apply to the others")
+        self.also.setAccessibleName(tr("also apply to the others"))
         self.also.toggled.connect(lambda _: self._refresh_apply())
         layout.addWidget(self.also)
 
         self.note = QLabel()
         self.note.setProperty("role", "caption")
         self.note.setWordWrap(True)
-        self.note.setAccessibleName("why there is no offer")
+        self.note.setAccessibleName(tr("why there is no offer"))
         layout.addWidget(self.note)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(tokens.Space.S)
         buttons.addStretch(1)
-        self.cancel_button = QPushButton(CANCEL)
+        self.cancel_button = QPushButton(tr(CANCEL))
         self.cancel_button.clicked.connect(self.reject)
         buttons.addWidget(self.cancel_button)
 
-        self.apply_button = QPushButton(APPLY)
+        self.apply_button = QPushButton(tr(APPLY))
         self.apply_button.setProperty("variant", "primary")
         self.apply_button.setDefault(True)
         self.apply_button.clicked.connect(self.apply_chosen)
@@ -304,7 +305,7 @@ class CategoryPicker(QDialog):
         be an offer about a choice nobody has made.
         """
         if not self.has_choice:
-            return Offer(self._neighbourhood.merchant_name, refusal=CHOOSE_FIRST)
+            return Offer(self._neighbourhood.merchant_name, refusal=tr(CHOOSE_FIRST))
         return offer_in(self._neighbourhood, self._selection, self.category_id())
 
     def selected_ids(self) -> tuple[int, ...]:
@@ -349,9 +350,9 @@ class CategoryPicker(QDialog):
         keep_id = None if keep is None else keep.data(CATEGORY_ROLE)
         self.list.clear()
 
-        clear_row = QListWidgetItem(CLEAR_IT)
+        clear_row = QListWidgetItem(tr(CLEAR_IT))
         clear_row.setData(CATEGORY_ROLE, NO_CATEGORY)
-        if not wanted or wanted in CLEAR_IT.casefold():
+        if not wanted or wanted in tr(CLEAR_IT).casefold():
             self.list.addItem(clear_row)
 
         for category in self._categories:
@@ -391,17 +392,17 @@ class CategoryPicker(QDialog):
         wrong or the database was empty.
         """
         if not self.list.count():
-            self.note.setText(NOTHING_MATCHES)
+            self.note.setText(tr(NOTHING_MATCHES))
             return
-        self.note.setText("" if offer.is_open else offer.sentence())
+        self.note.setText(tr("" if offer.is_open else offer.sentence()))
 
     def _refresh_apply(self) -> None:
         self.apply_button.setEnabled(self.has_choice)
         if not self.has_choice:
-            self.apply_button.setText(APPLY)
+            self.apply_button.setText(tr(APPLY))
             return
         count = len(self.ids_to_apply())
-        self.apply_button.setText(f"{APPLY} to {count}" if count > 1 else APPLY)
+        self.apply_button.setText(f"{tr(APPLY)} to {count}" if count > 1 else tr(APPLY))
 
 
 __all__ = [

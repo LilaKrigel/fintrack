@@ -85,6 +85,7 @@ from fintrack.ingest.readers.xlsx import read_xlsx
 from fintrack.ingest.sniff import FileFormat, Sniffed, sniff
 from fintrack.ingest.templates import ColumnMap, SignConvention, Template, TemplateError
 from fintrack.services.import_service import ImportService
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.import_review import ImportReview, check_balance
 from fintrack.ui.widgets import EmptyState
@@ -412,7 +413,9 @@ class FileRow(QFrame):
         self.detected = QLabel(f"{choice.format_text} {chr(0x00B7)} {choice.encoding_text}")
         self.detected.setProperty("role", "caption")
         self.detected.setAccessibleName(
-            f"{choice.name} was read as {choice.format_text}, encoded {choice.encoding_text}"
+            tr("{} was read as {}, encoded {}").format(
+                choice.name, choice.format_text, choice.encoding_text
+            )
         )
         row.addWidget(self.detected)
 
@@ -420,23 +423,23 @@ class FileRow(QFrame):
             # An Israeli bank's `transactions.xls` is routinely an HTML
             # table. It imports correctly, and the user should still be told
             # - it says something about where their file came from.
-            warning = QLabel("name says otherwise")
+            warning = QLabel(tr("name says otherwise"))
             warning.setProperty("role", "caption")
             warning.setProperty("state", "warning")
             warning.setToolTip(choice.sniffed.reason)
             row.addWidget(warning)
 
         self.account_combo = QComboBox()
-        self.account_combo.setAccessibleName(f"account for {choice.name}")
-        self.account_combo.addItem("Which account?", None)
+        self.account_combo.setAccessibleName(tr("account for {}").format(choice.name))
+        self.account_combo.addItem(tr("Which account?"), None)
         for account in accounts:
             self.account_combo.addItem(f"{account.name} ({account.institution})", account.id)
         self.account_combo.currentIndexChanged.connect(self._account_picked)
         row.addWidget(self.account_combo)
 
         self.template_combo = QComboBox()
-        self.template_combo.setAccessibleName(f"template for {choice.name}")
-        self.template_combo.addItem(DETECT, None)
+        self.template_combo.setAccessibleName(tr("template for {}").format(choice.name))
+        self.template_combo.addItem(tr(DETECT), None)
         for template in templates:
             self.template_combo.addItem(template.name, template.id)
         self.template_combo.currentIndexChanged.connect(self._template_picked)
@@ -478,10 +481,10 @@ class ChooseFilesPage(QWidget):
         column.setSpacing(tokens.Space.M)
 
         top = QHBoxLayout()
-        heading = QLabel("Choose the statements to import")
+        heading = QLabel(tr("Choose the statements to import"))
         heading.setProperty("role", "h2")
         top.addWidget(heading, stretch=1)
-        self.browse_button = QPushButton("Browse...")
+        self.browse_button = QPushButton(tr("Browse..."))
         self.browse_button.clicked.connect(self.browse)
         top.addWidget(self.browse_button)
         column.addLayout(top)
@@ -624,7 +627,7 @@ class MapColumnsPage(QWidget):
         column.addWidget(self.reason)
 
         self.raw = QTableWidget()
-        self.raw.setAccessibleName("the file as it is")
+        self.raw.setAccessibleName(tr("the file as it is"))
         self.raw.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.raw.verticalHeader().setVisible(False)
         column.addWidget(self.raw, stretch=1)
@@ -633,7 +636,7 @@ class MapColumnsPage(QWidget):
         form.setSpacing(tokens.Space.S)
 
         self.header_row = QSpinBox()
-        self.header_row.setAccessibleName("which row names the columns")
+        self.header_row.setAccessibleName(tr("which row names the columns"))
         self.header_row.setMinimum(0)
         self.header_row.valueChanged.connect(self._rebuild_columns)
         form.addRow("Header row", self.header_row)
@@ -641,13 +644,13 @@ class MapColumnsPage(QWidget):
         self.combos: dict[str, QComboBox] = {}
         for name, label, required in _ROLES:
             combo = QComboBox()
-            combo.setAccessibleName(f"column holding the {label.lower()}")
+            combo.setAccessibleName(tr("column holding the {}").format(label.lower()))
             combo.currentIndexChanged.connect(self._refresh)
             self.combos[name] = combo
             form.addRow(f"{label}{' *' if required else ''}", combo)
 
         self.date_format = QComboBox()
-        self.date_format.setAccessibleName("how the dates in this file are written")
+        self.date_format.setAccessibleName(tr("how the dates in this file are written"))
         for fmt in DATE_FORMATS:
             self.date_format.addItem(f"{SAMPLE_DATE.strftime(fmt)}   ({fmt})", fmt)
         self.date_format.setEditable(True)
@@ -655,33 +658,35 @@ class MapColumnsPage(QWidget):
         form.addRow("Date format", self.date_format)
 
         self.sign = QComboBox()
-        self.sign.setAccessibleName("how this file says money went out")
+        self.sign.setAccessibleName(tr("how this file says money went out"))
         # The *value*, not the member. Qt stores item data as a QVariant, and
         # a `StrEnum` member going through one comes back as a plain string -
         # so `currentData() is SignConvention.SIGNED` is quietly always false
         # and the page builds a debit/credit template for a signed file.
-        self.sign.addItem("One signed amount column", SignConvention.SIGNED.value)
-        self.sign.addItem("Separate debit and credit columns", SignConvention.DEBIT_CREDIT.value)
+        self.sign.addItem(tr("One signed amount column"), SignConvention.SIGNED.value)
+        self.sign.addItem(
+            tr("Separate debit and credit columns"), SignConvention.DEBIT_CREDIT.value
+        )
         self.sign.currentIndexChanged.connect(self._refresh)
         form.addRow("Amounts", self.sign)
 
-        self.expense_negative = QCheckBox("A purchase is written as a negative number")
+        self.expense_negative = QCheckBox(tr("A purchase is written as a negative number"))
         self.expense_negative.setChecked(True)
         self.expense_negative.stateChanged.connect(self._refresh)
         form.addRow("", self.expense_negative)
 
-        self.save_template = QCheckBox("Save this as a reusable template")
+        self.save_template = QCheckBox(tr("Save this as a reusable template"))
         self.save_template.setChecked(True)
         form.addRow("", self.save_template)
 
         self.template_name = QLineEdit()
-        self.template_name.setAccessibleName("a name for this template")
+        self.template_name.setAccessibleName(tr("a name for this template"))
         form.addRow("Template name", self.template_name)
 
         column.addLayout(form)
 
         self.parsed = QTableWidget()
-        self.parsed.setAccessibleName("the first rows as this mapping reads them")
+        self.parsed.setAccessibleName(tr("the first rows as this mapping reads them"))
         self.parsed.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.parsed.verticalHeader().setVisible(False)
         self.parsed.setMaximumHeight(tokens.ROW_HEIGHT * (PARSED_PREVIEW_ROWS + 2))
@@ -696,7 +701,7 @@ class MapColumnsPage(QWidget):
 
     def open_file(self, choice: FileChoice, *, reason: str = "") -> None:
         self._choice = choice
-        self.heading.setText(f"Map the columns of {choice.name}")
+        self.heading.setText(tr("Map the columns of {}").format(choice.name))
         self.reason.setText(reason)
         self.template_name.setText(choice.path.stem.replace("_", " ").strip() or "Custom")
 
@@ -735,10 +740,13 @@ class MapColumnsPage(QWidget):
             previous = combo.currentData()
             combo.blockSignals(True)
             combo.clear()
-            combo.addItem("(none)", None)
+            combo.addItem(tr("(none)"), None)
             for position in range(width):
                 label = self._header[position] if position < len(self._header) else ""
-                combo.addItem(f"{position}: {label}" if label else f"column {position}", position)
+                combo.addItem(
+                    f"{position}: {label}" if label else tr("column {}").format(position),
+                    position,
+                )
             if previous is not None and previous < width:
                 combo.setCurrentIndex(previous + 1)
             combo.blockSignals(False)
@@ -839,7 +847,7 @@ class MapColumnsPage(QWidget):
         template = self.draft_template()
         if template is None:
             self.parsed.setRowCount(0)
-            self.verdict.setText("Point at the date, the merchant and the amount.")
+            self.verdict.setText(tr("Point at the date, the merchant and the amount."))
             self.verdict.setProperty("state", None)
             self.changed.emit()
             return
@@ -860,11 +868,11 @@ class MapColumnsPage(QWidget):
                 self.parsed.setItem(y, x, QTableWidgetItem(text))
 
         if rows:
-            self.verdict.setText(f"Reading {len(rows)} row(s) like this.")
+            self.verdict.setText(tr("Reading {} row(s) like this.").format(len(rows)))
             self.verdict.setProperty("state", "good")
         else:
             self.verdict.setText(
-                "Nothing parsed with these settings. The date format is the usual cause."
+                tr("Nothing parsed with these settings. The date format is the usual cause.")
             )
             self.verdict.setProperty("state", "critical")
         self.changed.emit()
@@ -979,7 +987,7 @@ class ImportWizard(QDialog):
         self._step = Step.CHOOSE_FILES
         self._worker: QThread | None = None
 
-        self.setWindowTitle("Import statements")
+        self.setWindowTitle(tr("Import statements"))
         self.setMinimumWidth(tokens.DETAIL_OVERLAY_BELOW - tokens.SIDEBAR_WIDTH)
 
         column = QVBoxLayout(self)
@@ -1014,14 +1022,14 @@ class ImportWizard(QDialog):
         column.addWidget(self.problem)
 
         buttons = QHBoxLayout()
-        self.back_button = QPushButton("Back")
+        self.back_button = QPushButton(tr("Back"))
         self.back_button.clicked.connect(self.go_back)
         buttons.addWidget(self.back_button)
         buttons.addStretch(1)
-        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button = QPushButton(tr("Cancel"))
         self.cancel_button.clicked.connect(self.cancel)
         buttons.addWidget(self.cancel_button)
-        self.next_button = QPushButton("Next")
+        self.next_button = QPushButton(tr("Next"))
         self.next_button.setProperty("variant", "primary")
         self.next_button.setDefault(True)
         self.next_button.clicked.connect(self.go_next)
@@ -1039,7 +1047,7 @@ class ImportWizard(QDialog):
         self.stage.setAlignment(Qt.AlignmentFlag.AlignCenter)
         inner.addWidget(self.stage)
         self.progress = QProgressBar()
-        self.progress.setAccessibleName("import progress")
+        self.progress.setAccessibleName(tr("import progress"))
         self.progress.setTextVisible(False)
         inner.addWidget(self.progress)
         inner.addStretch(1)
@@ -1095,13 +1103,13 @@ class ImportWizard(QDialog):
         step = self._step
         self.back_button.setEnabled(step is Step.MAP_COLUMNS)
         self.cancel_button.setEnabled(step is not Step.COMMITTING)
-        self.cancel_button.setText("Close" if step is Step.DONE else "Cancel")
+        self.cancel_button.setText(tr("Close" if step is Step.DONE else "Cancel"))
 
         ready, label, problem = self._next_state()
         self.next_button.setEnabled(ready)
         self.next_button.setText(label)
         self.next_button.setVisible(step is not Step.DONE)
-        self.problem.setText("" if ready else problem)
+        self.problem.setText(tr("" if ready else problem))
 
     def _next_state(self) -> tuple[bool, str, str]:
         if self._step is Step.CHOOSE_FILES:
@@ -1147,7 +1155,7 @@ class ImportWizard(QDialog):
             self._finish()
             return
         self._go(Step.PREVIEWING)
-        self.stage.setText(f"Reading {choice.name}")
+        self.stage.setText(tr("Reading {}").format(choice.name))
         self.progress.setRange(0, 0)
 
         worker = PreviewWorker(self._service, choice, parent=self)
@@ -1231,7 +1239,7 @@ class ImportWizard(QDialog):
         if choice is None or choice.preview is None:
             return
         self._go(Step.COMMITTING)
-        self.stage.setText(f"Importing {choice.name}")
+        self.stage.setText(tr("Importing {}").format(choice.name))
         self.progress.setRange(0, 0)
 
         worker = CommitWorker(self._service, choice.preview, parent=self)
@@ -1258,7 +1266,7 @@ class ImportWizard(QDialog):
     def _on_commit_failed(self, error: Exception) -> None:
         """A commit that failed wrote nothing - the pipeline is atomic - so
         the file stays in the queue and the user is told which one it was."""
-        self.problem.setText(f"{self._name_of_current()} was not imported: {error}")
+        self.problem.setText(tr("{} was not imported: {}").format(self._name_of_current(), error))
         self._go(Step.REVIEW)
 
     # -- the end -----------------------------------------------------------

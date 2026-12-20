@@ -1,0 +1,979 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<!--
+  Hebrew for FinTrack Local (work package S53).
+
+  Read at startup by fintrack/ui/i18n/catalogue.py, which parses this
+  XML directly rather than a .qm compiled from it: a translation that
+  only exists after running lrelease is a translation that vanishes on
+  a machine without the Qt tools, and the application comes up in
+  English with nobody told why.
+
+  Numbers stay Latin throughout, per docs/DESIGN.md section 10. A test
+  enforces that: any Eastern Arabic or Devanagari digit in here fails
+  the suite.
+
+  The wording has not been reviewed by a native speaker. See the S53
+  note in docs/BUILD_PLAN.md.
+-->
+<TS version="2.1" language="he_IL" sourcelanguage="en">
+<context>
+    <name>FinTrack</name>
+    <message>
+        <source>(none)</source>
+        <translation>(ללא)</translation>
+    </message>
+    <message>
+        <source>+{count} more</source>
+        <translation>+עוד {count}</translation>
+    </message>
+    <message>
+        <source>A purchase is written as a negative number</source>
+        <translation>רכישה נרשמת כמספר שלילי</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>חשבון</translation>
+    </message>
+    <message>
+        <source>Add a part</source>
+        <translation>הוספת חלק</translation>
+    </message>
+    <message>
+        <source>Add another</source>
+        <translation>הוספת עוד</translation>
+    </message>
+    <message>
+        <source>All accounts</source>
+        <translation>כל החשבונות</translation>
+    </message>
+    <message>
+        <source>All alerts</source>
+        <translation>כל ההתראות</translation>
+    </message>
+    <message>
+        <source>All categories</source>
+        <translation>כל הקטגוריות</translation>
+    </message>
+    <message>
+        <source>All dates</source>
+        <translation>כל התאריכים</translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation>סכום</translation>
+    </message>
+    <message>
+        <source>An opening balance is what the account held on the day you start tracking it. It can be left blank and set later.</source>
+        <translation>יתרת פתיחה היא הסכום שהיה בחשבון ביום שבו התחלת לעקוב אחריו. אפשר להשאיר ריק ולהשלים מאוחר יותר.</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>החלה</translation>
+    </message>
+    <message>
+        <source>Assigned</source>
+        <translation>הוקצה</translation>
+    </message>
+    <message>
+        <source>At least {} characters. Longer is better than cleverer.</source>
+        <translation>לפחות {} תווים. ארוך עדיף על מתוחכם.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>חזרה</translation>
+    </message>
+    <message>
+        <source>Back up now</source>
+        <translation>גיבוי עכשיו</translation>
+    </message>
+    <message>
+        <source>Backups taken before this change still open with the old passphrase. Changing it here does not change them.</source>
+        <translation>גיבויים שנעשו לפני השינוי הזה עדיין נפתחים עם משפט הסיסמה הישן. שינוי כאן אינו משנה אותם.</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>עיון...</translation>
+    </message>
+    <message>
+        <source>By account</source>
+        <translation>לפי חשבון</translation>
+    </message>
+    <message>
+        <source>By category</source>
+        <translation>לפי קטגוריה</translation>
+    </message>
+    <message>
+        <source>By charge date</source>
+        <translation>לפי תאריך חיוב</translation>
+    </message>
+    <message>
+        <source>By merchant</source>
+        <translation>לפי בית עסק</translation>
+    </message>
+    <message>
+        <source>By month</source>
+        <translation>לפי חודש</translation>
+    </message>
+    <message>
+        <source>By person</source>
+        <translation>לפי אדם</translation>
+    </message>
+    <message>
+        <source>By purchase date</source>
+        <translation>לפי תאריך רכישה</translation>
+    </message>
+    <message>
+        <source>By tag</source>
+        <translation>לפי תווית</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>קטגוריה</translation>
+    </message>
+    <message>
+        <source>Change category</source>
+        <translation>שינוי קטגוריה</translation>
+    </message>
+    <message>
+        <source>Change passphrase</source>
+        <translation>שינוי משפט סיסמה</translation>
+    </message>
+    <message>
+        <source>Charged</source>
+        <translation>חויב</translation>
+    </message>
+    <message>
+        <source>Chart</source>
+        <translation>תרשים</translation>
+    </message>
+    <message>
+        <source>Check against a statement</source>
+        <translation>בדיקה מול דף חשבון</translation>
+    </message>
+    <message>
+        <source>Check {}</source>
+        <translation>בדיקת {}</translation>
+    </message>
+    <message>
+        <source>Choose a category to see what else it could apply to.</source>
+        <translation>בחרו קטגוריה כדי לראות על מה עוד היא יכולה לחול.</translation>
+    </message>
+    <message>
+        <source>Choose a statement</source>
+        <translation>בחירת דף חשבון</translation>
+    </message>
+    <message>
+        <source>Choose the statements to import</source>
+        <translation>בחירת דפי החשבון לייבוא</translation>
+    </message>
+    <message>
+        <source>Clear the category</source>
+        <translation>ניקוי הקטגוריה</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>סגירה</translation>
+    </message>
+    <message>
+        <source>Closing balance on your statement</source>
+        <translation>יתרת סגירה בדף החשבון שלכם</translation>
+    </message>
+    <message>
+        <source>Coming up</source>
+        <translation>מה צפוי</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>המשך</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>זיהוי אוטומטי</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ביטול התראה</translation>
+    </message>
+    <message>
+        <source>Divide equally</source>
+        <translation>חלוקה שווה</translation>
+    </message>
+    <message>
+        <source>Download a statement from your bank or card as CSV or Excel and open it here. Nothing is written until you have seen what it found.</source>
+        <translation>הורידו דף חשבון מהבנק או מחברת האשראי כקובץ CSV או Excel ופתחו אותו כאן. שום דבר לא נכתב עד שתראו מה נמצא.</translation>
+    </message>
+    <message>
+        <source>Everything stays on this computer, encrypted with this passphrase. Nothing is sent anywhere.</source>
+        <translation>הכול נשאר במחשב הזה, מוצפן עם משפט הסיסמה הזה. שום דבר לא נשלח לשום מקום.</translation>
+    </message>
+    <message>
+        <source>Everything that was flagged has been dealt with.</source>
+        <translation>כל מה שסומן טופל.</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>ייצוא</translation>
+    </message>
+    <message>
+        <source>FinTrack Local</source>
+        <translation>FinTrack Local</translation>
+    </message>
+    <message>
+        <source>Find a category</source>
+        <translation>חיפוש קטגוריה</translation>
+    </message>
+    <message>
+        <source>Find a tag, or type a new one</source>
+        <translation>חיפוש תווית, או הקלדת תווית חדשה</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>סיום</translation>
+    </message>
+    <message>
+        <source>For information</source>
+        <translation>לידיעה</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>מ־</translation>
+    </message>
+    <message>
+        <source>I have written the recovery key down</source>
+        <translation>רשמתי את מפתח השחזור</translation>
+    </message>
+    <message>
+        <source>I understand that a lost passphrase cannot be recovered</source>
+        <translation>אני מבין שלא ניתן לשחזר משפט סיסמה שאבד</translation>
+    </message>
+    <message>
+        <source>Import a statement and your transactions will be here.</source>
+        <translation>ייבאו דף חשבון והתנועות שלכם יופיעו כאן.</translation>
+    </message>
+    <message>
+        <source>Import statements</source>
+        <translation>ייבוא דפי חשבון</translation>
+    </message>
+    <message>
+        <source>Importing {}</source>
+        <translation>מייבא את {}</translation>
+    </message>
+    <message>
+        <source>Income to assign</source>
+        <translation>הכנסה להקצאה</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>מאוחר יותר</translation>
+    </message>
+    <message>
+        <source>Map the columns of {}</source>
+        <translation>מיפוי העמודות של {}</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>מקסימום</translation>
+    </message>
+    <message>
+        <source>Merchant</source>
+        <translation>בית עסק</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>מינימום</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>שם</translation>
+    </message>
+    <message>
+        <source>Needs your attention</source>
+        <translation>דורש את תשומת לבכם</translation>
+    </message>
+    <message>
+        <source>Net worth</source>
+        <translation>שווי נקי</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>הבא</translation>
+    </message>
+    <message>
+        <source>Next month</source>
+        <translation>החודש הבא</translation>
+    </message>
+    <message>
+        <source>No budgets yet. Set one on a category and it will be here.</source>
+        <translation>עדיין אין תקציבים. הגדירו תקציב לקטגוריה והוא יופיע כאן.</translation>
+    </message>
+    <message>
+        <source>No category matches. Try another word.</source>
+        <translation>אין קטגוריה מתאימה. נסו מילה אחרת.</translation>
+    </message>
+    <message>
+        <source>No database chosen yet.</source>
+        <translation>עדיין לא נבחר מסד נתונים.</translation>
+    </message>
+    <message>
+        <source>No database open</source>
+        <translation>אין מסד נתונים פתוח</translation>
+    </message>
+    <message>
+        <source>No note</source>
+        <translation>אין הערה</translation>
+    </message>
+    <message>
+        <source>No tag matches. Create it, or try another word.</source>
+        <translation>אין תווית מתאימה. צרו אותה, או נסו מילה אחרת.</translation>
+    </message>
+    <message>
+        <source>No tags</source>
+        <translation>אין תוויות</translation>
+    </message>
+    <message>
+        <source>No tags yet. Type a word and create the first one.</source>
+        <translation>עדיין אין תוויות. הקלידו מילה וצרו את הראשונה.</translation>
+    </message>
+    <message>
+        <source>No transactions match these filters.</source>
+        <translation>אין תנועות שמתאימות לסינון הזה.</translation>
+    </message>
+    <message>
+        <source>Not categorised</source>
+        <translation>לא מסווג</translation>
+    </message>
+    <message>
+        <source>Not from an import</source>
+        <translation>לא מייבוא</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>הערה</translation>
+    </message>
+    <message>
+        <source>Nothing imported yet</source>
+        <translation>עדיין לא יובא דבר</translation>
+    </message>
+    <message>
+        <source>Nothing is dated in this month.</source>
+        <translation>אין דבר שמתוארך לחודש הזה.</translation>
+    </message>
+    <message>
+        <source>Nothing is due in the next two weeks.</source>
+        <translation>אין דבר שצפוי בשבועיים הקרובים.</translation>
+    </message>
+    <message>
+        <source>Nothing is selected.</source>
+        <translation>לא נבחר דבר.</translation>
+    </message>
+    <message>
+        <source>Nothing needs attention</source>
+        <translation>אין דבר שדורש טיפול</translation>
+    </message>
+    <message>
+        <source>Nothing needs your attention.</source>
+        <translation>אין דבר שדורש את תשומת לבכם.</translation>
+    </message>
+    <message>
+        <source>Nothing parsed with these settings. The date format is the usual cause.</source>
+        <translation>דבר לא נקרא עם ההגדרות האלה. תבנית התאריך היא הסיבה הרגילה.</translation>
+    </message>
+    <message>
+        <source>One signed amount column</source>
+        <translation>עמודת סכום אחת עם סימן</translation>
+    </message>
+    <message>
+        <source>Opening balance</source>
+        <translation>יתרת פתיחה</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>אחר</translation>
+    </message>
+    <message>
+        <source>Over time</source>
+        <translation>לאורך זמן</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>משפט סיסמה</translation>
+    </message>
+    <message>
+        <source>Passphrase again</source>
+        <translation>משפט סיסמה שוב</translation>
+    </message>
+    <message>
+        <source>Passphrase changed. Your backups still use the old one.</source>
+        <translation>משפט הסיסמה שונה. הגיבויים שלכם עדיין משתמשים בישן.</translation>
+    </message>
+    <message>
+        <source>Point at the date, the merchant and the amount.</source>
+        <translation>הצביעו על התאריך, בית העסק והסכום.</translation>
+    </message>
+    <message>
+        <source>Previous month</source>
+        <translation>החודש הקודם</translation>
+    </message>
+    <message>
+        <source>Purchased</source>
+        <translation>נרכש</translation>
+    </message>
+    <message>
+        <source>Put the rest here</source>
+        <translation>שימו כאן את היתרה</translation>
+    </message>
+    <message>
+        <source>Reading {}</source>
+        <translation>קורא את {}</translation>
+    </message>
+    <message>
+        <source>Reading {} row(s) like this.</source>
+        <translation>קורא {} שורות כך.</translation>
+    </message>
+    <message>
+        <source>Recovery key: {}</source>
+        <translation>מפתח שחזור: {}</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>הסרה</translation>
+    </message>
+    <message>
+        <source>Remove the split</source>
+        <translation>הסרת הפיצול</translation>
+    </message>
+    <message>
+        <source>Remove this part</source>
+        <translation>הסרת החלק הזה</translation>
+    </message>
+    <message>
+        <source>Report</source>
+        <translation>דוח</translation>
+    </message>
+    <message>
+        <source>Restoring from a backup is not built yet.</source>
+        <translation>שחזור מגיבוי עדיין לא נבנה.</translation>
+    </message>
+    <message>
+        <source>Row</source>
+        <translation>שורה</translation>
+    </message>
+    <message>
+        <source>Rows carrying more than one tag are counted under each, so these lines come to more than the ledger.</source>
+        <translation>שורות שנושאות יותר מתווית אחת נספרות תחת כל אחת, ולכן השורות האלה מסתכמות ביותר מהספר.</translation>
+    </message>
+    <message>
+        <source>Save the split</source>
+        <translation>שמירת הפיצול</translation>
+    </message>
+    <message>
+        <source>Save this as a reusable template</source>
+        <translation>שמירה כתבנית לשימוש חוזר</translation>
+    </message>
+    <message>
+        <source>Save view</source>
+        <translation>שמירת תצוגה</translation>
+    </message>
+    <message>
+        <source>Saved views</source>
+        <translation>תצוגות שמורות</translation>
+    </message>
+    <message>
+        <source>Search merchants and notes</source>
+        <translation>חיפוש בבתי עסק ובהערות</translation>
+    </message>
+    <message>
+        <source>See the balance sheet</source>
+        <translation>הצגת המאזן</translation>
+    </message>
+    <message>
+        <source>Select a transaction to see where it came from.</source>
+        <translation>בחרו תנועה כדי לראות מאין הגיעה.</translation>
+    </message>
+    <message>
+        <source>Separate debit and credit columns</source>
+        <translation>עמודות חובה וזכות נפרדות</translation>
+    </message>
+    <message>
+        <source>Sinking funds and goals</source>
+        <translation>קרנות ייעודיות ויעדים</translation>
+    </message>
+    <message>
+        <source>Sinking funds and goals arrive with the goals engine.</source>
+        <translation>קרנות ייעודיות ויעדים יגיעו עם מנוע היעדים.</translation>
+    </message>
+    <message>
+        <source>Skip this step</source>
+        <translation>דילוג על השלב הזה</translation>
+    </message>
+    <message>
+        <source>Split a transaction</source>
+        <translation>פיצול תנועה</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>מצב</translation>
+    </message>
+    <message>
+        <source>Step {} of {}</source>
+        <translation>שלב {} מתוך {}</translation>
+    </message>
+    <message>
+        <source>Still to assign</source>
+        <translation>נותר להקצות</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>טבלה</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>תווית</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>תוויות</translation>
+    </message>
+    <message>
+        <source>That folder is not a FinTrack database.</source>
+        <translation>התיקייה הזו אינה מסד נתונים של FinTrack.</translation>
+    </message>
+    <message>
+        <source>There are no others from this merchant to change.</source>
+        <translation>אין אחרות מבית העסק הזה לשינוי.</translation>
+    </message>
+    <message>
+        <source>There is no way to recover this passphrase. Lose it and the data is gone - not by policy, but because nobody, including us, holds a copy of the key.</source>
+        <translation>אין דרך לשחזר את משפט הסיסמה הזה. אם הוא יאבד, הנתונים אבדו - לא מתוך מדיניות, אלא מפני שאף אחד, כולל אנחנו, אינו מחזיק עותק של המפתח.</translation>
+    </message>
+    <message>
+        <source>There is nothing in this period to chart.</source>
+        <translation>אין דבר בתקופה הזו להציג בתרשים.</translation>
+    </message>
+    <message>
+        <source>These transactions are from different merchants.</source>
+        <translation>התנועות האלה הן מבתי עסק שונים.</translation>
+    </message>
+    <message>
+        <source>This exact file has been imported before. Every row will most likely come back as already imported.</source>
+        <translation>הקובץ המדויק הזה כבר יובא בעבר. סביר שכל שורה תחזור כמיובאת כבר.</translation>
+    </message>
+    <message>
+        <source>This merchant has not been recognised yet, so there is nothing to match.</source>
+        <translation>בית העסק הזה עדיין לא זוהה, ולכן אין למה להתאים.</translation>
+    </message>
+    <message>
+        <source>This month by category</source>
+        <translation>החודש הזה לפי קטגוריה</translation>
+    </message>
+    <message>
+        <source>This week</source>
+        <translation>השבוע</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>עד</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>היום</translation>
+    </message>
+    <message>
+        <source>Total</source>
+        <translation>סך הכול</translation>
+    </message>
+    <message>
+        <source>Transactions</source>
+        <translation>תנועות</translation>
+    </message>
+    <message>
+        <source>Typed in by hand</source>
+        <translation>הוקלד ידנית</translation>
+    </message>
+    <message>
+        <source>Uncategorised</source>
+        <translation>לא מסווג</translation>
+    </message>
+    <message>
+        <source>Uncategorised only</source>
+        <translation>לא מסווגים בלבד</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>ביטול פעולה</translation>
+    </message>
+    <message>
+        <source>Warn before writing an unencrypted export</source>
+        <translation>אזהרה לפני כתיבת ייצוא לא מוצפן</translation>
+    </message>
+    <message>
+        <source>What is due this month</source>
+        <translation>מה צפוי החודש</translation>
+    </message>
+    <message>
+        <source>What you owe</source>
+        <translation>מה אתם חייבים</translation>
+    </message>
+    <message>
+        <source>What you own</source>
+        <translation>מה בבעלותכם</translation>
+    </message>
+    <message>
+        <source>When it was bought</source>
+        <translation>מתי נרכש</translation>
+    </message>
+    <message>
+        <source>When it was charged</source>
+        <translation>מתי חויב</translation>
+    </message>
+    <message>
+        <source>Which account?</source>
+        <translation>איזה חשבון?</translation>
+    </message>
+    <message>
+        <source>Why</source>
+        <translation>למה</translation>
+    </message>
+    <message>
+        <source>Worth knowing</source>
+        <translation>כדאי לדעת</translation>
+    </message>
+    <message>
+        <source>Write this down and keep it somewhere safe. It opens the database without the passphrase, and it will not be shown again.</source>
+        <translation>רשמו את זה ושמרו במקום בטוח. זה פותח את מסד הנתונים בלי משפט הסיסמה, והוא לא יוצג שוב.</translation>
+    </message>
+    <message>
+        <source>a name for this template</source>
+        <translation>שם לתבנית הזו</translation>
+    </message>
+    <message>
+        <source>a passphrase needs at least {least} characters</source>
+        <translation>משפט סיסמה צריך לפחות {least} תווים</translation>
+    </message>
+    <message>
+        <source>about this tag</source>
+        <translation>על התווית הזו</translation>
+    </message>
+    <message>
+        <source>account</source>
+        <translation>חשבון</translation>
+    </message>
+    <message>
+        <source>account for {}</source>
+        <translation>חשבון עבור {}</translation>
+    </message>
+    <message>
+        <source>also apply to the others</source>
+        <translation>להחיל גם על האחרות</translation>
+    </message>
+    <message>
+        <source>amount</source>
+        <translation>סכום</translation>
+    </message>
+    <message>
+        <source>amount of this part</source>
+        <translation>הסכום של החלק הזה</translation>
+    </message>
+    <message>
+        <source>as of {}</source>
+        <translation>נכון ל־{}</translation>
+    </message>
+    <message>
+        <source>assign to {}</source>
+        <translation>הקצאה ל־{}</translation>
+    </message>
+    <message>
+        <source>balance</source>
+        <translation>יתרה</translation>
+    </message>
+    <message>
+        <source>balances</source>
+        <translation>מאוזן</translation>
+    </message>
+    <message>
+        <source>budget</source>
+        <translation>תקציב</translation>
+    </message>
+    <message>
+        <source>budget mode</source>
+        <translation>מצב תקציב</translation>
+    </message>
+    <message>
+        <source>categories</source>
+        <translation>קטגוריות</translation>
+    </message>
+    <message>
+        <source>categorised by {}, {} percent confident</source>
+        <translation>סווג על ידי {}, ברמת ודאות {} אחוז</translation>
+    </message>
+    <message>
+        <source>category</source>
+        <translation>קטגוריה</translation>
+    </message>
+    <message>
+        <source>category for this part</source>
+        <translation>קטגוריה לחלק הזה</translation>
+    </message>
+    <message>
+        <source>chart</source>
+        <translation>תרשים</translation>
+    </message>
+    <message>
+        <source>choose columns</source>
+        <translation>בחירת עמודות</translation>
+    </message>
+    <message>
+        <source>closing balance from the statement</source>
+        <translation>יתרת הסגירה מדף החשבון</translation>
+    </message>
+    <message>
+        <source>column holding the {}</source>
+        <translation>העמודה שמחזיקה את {}</translation>
+    </message>
+    <message>
+        <source>column {}</source>
+        <translation>עמודה {}</translation>
+    </message>
+    <message>
+        <source>date range</source>
+        <translation>טווח תאריכים</translation>
+    </message>
+    <message>
+        <source>goes negative</source>
+        <translation>יורד למינוס</translation>
+    </message>
+    <message>
+        <source>how the dates in this file are written</source>
+        <translation>איך כתובים התאריכים בקובץ הזה</translation>
+    </message>
+    <message>
+        <source>how the parts are typed</source>
+        <translation>איך מוקלדים החלקים</translation>
+    </message>
+    <message>
+        <source>how the split stands</source>
+        <translation>איך הפיצול עומד</translation>
+    </message>
+    <message>
+        <source>how this file says money went out</source>
+        <translation>איך הקובץ הזה מציין שכסף יצא</translation>
+    </message>
+    <message>
+        <source>import progress</source>
+        <translation>התקדמות הייבוא</translation>
+    </message>
+    <message>
+        <source>largest amount</source>
+        <translation>הסכום הגדול ביותר</translation>
+    </message>
+    <message>
+        <source>name says otherwise</source>
+        <translation>השם אומר אחרת</translation>
+    </message>
+    <message>
+        <source>never checked</source>
+        <translation>מעולם לא נבדק</translation>
+    </message>
+    <message>
+        <source>no amount</source>
+        <translation>אין סכום</translation>
+    </message>
+    <message>
+        <source>no budget</source>
+        <translation>אין תקציב</translation>
+    </message>
+    <message>
+        <source>no budget set</source>
+        <translation>לא הוגדר תקציב</translation>
+    </message>
+    <message>
+        <source>note on this part</source>
+        <translation>הערה על החלק הזה</translation>
+    </message>
+    <message>
+        <source>off by</source>
+        <translation>סטייה של</translation>
+    </message>
+    <message>
+        <source>one of the amounts is not a number</source>
+        <translation>אחד הסכומים אינו מספר</translation>
+    </message>
+    <message>
+        <source>passphrase</source>
+        <translation>משפט סיסמה</translation>
+    </message>
+    <message>
+        <source>passphrase again</source>
+        <translation>משפט סיסמה שוב</translation>
+    </message>
+    <message>
+        <source>percentage of this part</source>
+        <translation>האחוז של החלק הזה</translation>
+    </message>
+    <message>
+        <source>projected</source>
+        <translation>חזוי</translation>
+    </message>
+    <message>
+        <source>remove {}</source>
+        <translation>הסרת {}</translation>
+    </message>
+    <message>
+        <source>report</source>
+        <translation>דוח</translation>
+    </message>
+    <message>
+        <source>rows this import would add</source>
+        <translation>השורות שהייבוא הזה יוסיף</translation>
+    </message>
+    <message>
+        <source>saved views</source>
+        <translation>תצוגות שמורות</translation>
+    </message>
+    <message>
+        <source>screens</source>
+        <translation>מסכים</translation>
+    </message>
+    <message>
+        <source>search</source>
+        <translation>חיפוש</translation>
+    </message>
+    <message>
+        <source>show {} as a table</source>
+        <translation>הצגת {} כטבלה</translation>
+    </message>
+    <message>
+        <source>smallest amount</source>
+        <translation>הסכום הקטן ביותר</translation>
+    </message>
+    <message>
+        <source>table</source>
+        <translation>טבלה</translation>
+    </message>
+    <message>
+        <source>tags</source>
+        <translation>תוויות</translation>
+    </message>
+    <message>
+        <source>template for {}</source>
+        <translation>תבנית עבור {}</translation>
+    </message>
+    <message>
+        <source>that is more than the whole</source>
+        <translation>זה יותר מהשלם</translation>
+    </message>
+    <message>
+        <source>that is not an amount</source>
+        <translation>זה אינו סכום</translation>
+    </message>
+    <message>
+        <source>that is not the current passphrase</source>
+        <translation>זה אינו משפט הסיסמה הנוכחי</translation>
+    </message>
+    <message>
+        <source>the file as it is</source>
+        <translation>הקובץ כפי שהוא</translation>
+    </message>
+    <message>
+        <source>the first rows as this mapping reads them</source>
+        <translation>השורות הראשונות כפי שהמיפוי הזה קורא אותן</translation>
+    </message>
+    <message>
+        <source>the two new passphrases are not the same</source>
+        <translation>שני משפטי הסיסמה החדשים אינם זהים</translation>
+    </message>
+    <message>
+        <source>this would explain it</source>
+        <translation>זה היה מסביר את זה</translation>
+    </message>
+    <message>
+        <source>transactions</source>
+        <translation>תנועות</translation>
+    </message>
+    <message>
+        <source>undo: {}</source>
+        <translation>ביטול: {}</translation>
+    </message>
+    <message>
+        <source>what is still unplaced</source>
+        <translation>מה עדיין לא שובץ</translation>
+    </message>
+    <message>
+        <source>what this percentage comes to</source>
+        <translation>למה האחוז הזה מסתכם</translation>
+    </message>
+    <message>
+        <source>which date</source>
+        <translation>איזה תאריך</translation>
+    </message>
+    <message>
+        <source>which row names the columns</source>
+        <translation>איזו שורה נושאת את שמות העמודות</translation>
+    </message>
+    <message>
+        <source>why there is no offer</source>
+        <translation>למה אין הצעה</translation>
+    </message>
+    <message>
+        <source>why was this chosen?</source>
+        <translation>למה זה נבחר?</translation>
+    </message>
+    <message>
+        <source>working</source>
+        <translation>עובד</translation>
+    </message>
+    <message>
+        <source>worth a look</source>
+        <translation>שווה בדיקה</translation>
+    </message>
+    <message>
+        <source>{amount} carried in</source>
+        <translation>{amount} הועברו פנימה</translation>
+    </message>
+    <message>
+        <source>{amount} left</source>
+        <translation>נותרו {amount}</translation>
+    </message>
+    <message>
+        <source>{amount} over</source>
+        <translation>{amount} מעל</translation>
+    </message>
+    <message>
+        <source>{} selected {} {}</source>
+        <translation>{} נבחרו {} {}</translation>
+    </message>
+    <message>
+        <source>{} to {}</source>
+        <translation>{} עד {}</translation>
+    </message>
+    <message>
+        <source>{} transactions imported.</source>
+        <translation>{} תנועות יובאו.</translation>
+    </message>
+    <message>
+        <source>{} transaction{}</source>
+        <translation>{} תנועה{}</translation>
+    </message>
+    <message>
+        <source>{} was not imported: {}</source>
+        <translation>{} לא יובא: {}</translation>
+    </message>
+    <message>
+        <source>{} was read as {}, encoded {}</source>
+        <translation>{} נקרא כ־{}, בקידוד {}</translation>
+    </message>
+    <message>
+        <source>{}, as a table</source>
+        <translation>{}, כטבלה</translation>
+    </message>
+    <message>
+        <source>{}: {} of {}, {}</source>
+        <translation>{}: {} מתוך {}, {}</translation>
+    </message>
+</context>
+</TS>

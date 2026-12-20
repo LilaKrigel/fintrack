@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 from fintrack.core.dates import Period
 from fintrack.core.money import Money
 from fintrack.storage.repositories import Repositories
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.figures import (
     Assignment,
@@ -128,7 +129,9 @@ class _BudgetRow(Drillable):
         line.addWidget(self.remaining, 1)
 
         self.carried = QLabel(
-            CARRIED_IN.format(amount=row.carried_in.format(sign="always")) if row.rollover else ""
+            tr(CARRIED_IN).format(amount=row.carried_in.format(sign="always"))
+            if row.rollover
+            else ""
         )
         self.carried.setProperty("role", "caption")
         line.addWidget(self.carried, 1)
@@ -136,15 +139,19 @@ class _BudgetRow(Drillable):
         self.field: MoneyField | None = None
         if envelope:
             self.field = MoneyField(value=row.budgeted)
-            self.field.setAccessibleName(f"assign to {row.name}")
+            self.field.setAccessibleName(tr("assign to {}").format(row.name))
             self.field.value_changed.connect(self._value_changed)
             line.addWidget(self.field, 1)
         else:
             line.addWidget(MoneyLabel(row.budgeted), 1)
 
         self.setAccessibleName(
-            f"{row.name}: {row.spent.magnitude.format()} of {row.allowance.format()}, "
-            f"{self._remaining_text()}"
+            tr("{}: {} of {}, {}").format(
+                row.name,
+                row.spent.magnitude.format(),
+                row.allowance.format(),
+                self._remaining_text(),
+            )
         )
 
     @property
@@ -153,10 +160,10 @@ class _BudgetRow(Drillable):
 
     def _remaining_text(self) -> str:
         if not self._row.has_budget and self._row.carried_in.is_zero:
-            return NO_CAP
+            return tr(NO_CAP)
         if self._row.is_over:
-            return OVER_BY.format(amount=abs(self._row.available).format())
-        return LEFT.format(amount=self._row.available.format())
+            return tr(OVER_BY).format(amount=abs(self._row.available).format())
+        return tr(LEFT).format(amount=self._row.available.format())
 
     def _value_changed(self, value: object) -> None:
         if isinstance(value, Money):
@@ -173,9 +180,9 @@ class _EnvelopeStrip(QFrame):
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(tokens.Space.L)
 
-        self.income = self._figure(line, INCOME_TO_ASSIGN, assignment.income)
-        self.assigned = self._figure(line, ASSIGNED, assignment.assigned)
-        self.unassigned = self._figure(line, UNASSIGNED, assignment.unassigned)
+        self.income = self._figure(line, tr(INCOME_TO_ASSIGN), assignment.income)
+        self.assigned = self._figure(line, tr(ASSIGNED), assignment.assigned)
+        self.unassigned = self._figure(line, tr(UNASSIGNED), assignment.unassigned)
         line.addStretch(1)
 
         self.sentence = QLabel()
@@ -244,7 +251,7 @@ class BudgetView(QWidget):
         self.rows_box.setSpacing(tokens.Space.XS)
         column.addLayout(self.rows_box)
 
-        self.empty = EmptyState(EMPTY_GLYPH, NO_BUDGETS)
+        self.empty = EmptyState(EMPTY_GLYPH, tr(NO_BUDGETS))
         column.addWidget(self.empty)
         column.addStretch(1)
         column.addWidget(self._build_goals())
@@ -263,7 +270,7 @@ class BudgetView(QWidget):
         line.addStretch(1)
 
         self.mode_box = QComboBox()
-        self.mode_box.setAccessibleName("budget mode")
+        self.mode_box.setAccessibleName(tr("budget mode"))
         for option in Mode:
             self.mode_box.addItem(option.value, option.value)
         self.mode_box.setCurrentIndex(list(Mode).index(self._mode))
@@ -277,10 +284,10 @@ class BudgetView(QWidget):
         box = QVBoxLayout(card)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(tokens.Space.S)
-        title = QLabel(GOALS)
+        title = QLabel(tr(GOALS))
         title.setProperty("role", "h2")
         box.addWidget(title)
-        box.addWidget(EmptyState(GOALS_GLYPH, GOALS_LATER))
+        box.addWidget(EmptyState(GOALS_GLYPH, tr(GOALS_LATER)))
         return card
 
     # -- filling it in -----------------------------------------------------

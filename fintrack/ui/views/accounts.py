@@ -39,6 +39,7 @@ from fintrack.core.models import Account, BalanceAssertion
 from fintrack.core.money import Money
 from fintrack.core.reconcile import Cause, Reconciliation, reconcile_series
 from fintrack.storage.repositories import Repositories, TransactionFilter
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import EMPTY_GLYPH, Drillable, clear_layout
@@ -95,10 +96,10 @@ class Standing:
 
     def sentence(self, today: date) -> str:
         if self.checked_on is None:
-            return NEVER_CHECKED
+            return tr(NEVER_CHECKED)
         if self.gap is not None and not self.gap.is_zero:
-            return f"{OFF_BY} {abs(self.gap).format()}"
-        return f"{BALANCES} at {self.checked_on.isoformat()}"
+            return f"{tr(OFF_BY)} {abs(self.gap).format()}"
+        return f"{tr(BALANCES)} at {self.checked_on.isoformat()}"
 
 
 def standing_of(
@@ -166,7 +167,7 @@ class AccountCard(Drillable):
             self.state.setProperty("state", "warning")
         column.addWidget(self.state)
 
-        self.check = QPushButton("Check against a statement")
+        self.check = QPushButton(tr("Check against a statement"))
         self.check.clicked.connect(lambda: self.reconcile_requested.emit(standing.account))
         column.addWidget(self.check)
 
@@ -188,7 +189,7 @@ def cause_sentence(cause: Cause) -> str:
     screen that printed every candidate the same way would make the
     person do the sorting.
     """
-    weight = EXPLAINED if cause.accounts_for_gap else WORTH_A_LOOK
+    weight = tr(EXPLAINED) if cause.accounts_for_gap else tr(WORTH_A_LOOK)
     return f"{cause.explanation} ({weight})"
 
 
@@ -216,7 +217,7 @@ class ReconcilePanel(QWidget):
         column.setContentsMargins(*(tokens.Space.M,) * 4)
         column.setSpacing(tokens.Space.S)
 
-        heading = QLabel(f"Check {account.name}")
+        heading = QLabel(tr("Check {}").format(account.name))
         heading.setProperty("role", "heading")
         column.addWidget(heading)
 

@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from fintrack.ui.i18n import tr
 from fintrack.ui.shell.navigation import Navigator, Screen
 from fintrack.ui.shell.sidebar import Sidebar
 from fintrack.ui.shell.status_bar import StatusBar
@@ -150,7 +151,7 @@ class MainWindow(QMainWindow):
         self._layout = Layout(sidebar_collapsed=False, detail_overlays=False)
         self._toasts: list[Toast] = []
 
-        self.setWindowTitle(WINDOW_TITLE)
+        self.setWindowTitle(tr(WINDOW_TITLE))
         self.setMinimumSize(tokens.MIN_WINDOW_WIDTH, tokens.MIN_WINDOW_HEIGHT)
 
         central = QWidget()
@@ -226,7 +227,7 @@ class MainWindow(QMainWindow):
     def _show_screen(self, screen: Screen) -> None:
         self.screens.setCurrentWidget(self._pages[screen])
         self.title.setText(screen.value)
-        self.setWindowTitle(f"{screen.value} {chr(0x2014)} {WINDOW_TITLE}")
+        self.setWindowTitle(f"{screen.value} {chr(0x2014)} {tr(WINDOW_TITLE)}")
         self.close_detail()
 
     def _install_shortcuts(self) -> None:

@@ -62,6 +62,7 @@ from fintrack.core.splits import (
     to_splits,
     validated,
 )
+from fintrack.ui.i18n import tr
 from fintrack.ui.models.transaction_model import UNCATEGORISED
 from fintrack.ui.theme import tokens
 from fintrack.ui.widgets import MoneyField, MoneyLabel
@@ -118,8 +119,8 @@ class _PartRow(QFrame):
         layout.setSpacing(tokens.Space.S)
 
         self.category = QComboBox()
-        self.category.setAccessibleName("category for this part")
-        self.category.addItem(UNCATEGORISED, NO_CATEGORY)
+        self.category.setAccessibleName(tr("category for this part"))
+        self.category.addItem(tr(UNCATEGORISED), NO_CATEGORY)
         for category in categories:
             if category.id is not None:
                 self.category.addItem(category.name, category.id)
@@ -127,7 +128,7 @@ class _PartRow(QFrame):
         layout.addWidget(self.category, 2)
 
         self.amount = MoneyField(currency=currency)
-        self.amount.setAccessibleName("amount of this part")
+        self.amount.setAccessibleName(tr("amount of this part"))
         self.amount.value_changed.connect(lambda _: self.changed.emit())
         # Text that will not parse changes no value, so `value_changed` does
         # not fire - and without these two the editor would still be showing
@@ -142,27 +143,27 @@ class _PartRow(QFrame):
         self.percent = QSpinBox()
         self.percent.setRange(0, WHOLE)
         self.percent.setSuffix("%")
-        self.percent.setAccessibleName("percentage of this part")
+        self.percent.setAccessibleName(tr("percentage of this part"))
         self.percent.valueChanged.connect(lambda _: self.changed.emit())
         layout.addWidget(self.percent, 1)
 
         self.preview = MoneyLabel(currency=currency, show_direction=False)
-        self.preview.setAccessibleName("what this percentage comes to")
+        self.preview.setAccessibleName(tr("what this percentage comes to"))
         layout.addWidget(self.preview, 1)
 
         self.note = QLineEdit()
-        self.note.setPlaceholderText("Note")
-        self.note.setAccessibleName("note on this part")
+        self.note.setPlaceholderText(tr("Note"))
+        self.note.setAccessibleName(tr("note on this part"))
         layout.addWidget(self.note, 2)
 
-        self.rest = QPushButton(REST_HERE)
+        self.rest = QPushButton(tr(REST_HERE))
         self.rest.setProperty("variant", "quiet")
-        self.rest.setAccessibleName(REST_HERE)
+        self.rest.setAccessibleName(tr(REST_HERE))
         layout.addWidget(self.rest)
 
-        self.remove = QPushButton(REMOVE_PART)
+        self.remove = QPushButton(tr(REMOVE_PART))
         self.remove.setProperty("variant", "quiet")
-        self.remove.setAccessibleName(REMOVE_PART)
+        self.remove.setAccessibleName(tr(REMOVE_PART))
         self.remove.clicked.connect(lambda: self.remove_requested.emit(self))
         layout.addWidget(self.remove)
 
@@ -220,9 +221,9 @@ class SplitEditor(QDialog):
         self._categories = list(categories)
         self.rows: list[_PartRow] = []
 
-        self.setWindowTitle(TITLE)
+        self.setWindowTitle(tr(TITLE))
         self.setModal(True)
-        self.setAccessibleName(TITLE)
+        self.setAccessibleName(tr(TITLE))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(tokens.Space.M, tokens.Space.M, tokens.Space.M, tokens.Space.M)
@@ -260,17 +261,17 @@ class SplitEditor(QDialog):
         row.setSpacing(tokens.Space.S)
 
         self.mode_combo = QComboBox()
-        self.mode_combo.setAccessibleName("how the parts are typed")
+        self.mode_combo.setAccessibleName(tr("how the parts are typed"))
         for mode in Mode:
             self.mode_combo.addItem(str(mode.value), mode.value)
         self.mode_combo.currentIndexChanged.connect(lambda _: self._mode_changed())
         row.addWidget(self.mode_combo)
 
-        self.add_button = QPushButton(ADD_PART)
+        self.add_button = QPushButton(tr(ADD_PART))
         self.add_button.clicked.connect(lambda: self.add_part())
         row.addWidget(self.add_button)
 
-        self.evenly_button = QPushButton(DIVIDE_EVENLY)
+        self.evenly_button = QPushButton(tr(DIVIDE_EVENLY))
         self.evenly_button.clicked.connect(self.divide_evenly)
         row.addWidget(self.evenly_button)
 
@@ -298,26 +299,26 @@ class SplitEditor(QDialog):
         row.setSpacing(tokens.Space.S)
 
         self.remainder = MoneyLabel(currency=self._transaction.currency)
-        self.remainder.setAccessibleName("what is still unplaced")
+        self.remainder.setAccessibleName(tr("what is still unplaced"))
         row.addWidget(self.remainder)
 
         self.summary = QLabel()
         self.summary.setProperty("role", "body")
-        self.summary.setAccessibleName("how the split stands")
+        self.summary.setAccessibleName(tr("how the split stands"))
         row.addWidget(self.summary)
         row.addStretch(1)
 
-        self.clear_button = QPushButton(REMOVE_SPLIT)
+        self.clear_button = QPushButton(tr(REMOVE_SPLIT))
         self.clear_button.setProperty("variant", "danger")
         self.clear_button.clicked.connect(self.clear_split)
         self.clear_button.setVisible(bool(self._transaction.splits))
         row.addWidget(self.clear_button)
 
-        self.cancel_button = QPushButton(CANCEL)
+        self.cancel_button = QPushButton(tr(CANCEL))
         self.cancel_button.clicked.connect(self.reject)
         row.addWidget(self.cancel_button)
 
-        self.save_button = QPushButton(SAVE)
+        self.save_button = QPushButton(tr(SAVE))
         self.save_button.setProperty("variant", "primary")
         self.save_button.setDefault(True)
         self.save_button.clicked.connect(self._save_clicked)
@@ -488,7 +489,7 @@ class SplitEditor(QDialog):
     def _refresh_amount(self) -> None:
         balance = self.balance()
         self.remainder.set_amount(balance.remainder)
-        unreadable = "" if self._all_amounts_read() else f" - {NOT_AN_AMOUNT}"
+        unreadable = "" if self._all_amounts_read() else f" - {tr(NOT_AN_AMOUNT)}"
         self.summary.setText(f"{balance.sentence()}{unreadable}")
         self.summary.setAccessibleName(f"{balance.state.value}: {balance.sentence()}")
         for row in self.rows:
@@ -499,8 +500,8 @@ class SplitEditor(QDialog):
         previews = preview_amounts(self.total_amount, self.percentages())
         if previews is None:
             self.remainder.set_amount(None)
-            self.summary.setText(TOO_MUCH)
-            self.summary.setAccessibleName(TOO_MUCH)
+            self.summary.setText(tr(TOO_MUCH))
+            self.summary.setAccessibleName(tr(TOO_MUCH))
             for row in self.rows:
                 row.preview.set_amount(None)
             return

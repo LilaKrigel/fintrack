@@ -42,6 +42,7 @@ from fintrack.core.models import Transaction
 from fintrack.core.money import Money
 from fintrack.storage.db import DatabaseError
 from fintrack.storage.repositories import Repositories, SortBy, TransactionFilter
+from fintrack.ui.i18n import tr
 from fintrack.ui.widgets.money import isolate
 
 _Index = QModelIndex | QPersistentModelIndex
@@ -381,9 +382,9 @@ class TransactionModel(QAbstractTableModel):
         return Row(
             transaction=txn,
             category=(
-                UNCATEGORISED
+                tr(UNCATEGORISED)
                 if txn.category_id is None
-                else self._categories.get(txn.category_id, UNCATEGORISED)
+                else self._categories.get(txn.category_id, tr(UNCATEGORISED))
             ),
             account=self._accounts.get(txn.account_id, ""),
             tags=tuple(sorted(self._repos.tags.names_for(txn.id))) if txn.id else (),

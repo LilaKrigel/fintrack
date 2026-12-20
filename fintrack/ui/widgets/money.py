@@ -23,13 +23,12 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QLineEdit, QWidget
 
 from fintrack.core.money import Money, MoneyError
+from fintrack.ui.i18n import ISOLATE_END, ISOLATE_START, isolate, tr
 
-ISOLATE_START: Final = chr(0x2068)
-"""FIRST STRONG ISOLATE. Opens a run whose direction is decided by its own
-first strong character rather than by the paragraph around it."""
-
-ISOLATE_END: Final = chr(0x2069)
-"""POP DIRECTIONAL ISOLATE."""
+# S41 wrote its own isolate before there was an `i18n` package. S53
+# made that package the one place the rule lives, so these are the
+# same objects rather than a second copy able to drift from the first
+# - and `isolate` there refuses to wrap twice, which this one did not.
 
 UP: Final = chr(0x2191)
 DOWN: Final = chr(0x2193)
@@ -45,17 +44,6 @@ the first; a Persian or Urdu layout produces the second. Neither survives
 _DIGIT_MAP: Final = {ARABIC_INDIC_ZERO + offset: ord("0") + offset for offset in range(10)} | {
     EXTENDED_ARABIC_INDIC_ZERO + offset: ord("0") + offset for offset in range(10)
 }
-
-
-def isolate(text: str) -> str:
-    """Wrap text so the paragraph around it cannot reorder it.
-
-    An amount beside a Hebrew merchant name beside a Latin tag is three
-    directions in one line, and without an isolate the amount's own minus
-    sign can end up on the far side of the number. This is the fix Unicode
-    provides for it, and it is invisible in every renderer that matters.
-    """
-    return f"{ISOLATE_START}{text}{ISOLATE_END}"
 
 
 _NUMBER_CORE: Final = re.compile(r"[\d.,]+")
@@ -120,13 +108,13 @@ class MoneyLabel(QLabel):
         self._amount = amount
         if amount is None:
             self.setText("")
-            self.setAccessibleName("no amount")
+            self.setAccessibleName(tr("no amount"))
             self.setProperty("state", None)
         else:
             self.setText(isolate(self._rendered(amount)))
             self.setAccessibleName(amount.format(currency=self._currency))
             self.setProperty("state", "good" if amount.is_positive else None)
-        self.setToolTip(f"as of {as_of}" if as_of else "")
+        self.setToolTip(tr("as of {}").format(as_of) if as_of else "")
         self._repolish()
 
     def amount(self) -> Money | None:
@@ -172,7 +160,7 @@ class MoneyField(QLineEdit):
         super().__init__(parent)
         self._currency = currency
         self._value: Money | None = None
-        self.setAccessibleName("amount")
+        self.setAccessibleName(tr("amount"))
         self.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.textEdited.connect(self._read)
         self.editingFinished.connect(self._tidy)
@@ -191,7 +179,7 @@ class MoneyField(QLineEdit):
                 "A float here is the bug this whole widget exists to prevent."
             )
         self._value = value
-        self.setText("" if value is None else value.format(currency=self._currency))
+        self.setText(tr("" if value is None else value.format(currency=self._currency)))
         self._mark(valid=True)
 
     @property
@@ -230,7 +218,7 @@ class MoneyField(QLineEdit):
 
     def _mark(self, *, valid: bool) -> None:
         self.setProperty("state", None if valid else "critical")
-        self.setToolTip("" if valid else "that is not an amount")
+        self.setToolTip(tr("" if valid else "that is not an amount"))
         style = self.style()
         style.unpolish(self)
         style.polish(self)

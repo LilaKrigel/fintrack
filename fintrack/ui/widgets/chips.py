@@ -21,6 +21,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 DOT_SIZE: Final = tokens.Space.S
@@ -94,7 +95,7 @@ class _Chip(QWidget):
         if removable:
             self._remove = QPushButton(REMOVE_GLYPH)
             self._remove.setProperty("variant", "quiet")
-            self._remove.setAccessibleName(f"remove {text}")
+            self._remove.setAccessibleName(tr("remove {}").format(text))
             self._remove.setFlat(True)
             self._remove.clicked.connect(self.removed.emit)
             layout.addWidget(self._remove)
@@ -205,8 +206,10 @@ class ConfidenceBadge(QWidget):
         self.setProperty("role", "chip")
         self.setProperty("state", None if shown is not Decision.GUESS else "warning")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName(f"categorised by {shown.value}, {confidence} percent confident")
-        self.setToolTip("why was this chosen?")
+        self.setAccessibleName(
+            tr("categorised by {}, {} percent confident").format(shown.value, confidence)
+        )
+        self.setToolTip(tr("why was this chosen?"))
 
     @property
     def shown_decision(self) -> Decision:

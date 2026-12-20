@@ -44,6 +44,7 @@ from fintrack.core.dates import Period, add_months, days_in_month, month_start
 from fintrack.core.models import AccountKind, Budget, BudgetPeriod, CategoryKind, Transaction
 from fintrack.core.money import Money
 from fintrack.storage.repositories import DateBasis, Repositories, TransactionFilter
+from fintrack.ui.i18n import tr
 
 # ---------------------------------------------------------------------------
 # The two bases, and the two half-open edges
@@ -544,11 +545,11 @@ def hero_figures(repos: Repositories, period: Period, today: date) -> Hero:
     remaining = sum((row.available for row in rows), Money.zero())
     spent = replace(
         spent,
-        caption=NOTHING_BUDGETED if budgeted.is_zero else f"of {budgeted.format()} budgeted",
+        caption=tr(NOTHING_BUDGETED) if budgeted.is_zero else f"of {budgeted.format()} budgeted",
     )
     projected = cash_balance(repos, period.end)
 
-    bound_by = BOUND_BY_BALANCE if projected < remaining else BOUND_BY_BUDGET
+    bound_by = tr(BOUND_BY_BALANCE) if projected < remaining else tr(BOUND_BY_BUDGET)
     safe = max(Money.zero(), min(remaining, projected))
     until = f"until {human_day(period.end + timedelta(days=1))}"
 
@@ -557,14 +558,16 @@ def hero_figures(repos: Repositories, period: Period, today: date) -> Hero:
             "Safe to spend",
             safe,
             spending_filter(period),
-            until if bound_by == BOUND_BY_BUDGET else f"{until} - your balance, not your budget",
+            until
+            if bound_by == tr(BOUND_BY_BUDGET)
+            else f"{until} - your balance, not your budget",
             sums_its_rows=False,
         ),
         end_of_month=Drill(
             "End of month",
             projected,
             movement_filter(Period(today, period.end), account_ids=cash_account_ids(repos)),
-            PROJECTED,
+            tr(PROJECTED),
             sums_its_rows=False,
         ),
         spent=spent,
@@ -589,7 +592,7 @@ def category_drills(repos: Repositories, period: Period, *, limit: int = 8) -> l
     totals.sort(key=lambda total: total.total.agorot)
     return [
         Drill(
-            total.category_name or UNCATEGORISED,
+            total.category_name or tr(UNCATEGORISED),
             total.total,
             (
                 spending_filter(period, category_ids=(total.category_id,))

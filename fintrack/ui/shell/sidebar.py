@@ -18,6 +18,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QButtonGroup, QPushButton, QVBoxLayout, QWidget
 
+from fintrack.ui.i18n import tr
 from fintrack.ui.shell.navigation import Navigator, Screen
 from fintrack.ui.theme import tokens
 
@@ -30,7 +31,7 @@ class Sidebar(QWidget):
         self._navigator = navigator
         self._collapsed = False
         self.setObjectName("Sidebar")
-        self.setAccessibleName("screens")
+        self.setAccessibleName(tr("screens"))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(tokens.Space.S, tokens.Space.M, tokens.Space.S, tokens.Space.M)

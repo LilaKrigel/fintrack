@@ -77,6 +77,7 @@ from PySide6.QtWidgets import (
 from fintrack.core.models import Account, AccountKind
 from fintrack.core.money import Money, MoneyError
 from fintrack.services.session import Session
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.settings import MIN_LENGTH, MISMATCH, TOO_SHORT
 from fintrack.ui.views.unlock import NO_RECOVERY_WARNING, WRITE_IT_DOWN
@@ -304,8 +305,10 @@ class PassphrasePage(QWidget):
         column.setSpacing(tokens.Space.S)
 
         self.lead = QLabel(
-            "Everything stays on this computer, encrypted with this passphrase. "
-            "Nothing is sent anywhere."
+            tr(
+                "Everything stays on this computer, encrypted with this passphrase. "
+                "Nothing is sent anywhere."
+            )
         )
         self.lead.setProperty("role", "body")
         self.lead.setWordWrap(True)
@@ -321,18 +324,20 @@ class PassphrasePage(QWidget):
             field.textChanged.connect(self._changed)
             column.addWidget(_labelled(label, field))
 
-        self.hint = QLabel(f"At least {MIN_LENGTH} characters. Longer is better than cleverer.")
+        self.hint = QLabel(
+            tr("At least {} characters. Longer is better than cleverer.").format(MIN_LENGTH)
+        )
         self.hint.setProperty("role", "caption")
         self.hint.setWordWrap(True)
         column.addWidget(self.hint)
 
-        self.warning = QLabel(NO_RECOVERY_WARNING)
+        self.warning = QLabel(tr(NO_RECOVERY_WARNING))
         self.warning.setProperty("role", "body")
         self.warning.setProperty("state", "critical")
         self.warning.setWordWrap(True)
         column.addWidget(self.warning)
 
-        self.acknowledged = QCheckBox(ACKNOWLEDGE)
+        self.acknowledged = QCheckBox(tr(ACKNOWLEDGE))
         self.acknowledged.toggled.connect(self._changed)
         column.addWidget(self.acknowledged)
 
@@ -404,7 +409,7 @@ class RecoveryPage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.S)
 
-        self.lead = QLabel(WRITE_IT_DOWN)
+        self.lead = QLabel(tr(WRITE_IT_DOWN))
         self.lead.setProperty("role", "body")
         self.lead.setWordWrap(True)
         column.addWidget(self.lead)
@@ -415,7 +420,7 @@ class RecoveryPage(QWidget):
         self.key.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         column.addWidget(self.key)
 
-        self.kept = QCheckBox(KEPT_IT)
+        self.kept = QCheckBox(tr(KEPT_IT))
         self.kept.toggled.connect(lambda checked: self.ready_changed.emit(bool(checked)))
         column.addWidget(self.kept)
         column.addStretch(1)
@@ -425,7 +430,7 @@ class RecoveryPage(QWidget):
             raise OnboardingError("there is no recovery key to show")
         self._key = key
         self.key.setText(key)
-        self.key.setAccessibleName(f"Recovery key: {key}")
+        self.key.setAccessibleName(tr("Recovery key: {}").format(key))
 
     @property
     def shown(self) -> str:
@@ -455,7 +460,7 @@ class AccountRow(QFrame):
         row.setSpacing(tokens.Space.S)
 
         self.name = QLineEdit()
-        self.name.setPlaceholderText("Name")
+        self.name.setPlaceholderText(tr("Name"))
         self.name.textChanged.connect(lambda _text: self.changed.emit())
         row.addWidget(self.name, 2)
 
@@ -466,7 +471,7 @@ class AccountRow(QFrame):
         row.addWidget(self.kind, 1)
 
         self.balance = QLineEdit()
-        self.balance.setPlaceholderText("Opening balance")
+        self.balance.setPlaceholderText(tr("Opening balance"))
         self.balance.textChanged.connect(lambda _text: self.changed.emit())
         row.addWidget(self.balance, 1)
 
@@ -493,8 +498,10 @@ class AccountsPage(QWidget):
         column.setSpacing(tokens.Space.S)
 
         self.lead = QLabel(
-            "An opening balance is what the account held on the day you start "
-            "tracking it. It can be left blank and set later."
+            tr(
+                "An opening balance is what the account held on the day you start "
+                "tracking it. It can be left blank and set later."
+            )
         )
         self.lead.setProperty("role", "body")
         self.lead.setWordWrap(True)
@@ -504,7 +511,7 @@ class AccountsPage(QWidget):
         self.rows_layout.setSpacing(tokens.Space.XS)
         column.addLayout(self.rows_layout)
 
-        self.add = QPushButton("Add another")
+        self.add = QPushButton(tr("Add another"))
         self.add.clicked.connect(self.add_row)
         column.addWidget(self.add)
 
@@ -578,14 +585,16 @@ class StatementPage(QWidget):
         column.setSpacing(tokens.Space.S)
 
         self.lead = QLabel(
-            "Download a statement from your bank or card as CSV or Excel and "
-            "open it here. Nothing is written until you have seen what it found."
+            tr(
+                "Download a statement from your bank or card as CSV or Excel and "
+                "open it here. Nothing is written until you have seen what it found."
+            )
         )
         self.lead.setProperty("role", "body")
         self.lead.setWordWrap(True)
         column.addWidget(self.lead)
 
-        self.start = QPushButton("Choose a statement")
+        self.start = QPushButton(tr("Choose a statement"))
         self.start.setProperty("variant", "primary")
         self.start.clicked.connect(self.import_requested.emit)
         column.addWidget(self.start)
@@ -599,7 +608,7 @@ class StatementPage(QWidget):
     def record(self, rows: int) -> None:
         """What the import wizard came back with."""
         self.imported = rows
-        self.outcome.setText(f"{rows} transactions imported." if rows else "")
+        self.outcome.setText(tr("{} transactions imported.").format(rows) if rows else "")
         self.ready_changed.emit(True)
 
     @property
@@ -651,7 +660,7 @@ class OnboardingWizard(QWidget):
         column.setContentsMargins(*(tokens.Space.L,) * 4)
         column.setSpacing(tokens.Space.M)
 
-        self.title = QLabel(TITLES[Step.PASSPHRASE])
+        self.title = QLabel(tr(TITLES[Step.PASSPHRASE]))
         self.title.setProperty("role", "title")
         column.addWidget(self.title)
 
@@ -678,11 +687,11 @@ class OnboardingWizard(QWidget):
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        self.skip = QPushButton("Skip this step")
+        self.skip = QPushButton(tr("Skip this step"))
         self.skip.clicked.connect(self.go_next)
         buttons.addWidget(self.skip)
 
-        self.next = QPushButton("Continue")
+        self.next = QPushButton(tr("Continue"))
         self.next.setProperty("variant", "primary")
         self.next.clicked.connect(self.go_next)
         buttons.addWidget(self.next)
@@ -726,13 +735,15 @@ class OnboardingWizard(QWidget):
         return bool(route) and self._step == route[-1]
 
     def _refresh(self) -> None:
-        self.title.setText(TITLES[self._step])
+        self.title.setText(tr(TITLES[self._step]))
         route = self.route
         if self._step in route:
-            self.progress.setText(f"Step {route.index(self._step) + 1} of {len(route)}")
+            self.progress.setText(
+                tr("Step {} of {}").format(route.index(self._step) + 1, len(route))
+            )
         self.next.setEnabled(self.can_continue)
         self.skip.setVisible(self._step.is_optional and not self.is_on_last_step)
-        self.next.setText("Finish" if self.is_on_last_step else "Continue")
+        self.next.setText(tr("Finish" if self.is_on_last_step else "Continue"))
 
     # -- moving ------------------------------------------------------------
 

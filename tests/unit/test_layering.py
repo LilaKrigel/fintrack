@@ -191,7 +191,10 @@ def test_layer_names_match_the_directories_on_disk() -> None:
     on_disk = {
         p.name for p in PACKAGE_ROOT.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))
     }
-    unplaced = on_disk - set(LAYERS) - {"schema", "banks"}
+    # `schema`, `banks` and `locale` hold no Python: SQL, bank templates
+    # and the Hebrew catalogue. A layer is about what may import what,
+    # and a directory with nothing to import is not in that argument.
+    unplaced = on_disk - set(LAYERS) - {"schema", "banks", "locale"}
     assert not unplaced, (
         f"these packages are not assigned to a layer: {sorted(unplaced)}. "
         "Add them to LAYERS in this file, in the right position, and update "

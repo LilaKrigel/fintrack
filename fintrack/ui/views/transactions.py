@@ -59,6 +59,7 @@ from fintrack.core.models import CategorySource
 from fintrack.services.transactions import BulkResult, TransactionService
 from fintrack.storage.db import DatabaseError
 from fintrack.storage.repositories import Repositories, SortBy, TransactionFilter
+from fintrack.ui.i18n import tr
 from fintrack.ui.models.transaction_model import (
     ID_ROLE,
     SORTABLE,
@@ -177,13 +178,13 @@ class TransactionsView(QWidget):
 
         self.model = TransactionModel(repos)
         self.table = DataTable(self.model)
-        self.table.setAccessibleName("transactions")
+        self.table.setAccessibleName(tr("transactions"))
         self._tame_sorting()
         self.table.selectionModel().selectionChanged.connect(self._selection_changed)
         self.table.doubleClicked.connect(lambda _: self._open_detail())
         body.addWidget(self.table, stretch=1)
 
-        self.empty = EmptyState(chr(0x2261), NOTHING_YET)
+        self.empty = EmptyState(chr(0x2261), tr(NOTHING_YET))
         body.addWidget(self.empty, stretch=1)
 
         from fintrack.ui.views.transaction_detail import TransactionDetail
@@ -217,52 +218,52 @@ class TransactionsView(QWidget):
         row.setSpacing(tokens.Space.M)
 
         self.period_button = QPushButton()
-        self.period_button.setAccessibleName("date range")
+        self.period_button.setAccessibleName(tr("date range"))
         self.period_button.clicked.connect(self._open_period_picker)
         row.addWidget(self.period_button)
 
         self.account_combo = QComboBox()
-        self.account_combo.setAccessibleName("account")
+        self.account_combo.setAccessibleName(tr("account"))
         self.account_combo.currentIndexChanged.connect(self.apply_filters)
         row.addWidget(self.account_combo)
 
         self.category_combo = QComboBox()
-        self.category_combo.setAccessibleName("category")
+        self.category_combo.setAccessibleName(tr("category"))
         self.category_combo.currentIndexChanged.connect(self.apply_filters)
         row.addWidget(self.category_combo)
 
         self.basis_combo = QComboBox()
-        self.basis_combo.setAccessibleName("which date")
-        self.basis_combo.addItem("By charge date", "charge")
-        self.basis_combo.addItem("By purchase date", "purchase")
+        self.basis_combo.setAccessibleName(tr("which date"))
+        self.basis_combo.addItem(tr("By charge date"), "charge")
+        self.basis_combo.addItem(tr("By purchase date"), "purchase")
         self.basis_combo.currentIndexChanged.connect(self.apply_filters)
         row.addWidget(self.basis_combo)
 
         self.amount_min = MoneyField()
-        self.amount_min.setAccessibleName("smallest amount")
-        self.amount_min.setPlaceholderText("Min")
+        self.amount_min.setAccessibleName(tr("smallest amount"))
+        self.amount_min.setPlaceholderText(tr("Min"))
         self.amount_min.value_changed.connect(lambda _: self.apply_filters())
         row.addWidget(self.amount_min)
 
         self.amount_max = MoneyField()
-        self.amount_max.setAccessibleName("largest amount")
-        self.amount_max.setPlaceholderText("Max")
+        self.amount_max.setAccessibleName(tr("largest amount"))
+        self.amount_max.setPlaceholderText(tr("Max"))
         self.amount_max.value_changed.connect(lambda _: self.apply_filters())
         row.addWidget(self.amount_max)
 
         self.search = QLineEdit()
-        self.search.setAccessibleName("search")
-        self.search.setPlaceholderText("Search merchants and notes")
+        self.search.setAccessibleName(tr("search"))
+        self.search.setPlaceholderText(tr("Search merchants and notes"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _: self._debounce.start())
         row.addWidget(self.search, stretch=1)
 
         self.view_combo = QComboBox()
-        self.view_combo.setAccessibleName("saved views")
+        self.view_combo.setAccessibleName(tr("saved views"))
         self.view_combo.currentIndexChanged.connect(self._saved_view_chosen)
         row.addWidget(self.view_combo)
 
-        self.save_view_button = QPushButton("Save view")
+        self.save_view_button = QPushButton(tr("Save view"))
         self.save_view_button.setProperty("variant", "quiet")
         row.addWidget(self.save_view_button)
 
@@ -272,8 +273,8 @@ class TransactionsView(QWidget):
 
     def _fill_choices(self) -> None:
         for combo, blank in (
-            (self.account_combo, ALL_ACCOUNTS),
-            (self.category_combo, ALL_CATEGORIES),
+            (self.account_combo, tr(ALL_ACCOUNTS)),
+            (self.category_combo, tr(ALL_CATEGORIES)),
         ):
             combo.blockSignals(True)
             combo.clear()
@@ -286,7 +287,7 @@ class TransactionsView(QWidget):
         self.account_combo.blockSignals(False)
 
         self.category_combo.blockSignals(True)
-        self.category_combo.addItem(UNCATEGORISED_ONLY, UNCATEGORISED_ONLY)
+        self.category_combo.addItem(tr(UNCATEGORISED_ONLY), tr(UNCATEGORISED_ONLY))
         for category in self._repos.categories.list_all():
             self.category_combo.addItem(category.name, category.id)
         self.category_combo.blockSignals(False)
@@ -313,9 +314,11 @@ class TransactionsView(QWidget):
     def _set_period(self, period: Period | None) -> None:
         self._period = period
         if period is None:
-            self.period_button.setText("All dates")
+            self.period_button.setText(tr("All dates"))
         else:
-            self.period_button.setText(f"{period.start.isoformat()} to {period.end.isoformat()}")
+            self.period_button.setText(
+                tr("{} to {}").format(period.start.isoformat(), period.end.isoformat())
+            )
 
     # -- what the bar says -------------------------------------------------
 
@@ -330,8 +333,8 @@ class TransactionsView(QWidget):
         text = self.search.text().strip()
         return TransactionFilter(
             account_ids=None if account is None else (int(account),),
-            category_ids=(None if category in (None, UNCATEGORISED_ONLY) else (int(category),)),
-            only_uncategorised=category == UNCATEGORISED_ONLY,
+            category_ids=(None if category in (None, tr(UNCATEGORISED_ONLY)) else (int(category),)),
+            only_uncategorised=category == tr(UNCATEGORISED_ONLY),
             period=self._period,
             date_basis=self.basis_combo.currentData() or "charge",
             amount_min=self.amount_min.value(),
@@ -362,7 +365,7 @@ class TransactionsView(QWidget):
                 everything = self._repos.transactions.count()
             except DatabaseError:
                 everything = 0
-            self.empty.setAccessibleName(NOTHING_YET if everything == 0 else NOTHING_HERE)
+            self.empty.setAccessibleName(tr(NOTHING_YET) if everything == 0 else tr(NOTHING_HERE))
 
     def selected_positions(self) -> tuple[int, ...]:
         """Which rows of the table are selected, by position."""
@@ -381,10 +384,12 @@ class TransactionsView(QWidget):
         if positions:
             rows = [self.model.transaction_at(position) for position in positions]
             total = total_of([row for row in rows if row is not None])
-            self.footer.setText(f"{len(positions)} selected {chr(0x00B7)} {total.format()}")
+            self.footer.setText(
+                tr("{} selected {} {}").format(len(positions), chr(183), total.format())
+            )
             return
         shown = self.model.rowCount()
-        self.footer.setText(f"{shown} transaction{'' if shown == 1 else 's'}")
+        self.footer.setText(tr("{} transaction{}").format(shown, "" if shown == 1 else "s"))
 
     # -- sorting -----------------------------------------------------------
 
@@ -563,7 +568,7 @@ class TransactionsView(QWidget):
         )
         self._select_data(
             self.category_combo,
-            UNCATEGORISED_ONLY
+            tr(UNCATEGORISED_ONLY)
             if filters.only_uncategorised
             else (filters.category_ids[0] if filters.category_ids else None),
         )
@@ -586,7 +591,7 @@ class TransactionsView(QWidget):
     def _refresh_views(self) -> None:
         self.view_combo.blockSignals(True)
         self.view_combo.clear()
-        self.view_combo.addItem(NO_VIEW, None)
+        self.view_combo.addItem(tr(NO_VIEW), None)
         for view in self._views.list_views():
             self.view_combo.addItem(view.name, view.name)
         self.view_combo.blockSignals(False)

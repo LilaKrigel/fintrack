@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from fintrack.core.alerts import Alert, Severity, Sweep
 from fintrack.services.alert_service import AlertService, Shown
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.overview import OK_GLYPH, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyLabel
@@ -102,11 +103,11 @@ class AlertRow(QFrame):
         self.action.clicked.connect(lambda: self.acted.emit(alert))
         buttons.addWidget(self.action)
 
-        self.snooze = QPushButton(SNOOZE)
+        self.snooze = QPushButton(tr(SNOOZE))
         self.snooze.clicked.connect(lambda: self.snoozed.emit(alert))
         buttons.addWidget(self.snooze)
 
-        self.dismiss = QPushButton(DISMISS)
+        self.dismiss = QPushButton(tr(DISMISS))
         self.dismiss.clicked.connect(lambda: self.dismissed.emit(alert))
         buttons.addWidget(self.dismiss)
         buttons.addStretch(1)
@@ -172,7 +173,7 @@ class AlertsView(QWidget):
         self.groups_layout.setSpacing(tokens.Space.M)
         column.addLayout(self.groups_layout, 1)
 
-        self.empty = EmptyState(OK_GLYPH, f"{ALL_CLEAR}. {ALL_CLEAR_BODY}")
+        self.empty = EmptyState(OK_GLYPH, f"{tr(ALL_CLEAR)}. {tr(ALL_CLEAR_BODY)}")
         self.empty.setVisible(False)
         column.addWidget(self.empty)
 

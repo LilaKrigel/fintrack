@@ -59,6 +59,7 @@ from fintrack.core.networth import (
 from fintrack.storage.repositories import Repositories, TransactionFilter
 from fintrack.ui.charts.data import ChartData, Series
 from fintrack.ui.charts.forms import AreaChart
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.views.figures import Drill
@@ -176,7 +177,7 @@ def history_data(points: Sequence[Point]) -> ChartData:
         series=(
             Series(
                 key="net_worth",
-                name=NET_WORTH,
+                name=tr(NET_WORTH),
                 values=tuple(point.net_worth for point in points),
             ),
         ),
@@ -221,15 +222,15 @@ class NetWorthView(QWidget):
 
         self.headline_row = QVBoxLayout()
         self.headline_row.setContentsMargins(0, 0, 0, 0)
-        self.headline: StatTile = StatTile(NET_WORTH, Money.zero())
+        self.headline: StatTile = StatTile(tr(NET_WORTH), Money.zero())
         self.headline_row.addWidget(self.headline)
         column.addLayout(self.headline_row)
 
         sides = QHBoxLayout()
         sides.setSpacing(tokens.Space.M)
-        self.assets_panel, self.assets_layout, self.assets_total = self._build_side(ASSETS)
+        self.assets_panel, self.assets_layout, self.assets_total = self._build_side(tr(ASSETS))
         self.liabilities_panel, self.liabilities_layout, self.liabilities_total = self._build_side(
-            LIABILITIES
+            tr(LIABILITIES)
         )
         sides.addWidget(self.assets_panel, 1)
         sides.addWidget(self.liabilities_panel, 1)
@@ -262,7 +263,7 @@ class NetWorthView(QWidget):
         column.addLayout(rows, 1)
 
         footer = QHBoxLayout()
-        label = QLabel("Total")
+        label = QLabel(tr("Total"))
         label.setProperty("role", "caption")
         footer.addWidget(label, 1)
         total = MoneyLabel(Money.zero())
@@ -278,14 +279,14 @@ class NetWorthView(QWidget):
         column.setSpacing(tokens.Space.S)
 
         header = QHBoxLayout()
-        heading = QLabel("Over time")
+        heading = QLabel(tr("Over time"))
         heading.setProperty("role", "heading")
         header.addWidget(heading, 1)
         self.change = MoneyLabel(Money.zero())
         header.addWidget(self.change)
         column.addLayout(header)
 
-        self.chart = AreaChart(NET_WORTH, ChartData((), ()), mode=self._mode)
+        self.chart = AreaChart(tr(NET_WORTH), ChartData((), ()), mode=self._mode)
         column.addWidget(self.chart, 1)
         return panel
 
@@ -324,7 +325,7 @@ class NetWorthView(QWidget):
         # made with one - so the headline is rebuilt, which is what
         # Overview does with its own tiles for the same reason.
         clear_layout(self.headline_row)
-        self.headline = StatTile(NET_WORTH, sheet.net_worth)
+        self.headline = StatTile(tr(NET_WORTH), sheet.net_worth)
         self.headline_row.addWidget(self.headline)
         self.assets_total.set_amount(sheet.assets)
         self.liabilities_total.set_amount(sheet.liabilities)

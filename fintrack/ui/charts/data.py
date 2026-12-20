@@ -20,6 +20,7 @@ from decimal import Decimal
 from typing import Final
 
 from fintrack.core.money import Money
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme.tokens import MAX_SERIES
 
 OTHER_KEY: Final = "other"
@@ -139,7 +140,7 @@ def fold_other(
     series: Iterable[Series],
     *,
     limit: int = MAX_SERIES,
-    name: str = OTHER_NAME,
+    name: str = tr(OTHER_NAME),
 ) -> tuple[Series, ...]:
     """Keep the largest and gather the rest into one "Other".
 

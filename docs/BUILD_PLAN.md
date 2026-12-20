@@ -30,6 +30,30 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 ## Phase 0 — Foundation
 
 ### S01 — Project skeleton and tooling
+> **Done.** `pyproject.toml`, `CONTRIBUTING.md`, `.github/workflows/ci.yml`,
+> `tests/unit/test_layering.py`. The note was written late: this package was
+> built first and its Done note was the one nobody went back for, which is
+> the ordinary way a plan and a repository drift apart.
+>
+> **The layering test is the piece that mattered.** It walks the import graph
+> of every module and fails if `core/` imports anything outside the standard
+> library, or if any layer imports from a layer above it. Fifty packages
+> later it has never been switched off, and it caught the one thing a review
+> would not: a `ui` import creeping into `services` is invisible in a diff
+> and obvious to a graph.
+>
+> It also guards two rules that are not about layers at all - no module
+> anywhere may import networking machinery, and every top-level package must
+> be placed in a layer, so adding one is a decision somebody makes rather
+> than a directory that appears. S53 was made to place `locale/` by it.
+>
+> CI runs `ruff check`, `ruff format --check` and `mypy fintrack` on Linux,
+> then the suite on Windows and Linux. The type gate is `fintrack` only - the
+> test tree is linted and formatted but not typechecked. CONTRIBUTING.md
+> names the four commands to run before pushing, so the boundary is visible,
+> though it does not say why; the reason is that test code leans on fixtures
+> and monkeypatching that cost more to annotate than the errors are worth.
+
 **Depends:** —
 **Files:** `pyproject.toml`, `fintrack/__init__.py` and empty package dirs, `tests/` tree, `.github/workflows/ci.yml`, `CONTRIBUTING.md`
 **Build:** Package layout exactly as DESIGN.md §2. Dependencies pinned. `ruff`, `mypy`, `pytest`, `pytest-cov` configured. CI runs lint, types and tests on Windows and Linux.
@@ -2941,6 +2965,88 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** —
 
 ### S53 — Hebrew and RTL
+> **Done,** with the screenshot review outstanding and the wording unreviewed -
+> see the last two paragraphs. `ui/i18n/`, `fintrack/locale/he.ts`, 239 strings
+> translated, updates across 31 files in `ui/`, `tests/ui/test_rtl.py`,
+> 55 tests, 51/51 mutations caught.
+>
+> **"No untranslated strings" is checked against the source, not by
+> clicking.** `ui/i18n/audit.py` walks the AST of every screen the way S39's
+> style guard walks it for hex colours, and two tests hold the result: every
+> user-visible literal has gone through `tr`, and every one of them is in
+> `he.ts`. A third holds the other direction - the catalogue carries nothing
+> the interface does not say - so a renamed constant shows up as a failure
+> rather than as a string quietly dropping out. A screen added next month is
+> covered by all three without anybody remembering to extend a list.
+>
+> **The catalogue is read from the `.ts` XML, not from a compiled `.qm`.**
+> Qt's usual pipeline runs `lrelease` over the file to produce a binary, and
+> a translation that exists only after a toolchain step is one that silently
+> vanishes on a machine where the toolchain is missing: the application comes
+> up in English and nobody is told why. Two hundred entries parse in
+> milliseconds.
+>
+> **A missing translation falls back to the English, not to a marker.** An
+> interface with one English word among the Hebrew is readable; one with
+> `!!Accounts!!` is a bug report written to the wrong audience. The missing
+> ones are a test's business, not a user's - and an entry Qt Linguist marked
+> *unfinished* counts as missing even when it has words in it, because a
+> translator's draft on screen is worse than the source.
+>
+> **The retrofit was done by a script and corrected by the typechecker.**
+> Two hundred and forty call sites across thirty-one files is not a hand
+> edit, so an AST rewriter wrapped the literals and the prose constants, and
+> turned `f"Check {name}"` into `tr("Check {}").format(name)` - the form a
+> catalogue entry can be written against, where a translator may move the
+> hole. Its first pass was too broad: it wrapped every name in a showing
+> position, including `text` parameters of reusable widgets, glyph constants
+> and `str(path)`. Mypy caught six of those as type errors and a review of
+> the diff caught the rest, and the rule narrowed to what it should always
+> have been - **literals and this module's own prose constants, never data.**
+> A widget handed `text` by its caller must not translate it: the caller
+> already chose the words, and two places deciding what a label says is worse
+> than one place deciding wrongly.
+>
+> **Seventeen constants are named as *not* prose rather than guessed at.**
+> Settings keys, Qt property values, font stacks, `strftime` patterns. Every
+> heuristic that distinguishes `"critical"` the Qt state from `"balances"`
+> the English word gets one of them wrong, so `NOT_PROSE` lists them by name
+> and a test holds the list against the files.
+>
+> **S41 had written its own `isolate`; there is now one.** Both did the same
+> thing and only one refused to wrap twice. A second copy of a Unicode rule
+> is a second copy that can drift, so `widgets/money.py` imports the
+> `i18n` one.
+>
+> Fifty-one mutations, eleven survivors on the first run. Ten were real holes
+> and now have tests - among them an entry marked unfinished *with words in
+> it*, a message with no translation element at all, `install` not handing
+> back the catalogue it replaced, and `missing_from` returning an empty list
+> for everything, which would have made the whole coverage test green for
+> ever. One survivor was dead code: `apply` set a `language` property on the
+> application that no stylesheet, screen or test ever read. One was a line
+> that did nothing - `is_neutral` stripped the isolate characters before
+> asking, and their bidirectional class is not strong, so `first_strong`
+> walked past them anyway.
+>
+> **The sweep itself had a bug worth recording.** Writing a mutation and
+> reverting it inside one filesystem mtime tick leaves a stale `.pyc`, the
+> mutated source never loads, and the sweep reports a survivor that was never
+> tried. It runs with bytecode off now. The failure is in the safe direction -
+> false survivors, never false confidence - but it costs an afternoon.
+>
+> **Not verified: "every screen is correct in Hebrew RTL, verified by
+> screenshot review."** Nothing here renders a screen and looks at it. What
+> is verified is the layer underneath: the direction is set, the alignments
+> and column orders mirror, every amount and date and tag is isolated, real
+> Israeli merchant names sit beside negative amounts without the minus sign
+> moving, and no string is left in English. Whether a particular custom-painted
+> widget looks right in a mirrored layout is a thing somebody has to see.
+>
+> **Not verified: the Hebrew wording.** It has not been read by a native
+> speaker. The strings are in one file, sorted, and `he.ts` says so in a
+> comment at the top. Both of these notes stay until somebody does the work.
+
 **Depends:** S47, S48, S49
 **Files:** `ui/i18n/`, `fintrack/locale/he.ts`, updates across `ui/`, `tests/ui/test_rtl.py`
 **Build:** Full Hebrew translation and RTL mirroring per DESIGN.md §10, including every custom-painted widget. Directional isolates around amounts, dates and tags so mixed-direction lines do not reorder. Numbers stay Latin.

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 DEFAULT_SECONDS: Final = tokens.TOAST_SECONDS
@@ -67,9 +68,9 @@ class Toast(QFrame):
 
         self._undo_button: QPushButton | None = None
         if undo is not None:
-            self._undo_button = QPushButton("Undo")
+            self._undo_button = QPushButton(tr("Undo"))
             self._undo_button.setProperty("variant", "quiet")
-            self._undo_button.setAccessibleName(f"undo: {message}")
+            self._undo_button.setAccessibleName(tr("undo: {}").format(message))
             self._undo_button.clicked.connect(self._fire_undo)
             layout.addWidget(self._undo_button)
 

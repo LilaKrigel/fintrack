@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from fintrack.core.models import CategorySource, ImportBatch, Transaction
 from fintrack.storage.repositories import Repositories
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.widgets import SURE_ENOUGH, ConfidenceBadge, Decision, MoneyLabel, isolate
 
@@ -90,7 +91,7 @@ def why_this_category(transaction: Transaction, category_name: str | None) -> st
     if source is None:
         return f"{name}. How it was chosen was not recorded."
     if source is CategorySource.USER:
-        return f"{name}, {BY_HAND.lower()}."
+        return f"{name}, {tr(BY_HAND).lower()}."
 
     reason = {
         CategorySource.RULE: "chosen by one of your rules",
@@ -119,7 +120,7 @@ class TransactionDetail(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.M)
 
-        self.empty = QLabel(NO_SELECTION)
+        self.empty = QLabel(tr(NO_SELECTION))
         self.empty.setProperty("role", "body")
         self.empty.setWordWrap(True)
         column.addWidget(self.empty)
@@ -151,7 +152,7 @@ class TransactionDetail(QWidget):
         self.why.setWordWrap(True)
         inner.addWidget(self.why)
 
-        self.override = QPushButton("Change category")
+        self.override = QPushButton(tr("Change category"))
         self.override.setProperty("variant", "quiet")
         self.override.clicked.connect(self.categorise_requested)
         inner.addWidget(self.override)
@@ -218,9 +219,9 @@ class TransactionDetail(QWidget):
         self._set("Charged", self._charged_text(txn))
         self._set("Account", self._account_name(txn))
         self._set("As the file said it", txn.merchant_raw)
-        self._set("Tags", ", ".join(sorted(txn.tags)) or NO_TAGS)
+        self._set("Tags", ", ".join(sorted(txn.tags)) or tr(NO_TAGS))
         self._set("Splits", self._splits_text(txn))
-        self._set("Note", txn.note or NO_NOTE)
+        self._set("Note", txn.note or tr(NO_NOTE))
         self._set("Imported from", self._import_text(txn))
         self._set("Row in the file", "" if txn.source_row is None else str(txn.source_row))
 
@@ -291,7 +292,7 @@ class TransactionDetail(QWidget):
 
     def _import_text(self, txn: Transaction) -> str:
         if txn.import_id is None:
-            return NO_IMPORT
+            return tr(NO_IMPORT)
         batch: ImportBatch = self._repos.imports.get(txn.import_id)
         return f"{batch.file_name}, {batch.imported_at.date().isoformat()}"
 

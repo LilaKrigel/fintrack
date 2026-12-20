@@ -31,6 +31,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QMenu, QTableView, QWidget
 
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 _Index = QModelIndex | QPersistentModelIndex
@@ -88,7 +89,7 @@ class DataTable(QTableView):
         self.setWordWrap(False)
         self.setTabKeyNavigation(True)
         self.setCornerButtonEnabled(False)
-        self.setAccessibleName("transactions")
+        self.setAccessibleName(tr("transactions"))
 
         vertical = self.verticalHeader()
         vertical.setVisible(False)
@@ -168,7 +169,7 @@ class DataTable(QTableView):
     def column_chooser(self) -> QMenu:
         """The menu behind a right-click on the header."""
         menu = QMenu(self)
-        menu.setAccessibleName("choose columns")
+        menu.setAccessibleName(tr("choose columns"))
         for column, name in enumerate(self.column_names()):
             action = menu.addAction(name)
             action.setCheckable(True)

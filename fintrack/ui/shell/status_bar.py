@@ -21,6 +21,7 @@ from typing import Final
 from PySide6.QtWidgets import QLabel, QStatusBar, QWidget
 
 from fintrack.core.dates import to_iso
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 LOCKED_GLYPH: Final = chr(0x1F512)
@@ -69,11 +70,11 @@ class StatusBar(QStatusBar):
         any application, and `C:/Users/<their name>/...` is a line about the
         person rather than about their money.
         """
-        self._account.setText(name or NO_DATABASE)
+        self._account.setText(name or tr(NO_DATABASE))
         self._account.setAccessibleName(self._account.text())
 
     def set_last_import(self, when: date | None) -> None:
-        text = f"Last import {to_iso(when)}" if when else NEVER_IMPORTED
+        text = f"Last import {to_iso(when)}" if when else tr(NEVER_IMPORTED)
         self._last_import.setText(text)
         self._last_import.setAccessibleName(text)
 

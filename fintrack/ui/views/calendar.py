@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 from fintrack.core.dates import Period, add_months
 from fintrack.core.money import Money
 from fintrack.storage.repositories import Repositories
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.figures import (
     Day,
@@ -95,7 +96,7 @@ class DayCell(Drillable):
         self.number.setProperty("role", "label")
         head.addWidget(self.number)
         head.addStretch(1)
-        self.flag = QLabel(NEGATIVE_GLYPH if day.goes_negative else "")
+        self.flag = QLabel(tr(NEGATIVE_GLYPH if day.goes_negative else ""))
         self.flag.setProperty("state", "critical" if day.goes_negative else None)
         head.addWidget(self.flag)
         box.addLayout(head)
@@ -112,7 +113,7 @@ class DayCell(Drillable):
             box.addWidget(line)
         extra = len(day.items) - ITEMS_PER_CELL
         if extra > 0:
-            more = QLabel(MORE_ITEMS.format(count=extra))
+            more = QLabel(tr(MORE_ITEMS).format(count=extra))
             more.setProperty("role", "caption")
             box.addWidget(more)
         box.addStretch(1)
@@ -134,10 +135,10 @@ class DayCell(Drillable):
     def _spoken(self, *, is_today: bool) -> str:
         parts = [human_day(self._day.on)]
         if is_today:
-            parts.append(TODAY.lower())
+            parts.append(tr(TODAY).lower())
         parts.append(f"balance {self._day.closing.format()}")
         if self._day.goes_negative:
-            parts.append(GOES_NEGATIVE)
+            parts.append(tr(GOES_NEGATIVE))
         if self._day.items:
             parts.append(f"{len(self._day.items)} items")
         return ", ".join(parts)
@@ -186,7 +187,7 @@ class CalendarView(QWidget):
 
         self.previous = QPushButton(chr(0x2039))
         self.previous.setProperty("variant", "quiet")
-        self.previous.setAccessibleName(PREVIOUS)
+        self.previous.setAccessibleName(tr(PREVIOUS))
         self.previous.clicked.connect(lambda: self.step(-1))
         line.addWidget(self.previous)
 
@@ -196,7 +197,7 @@ class CalendarView(QWidget):
 
         self.next = QPushButton(chr(0x203A))
         self.next.setProperty("variant", "quiet")
-        self.next.setAccessibleName(NEXT)
+        self.next.setAccessibleName(tr(NEXT))
         self.next.clicked.connect(lambda: self.step(1))
         line.addWidget(self.next)
         line.addStretch(1)
@@ -225,7 +226,7 @@ class CalendarView(QWidget):
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(tokens.Space.S)
 
-        title = QLabel(THIS_MONTH)
+        title = QLabel(tr(THIS_MONTH))
         title.setProperty("role", "h2")
         box.addWidget(title)
 
@@ -234,7 +235,7 @@ class CalendarView(QWidget):
         box.addLayout(self.sidebar_rows)
         box.addStretch(1)
 
-        self.sidebar_empty = EmptyState(EMPTY_GLYPH, NOTHING_DUE)
+        self.sidebar_empty = EmptyState(EMPTY_GLYPH, tr(NOTHING_DUE))
         box.addWidget(self.sidebar_empty)
         return card
 

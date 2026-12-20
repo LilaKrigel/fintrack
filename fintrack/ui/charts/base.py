@@ -46,6 +46,7 @@ from fintrack.ui.charts import marks
 from fintrack.ui.charts.data import ChartData, Series
 from fintrack.ui.charts.palette import MAX_SERIES, PaletteError, SlotAssignment
 from fintrack.ui.charts.table_model import ChartTableModel
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.widgets import DataTable, EmptyState
@@ -106,8 +107,8 @@ class ChartPanel(QWidget):
         self.canvas = self._build_canvas()
         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.table = DataTable()
-        self.table.setAccessibleName(f"{title}, as a table")
-        self.empty = EmptyState(EMPTY_GLYPH, NOTHING_YET)
+        self.table.setAccessibleName(tr("{}, as a table").format(title))
+        self.empty = EmptyState(EMPTY_GLYPH, tr(NOTHING_YET))
         for page in (self.canvas, self.table, self.empty):
             self.stack.addWidget(page)
         layout.addWidget(self.stack, 1)
@@ -127,10 +128,10 @@ class ChartPanel(QWidget):
         row.addWidget(self.title_label)
         row.addStretch(1)
 
-        self.toggle = QPushButton(SHOW_TABLE)
+        self.toggle = QPushButton(tr(SHOW_TABLE))
         self.toggle.setCheckable(True)
         self.toggle.setProperty("variant", "quiet")
-        self.toggle.setAccessibleName(f"show {self._title} as a table")
+        self.toggle.setAccessibleName(tr("show {} as a table").format(self._title))
         self.toggle.toggled.connect(self.show_table)
         row.addWidget(self.toggle)
         return row
@@ -281,7 +282,7 @@ class ChartPanel(QWidget):
         """The accessibility fallback, and how a number gets checked."""
         if self.toggle.isChecked() != showing:
             self.toggle.setChecked(showing)
-        self.toggle.setText(SHOW_CHART if showing else SHOW_TABLE)
+        self.toggle.setText(tr(SHOW_CHART) if showing else tr(SHOW_TABLE))
         self._show_right_page()
 
     @property

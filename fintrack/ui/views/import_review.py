@@ -48,6 +48,7 @@ from fintrack.core.reconcile import Reconciliation, reconcile
 from fintrack.ingest.dedup import Verdict
 from fintrack.ingest.normalize import RowProblem
 from fintrack.ingest.pipeline import ImportPreview
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.widgets import DataTable, MoneyField, isolate
 from fintrack.ui.widgets.table import SORT_KEY
@@ -465,12 +466,12 @@ class ReconciliationBanner(QFrame):
         row.setContentsMargins(tokens.Space.M, tokens.Space.S, tokens.Space.M, tokens.Space.S)
         row.setSpacing(tokens.Space.M)
 
-        prompt = QLabel("Closing balance on your statement")
+        prompt = QLabel(tr("Closing balance on your statement"))
         prompt.setProperty("role", "body")
         row.addWidget(prompt)
 
         self.field = MoneyField()
-        self.field.setAccessibleName("closing balance from the statement")
+        self.field.setAccessibleName(tr("closing balance from the statement"))
         self.field.setMaximumWidth(tokens.SIDEBAR_WIDTH)
         self.field.value_changed.connect(self.stated_changed)
         row.addWidget(self.field)
@@ -545,7 +546,7 @@ class ImportReview(QWidget):
 
         self.model = ReviewModel()
         self.table = DataTable(self.model)
-        self.table.setAccessibleName("rows this import would add")
+        self.table.setAccessibleName(tr("rows this import would add"))
         column.addWidget(self.table, stretch=1)
 
         self.banner = ReconciliationBanner()
@@ -565,8 +566,10 @@ class ImportReview(QWidget):
 
         if preview.file_seen_before:
             self.notice.setText(
-                "This exact file has been imported before. Every row will most "
-                "likely come back as already imported."
+                tr(
+                    "This exact file has been imported before. Every row will most "
+                    "likely come back as already imported."
+                )
             )
             self.notice.show()
         else:

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from fintrack.core.dates import Period, add_months
+from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
 CHECK: Final = chr(0x2713)
@@ -136,9 +137,9 @@ class DateRangePicker(QWidget):
             field.setCalendarPopup(True)
             field.setAccessibleName(name)
             field.dateChanged.connect(self._custom_changed)
-        footer.addWidget(QLabel("From"))
+        footer.addWidget(QLabel(tr("From")))
         footer.addWidget(self._from)
-        footer.addWidget(QLabel("To"))
+        footer.addWidget(QLabel(tr("To")))
         footer.addWidget(self._to)
         layout.addLayout(footer)
 
