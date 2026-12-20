@@ -2868,6 +2868,71 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** —
 
 ### S52 — Onboarding
+> **Done,** with one line of it unverified - see the last paragraph.
+> `ui/wizards/onboarding.py`, `tests/ui/test_onboarding.py`, 73 tests,
+> 85/85 mutations caught.
+>
+> **The no-recovery warning is a gate, not a label.** A test that asserted
+> the sentence is on screen would pass on a wizard that let somebody walk
+> straight past it. So the claim is tested three ways: a valid, confirmed,
+> long-enough passphrase with the box unticked is *not* ready; pressing
+> Continue then raises rather than quietly doing nothing; and no database
+> appears on disk, which is the only form of it a person would care about.
+> The sentence itself is S42's `NO_RECOVERY_WARNING` rather than a second
+> wording - two wordings would mean one of them is the one somebody
+> remembers.
+>
+> **The route is a pure function, so every route has a test.** The same
+> decision S43 made. `path_through` gives the whole journey from two
+> arguments, and the two rules it encodes are worth stating: no recovery key
+> means no page about one, and *no accounts means no statement step*, because
+> offering to import a statement with nowhere to put it is a dead end, and a
+> first run is exactly when somebody cannot know why the button does nothing.
+> `DONE` is deliberately not in the route - it is where the wizard stops
+> being, not a page, and counting it would make a two-page first run
+> announce itself as three.
+>
+> **This wizard crosses a line S43 never does.** The import wizard writes
+> nothing until its last step and cancelling leaves the ledger untouched.
+> Here step one *creates a database* and nothing afterwards can un-create
+> one, so the point of no return is named: `Step.writes` is true for
+> `PASSPHRASE` alone. The accounts step writes rows too, and the difference
+> is real - a row can be deleted, where a database that exists cannot be made
+> not to have existed.
+>
+> **"Usable in ten minutes" is tested as a count, because ten minutes is not
+> assertable.** What makes a first run long is countable: how many things a
+> person must supply before the application is usable. `REQUIRED_OF_A_NEW_USER`
+> is three - a passphrase, its confirmation, the acknowledgement - and a test
+> fills in exactly those three and insists that is enough to reach the end.
+> A fifth mandatory step cannot be added without somebody changing that
+> number on purpose.
+>
+> Eighty-five mutations, six survivors on the first run. Four were real
+> holes and now have tests: a half-typed row counting as an account (which
+> would have conjured a statement step out of a name somebody was still
+> typing), the title not following the step, the wizard asking the first
+> page whether it could continue instead of the page it was on, and
+> `statement_imported` not recording anything. The other two were defensive
+> code for a state this wizard cannot be in - both branches handling a
+> locked session, when the accounts step is only reachable through
+> `database_created`. No mutation of either could be told apart, so both
+> were deleted rather than given tests.
+>
+> **One mutation found a bug that would only have appeared under a typing
+> finger.** `route` is recomputed on every keystroke so the "Step 2 of 3"
+> label can grow a statement step as soon as an account exists - and it was
+> building the accounts to count them, which refuses a half-typed row. The
+> first character of an account name raised out of a label repaint.
+> `ready_count` counts instead of building.
+>
+> **Not verified: "a new user reaches a populated Overview in under ten
+> minutes without documentation."** That is a claim about a person, and
+> nobody who has not seen this code has tried it. What is verified is
+> everything underneath it - the three fields, the gate, the skippable
+> steps, a real database that opens with the passphrase afterwards. This
+> note stays until somebody watches a first run.
+
 **Depends:** S42, S43, S47
 **Files:** `ui/wizards/onboarding.py`, `tests/ui/test_onboarding.py`
 **Build:** The four-step first run from DESIGN.md §8, ending on Overview with real data. The passphrase step carries an unmistakable, honest warning that there is no recovery.
