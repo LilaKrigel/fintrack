@@ -104,10 +104,19 @@ class ReportError(ValueError):
 
 
 class View(StrEnum):
-    """Which way the same lines are being looked at."""
+    """Which way the same lines are being looked at.
 
-    CHART = tr(CHART)
-    TABLE = tr(TABLE)
+    The values are identifiers, not words. S53's retrofit wrapped them
+    in `tr` and nothing noticed, because in English the translation of
+    "chart" is "chart" - but the member's value is what a saved view
+    preference is written as, so in Hebrew this enum would have had
+    different values than the ones already on disk. S56 found it by
+    rendering the screen in Hebrew. `tests/ui/test_rtl.py` now refuses
+    a `tr` anywhere in an enum body.
+    """
+
+    CHART = CHART
+    TABLE = TABLE
 
 
 # ---------------------------------------------------------------------------
@@ -342,7 +351,7 @@ class ReportsView(QWidget):
 
         self.toggle = QButtonGroup(self)
         toggles = QHBoxLayout()
-        for index, (name, label) in enumerate(((tr(CHART), "Chart"), (tr(TABLE), "Table"))):
+        for index, (name, label) in enumerate(((CHART, tr("Chart")), (TABLE, tr("Table")))):
             button = QPushButton(label)
             button.setCheckable(True)
             button.setChecked(index == 0)
@@ -355,7 +364,7 @@ class ReportsView(QWidget):
         column.addLayout(toggles)
 
         self.pages = QStackedWidget()
-        self.chart = BarChart("Amount", ChartData((), ()), mode=self._mode)
+        self.chart = BarChart(tr("Amount"), ChartData((), ()), mode=self._mode)
         self.table = DataTable()
         self.table.setAccessibleName(tr("report"))
         self.rows_panel = QWidget()
@@ -369,7 +378,7 @@ class ReportsView(QWidget):
 
         self.empty = EmptyState(
             "[]",
-            "Nothing in this period. Try a wider range, or a different grouping.",
+            tr("Nothing in this period. Try a wider range, or a different grouping."),
         )
         self.empty.setVisible(False)
         column.addWidget(self.empty)
@@ -469,7 +478,7 @@ class ReportsView(QWidget):
 
 
 def _title_for(report: Report) -> str:
-    label = dict(GROUPINGS).get(report.group_by, report.group_by.value)
+    label = tr(dict(GROUPINGS).get(report.group_by, report.group_by.value))
     if report.period is None:
         return label
     return f"{label}, {report.period}"

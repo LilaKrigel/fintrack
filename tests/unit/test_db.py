@@ -444,6 +444,7 @@ def test_an_existing_database_upgrades_to_a_new_migration(database: Database) ->
     conn.execute("DROP INDEX IF EXISTS idx_txn_charge_date")  # 002
     conn.execute("DROP INDEX IF EXISTS idx_txn_amount")  # 002
     conn.execute("ALTER TABLE audit_log DROP COLUMN undone")  # 003
+    conn.execute("DROP INDEX IF EXISTS idx_txn_account_charge_amount")  # 004
     conn.execute("PRAGMA user_version = 1")
 
     applied = apply_migrations(conn)
@@ -455,5 +456,6 @@ def test_an_existing_database_upgrades_to_a_new_migration(database: Database) ->
     }
     assert "idx_txn_charge_date" in indexes
     assert "idx_txn_amount" in indexes
+    assert "idx_txn_account_charge_amount" in indexes
     columns = {r[1] for r in conn.execute("PRAGMA table_info(audit_log)")}
     assert "undone" in columns

@@ -491,7 +491,7 @@ class ChooseFilesPage(QWidget):
 
         self.empty = EmptyState(
             chr(0x2193),
-            "Drop statement files here, or browse. A folder is fine.",
+            tr("Drop statement files here, or browse. A folder is fine."),
         )
         column.addWidget(self.empty, stretch=1)
 

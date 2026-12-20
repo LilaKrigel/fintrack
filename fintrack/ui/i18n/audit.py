@@ -28,29 +28,36 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-SHOWING_CALLS: Final = frozenset(
-    {
-        "QLabel",
-        "QPushButton",
-        "QCheckBox",
-        "QRadioButton",
-        "QGroupBox",
-        "QAction",
-        "QToolButton",
-        "EmptyState",
-        "StatTile",
-        "Toast",
-        "_labelled",
-    }
-)
-"""Constructors whose first positional string is on screen.
+SHOWING_CALLS: Final[dict[str, int]] = {
+    "QLabel": 0,
+    "QPushButton": 0,
+    "QCheckBox": 0,
+    "QRadioButton": 0,
+    "QGroupBox": 0,
+    "QAction": 0,
+    "QToolButton": 0,
+    "Toast": 0,
+    "_labelled": 0,
+    "_section": 0,
+    # These two take a glyph first and the sentence second. Reading
+    # argument zero of an `EmptyState` collects a box-drawing
+    # character and leaves the sentence beside it untranslated, which
+    # is what happened: S56 found five empty states still in English
+    # on screens this guard had passed.
+    "EmptyState": 1,
+    "StatTile": 1,
+}
+"""Calls that put a string on screen, and which argument carries it.
 
-`_labelled` is this codebase's own caption-and-control pair, not a Qt
-class. It is here because S54 found nine labels - Theme, Period, Back
-up, Keep this many - that went through it and therefore past the
-guard, which is the exact failure the guard exists to prevent. A
-helper that puts words on screen belongs in this list however local
-it is."""
+A map rather than a set, because the position is not always zero and
+guessing that it is produces a guard that passes a screen it never
+actually read.
+
+`_labelled` and `_section` are this codebase's own helpers, not Qt
+classes. They are here because a helper that puts words on screen
+belongs in this list however local it is - S54 and S56 each found a
+set of labels that went past the guard through one of them.
+"""
 
 SHOWING_METHODS: Final = frozenset(
     {
@@ -174,11 +181,23 @@ def template_of(node: ast.JoinedStr) -> str:
 def visible_strings(source: str, relative: str = "") -> set[str]:
     """Every literal this file would show a person.
 
-    Includes wrapped and unwrapped alike: this is what a catalogue
-    has to cover, and `unwrapped` is the separate question of what
-    the code forgot.
+    Two sources, and the second one took three rounds of missed
+    translations to arrive at. The first is the showing positions -
+    a literal handed to a widget. The second is *every* string passed
+    to `tr`, wherever it sits: a caption built in a tuple inside a
+    loop is not a showing position and never was, but the code has
+    asked for a translation of it, and a catalogue that does not have
+    it leaves that caption in English on an otherwise Hebrew screen.
+
+    If the code asks, the file needs the entry. That rule needs no
+    knowledge of where the string was standing.
     """
-    return {hit[0] for hit in _showing(ast.parse(source), relative)}
+    tree = ast.parse(source)
+    found = {hit[0] for hit in _showing(tree, relative)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _calls_wrapper(node) and node.args:
+            found |= {text for text in _literals(node.args[0]) if is_prose(text)}
+    return found
 
 
 def unwrapped(source: str, where: str = "<sample>", relative: str = "") -> list[str]:
@@ -303,8 +322,10 @@ def _showing_positions(
             name = node.func.id
         elif isinstance(node.func, ast.Attribute):
             name = node.func.attr
-        if name in SHOWING_CALLS and node.args:
-            yield node.args[0]
+        if name in SHOWING_CALLS:
+            index = SHOWING_CALLS[name]
+            if len(node.args) > index:
+                yield node.args[index]
         elif name in SHOWING_METHODS:
             yield from node.args[:1]
     elif at_top and isinstance(node, ast.AnnAssign) and _is_shown_constant(node.target, denied):
@@ -368,6 +389,10 @@ NOT_PROSE: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "views/alerts.py": frozenset({"STATES"}),
+    # The two `View` members' values. Lowercase identifiers that the
+    # segmented control keys on and a saved preference is written as -
+    # the words a person reads are separate literals beside them.
+    "views/reports.py": frozenset({"CHART", "TABLE"}),
     "views/figures.py": frozenset({"SEVERITIES", "CASH_BASIS", "SPENDING_BASIS"}),
     "theme/tokens.py": frozenset({"GENERIC_FALLBACK", "FONT_STACKS", "LIGHT", "DARK", "STATUS"}),
     "wizards/import_wizard.py": frozenset({"DATE_FORMATS", "STATEMENT_SUFFIXES"}),
@@ -398,17 +423,58 @@ translation machinery; its own constants are isolate characters and
 language codes, not sentences."""
 
 
+WORDS_IN_MACHINERY: Final = ("names.py",)
+"""The one file inside the machinery that holds English.
+
+`i18n/names.py` is the table of display names for the enums the
+interface shows, so its strings have to reach the catalogue like any
+other. Excluding the whole package would leave forty words out of
+`he.ts` and nothing would say so.
+"""
+
+
 def files_in(folder: Path) -> list[Path]:
-    """Every screen file under a directory, machinery excluded."""
+    """Every file under a directory that can put words on a screen."""
     return [
         path
         for path in sorted(folder.rglob("*.py"))
-        if not any(part in MACHINERY for part in path.parts)
+        if path.name in WORDS_IN_MACHINERY or not any(part in MACHINERY for part in path.parts)
     ]
 
 
 def relative_to_ui(path: Path, folder: Path) -> str:
     return path.relative_to(folder).as_posix()
+
+
+def translated_enum_members(source: str, where: str = "<sample>") -> list[str]:
+    """Enum members whose value is run through `tr`.
+
+    An enum member's value is an identifier: it is written to the
+    database, used as a settings value and compared against strings
+    already on disk. Translating it makes the identifier depend on
+    the language, so the same preference saved in Hebrew and read in
+    English is two different values.
+
+    It is invisible in English, where most translations are the
+    source text, which is exactly how one of these shipped.
+    """
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        if not any(
+            (isinstance(base, ast.Name) and base.id.endswith("Enum"))
+            or (isinstance(base, ast.Attribute) and base.attr.endswith("Enum"))
+            for base in node.bases
+        ):
+            continue
+        for statement in node.body:
+            if not isinstance(statement, ast.Assign | ast.AnnAssign):
+                continue
+            value = statement.value
+            if value is not None and _is_wrapped(value):
+                found.append(f"{where}:{statement.lineno}: {node.name} member is translated")
+    return found
 
 
 def sources_in(folder: Path) -> set[str]:
@@ -425,6 +491,7 @@ __all__ = [
     "NOT_PROSE",
     "SHOWING_CALLS",
     "SHOWING_METHODS",
+    "WORDS_IN_MACHINERY",
     "WRAPPERS",
     "denied_in",
     "files_in",
@@ -433,6 +500,7 @@ __all__ = [
     "relative_to_ui",
     "sources_in",
     "template_of",
+    "translated_enum_members",
     "unwrapped",
     "visible_strings",
 ]

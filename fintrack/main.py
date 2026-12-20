@@ -8,7 +8,9 @@ which is true.
 
 from __future__ import annotations
 
+import contextlib
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
@@ -35,9 +37,124 @@ def build(app: QApplication) -> MainWindow:
     return MainWindow(geometry=SettingsGeometry(QSettings(ORGANISATION, APPLICATION)))
 
 
-def main() -> int:
+def self_check() -> int:
+    """Prove this build can do the one thing a build usually cannot.
+
+    A PyInstaller build that exits zero has collected some files. It
+    has not shown that the SQLCipher DLL came with them, and that is
+    the failure this application's packaging actually has: the window
+    opens, the unlock screen draws, and the first attempt to make a
+    database fails. Nothing in the import graph mentions that DLL, so
+    nothing but running it finds out.
+
+    So this creates a real encrypted database in a temporary folder,
+    writes a row, closes it, reopens it with the same passphrase and
+    reads the row back - then deletes the lot. Run by
+    `packaging/build.ps1` immediately after the build, and runnable by
+    hand on a machine that has never seen Python:
+
+        "FinTrack Local.exe" --self-check
+
+    **The report is written to a file, not only printed.** The shipped
+    executable is windowed - built on PyInstaller's `runw` bootloader
+    so that double-clicking it does not flash a console - and a
+    windowed process on Windows has no stdout to print to and does not
+    hand its exit code back to the shell that started it. The first
+    version of this printed its results and returned a code, and
+    `build.ps1` dutifully checked both: it received an empty string
+    and no exit code, and reported success for a check that had told
+    it nothing. A file is the one channel that survives.
+
+    Deliberately not a test fixture. A test proves the source works on
+    a developer's machine; this proves the *binary* works on the
+    machine holding it, which is a different claim and the one S56's
+    acceptance criterion is about.
+    """
+    import shutil
+    import tempfile
+    from datetime import date
+
+    from fintrack.core.models import Account, AccountKind, Transaction
+    from fintrack.core.money import Money
+    from fintrack.storage.crypto import KdfParams
+    from fintrack.storage.db import Database, sqlcipher_version
+    from fintrack.storage.repositories import Repositories
+
+    lines: list[str] = []
+
+    def say(message: str) -> None:
+        lines.append(message)
+        print(message)
+
+    folder = Path(tempfile.mkdtemp(prefix="fintrack-self-check-"))
+    report = Path(tempfile.gettempdir()) / "fintrack-self-check.txt"
+    passphrase = "a self check passphrase"
+    # Turned down on purpose: this is checking that the cipher works,
+    # not how long the real key derivation takes. A full-cost check
+    # would add a second to every build for no extra confidence.
+    cheap = KdfParams(time_cost=1, memory_cost=8, parallelism=1)
+
+    try:
+        say(f"FinTrack Local {__version__}")
+        say(f"SQLCipher: {sqlcipher_version()}")
+
+        database, recovery = Database.create(folder / "Check.fintrack", passphrase, params=cheap)
+        repos = Repositories(database)
+        account = repos.accounts.add(
+            Account(name="Check", kind=AccountKind.CHECKING, opening_date=date(2026, 1, 1))
+        )
+        assert account.id is not None
+        repos.transactions.add(
+            Transaction(
+                account_id=account.id,
+                purchase_date=date(2026, 1, 2),
+                charge_date=date(2026, 1, 2),
+                amount=Money.parse("-123.45"),
+                merchant_raw="Self check",
+                identity_hash="selfcheck".ljust(16, "0"),
+            )
+        )
+        database.close()
+        say("created and wrote a row")
+
+        reopened = Database.open(folder / "Check.fintrack", passphrase)
+        try:
+            rows = Repositories(reopened).transactions.page(None)
+            if [row.amount for row in rows] != [Money.parse("-123.45")]:
+                say("FAILED: the row did not come back")
+                return 1
+        finally:
+            reopened.close()
+        say("closed, reopened and read it back")
+        say(f"recovery key issued: {'yes' if recovery else 'no'}")
+    except Exception as error:
+        say(f"FAILED: {type(error).__name__}: {error}")
+        _write_report(report, lines, passed=False)
+        return 1
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+    say("self-check passed")
+    _write_report(report, lines, passed=True)
+    return 0
+
+
+def _write_report(path: Path, lines: list[str], *, passed: bool) -> None:
+    """The one channel a windowed process has back to whoever ran it."""
+    lines.append("RESULT: PASS" if passed else "RESULT: FAIL")
+    # A failure here is not worth reporting through: whoever wanted the
+    # report is reading the file that could not be written.
+    with contextlib.suppress(OSError):
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
     """Start the application. Returns the process exit code."""
-    app = QApplication(sys.argv)
+    arguments = sys.argv if argv is None else argv
+    if "--self-check" in arguments:
+        return self_check()
+
+    app = QApplication(arguments)
     window = build(app)
     window.show()
     return app.exec()

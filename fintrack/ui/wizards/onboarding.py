@@ -77,7 +77,7 @@ from PySide6.QtWidgets import (
 from fintrack.core.models import Account, AccountKind
 from fintrack.core.money import Money, MoneyError
 from fintrack.services.session import Session
-from fintrack.ui.i18n import tr
+from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.settings import MIN_LENGTH, MISMATCH, TOO_SHORT
 from fintrack.ui.views.unlock import NO_RECOVERY_WARNING, WRITE_IT_DOWN
@@ -87,9 +87,6 @@ ACKNOWLEDGE: Final = "I understand that a lost passphrase cannot be recovered"
 cannot be undone, apologised for or worked around."""
 
 KEPT_IT: Final = "I have written the recovery key down"
-
-TITLES: Final[dict[Step, str]] = {}
-"""Filled in below `Step`, which it refers to."""
 
 REQUIRED_OF_A_NEW_USER: Final = 3
 """How many things a person must supply before the application is
@@ -153,15 +150,17 @@ class Step(StrEnum):
         return self in (Step.ACCOUNTS, Step.STATEMENT)
 
 
-TITLES.update(
-    {
-        Step.PASSPHRASE: "Choose a passphrase",
-        Step.RECOVERY: "Your recovery key",
-        Step.ACCOUNTS: "Add your accounts",
-        Step.STATEMENT: "Import a statement",
-        Step.DONE: "You are set up",
-    }
-)
+TITLES: Final[dict[Step, str]] = {
+    Step.PASSPHRASE: "Choose a passphrase",
+    Step.RECOVERY: "Your recovery key",
+    Step.ACCOUNTS: "Add your accounts",
+    Step.STATEMENT: "Import a statement",
+    Step.DONE: "You are set up",
+}
+"""What the heading says on each step. A plain table so that the
+audit in `ui/i18n/audit.py` can see the words: built with `.update()`
+it was invisible to it, and "Choose a passphrase" was the one string
+on the first screen of a Hebrew first run still in English."""
 
 
 def step_after_passphrase(*, recovery_key: str | None) -> Step:
@@ -317,8 +316,8 @@ class PassphrasePage(QWidget):
         self.passphrase = QLineEdit()
         self.confirmation = QLineEdit()
         for field, label in (
-            (self.passphrase, "Passphrase"),
-            (self.confirmation, "Passphrase again"),
+            (self.passphrase, tr("Passphrase")),
+            (self.confirmation, tr("Passphrase again")),
         ):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             field.textChanged.connect(self._changed)
@@ -466,7 +465,7 @@ class AccountRow(QFrame):
 
         self.kind = QComboBox()
         for kind in KINDS:
-            self.kind.addItem(kind.value.replace("_", " ").title(), kind.value)
+            self.kind.addItem(names.account_kind(kind), kind.value)
         self.kind.currentIndexChanged.connect(lambda _index: self.changed.emit())
         self.kind.setAccessibleName(tr("Kind of account"))
         row.addWidget(self.kind, 1)

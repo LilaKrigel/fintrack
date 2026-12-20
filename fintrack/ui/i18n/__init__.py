@@ -15,6 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication
 
+from fintrack.ui.i18n import names
 from fintrack.ui.i18n.catalogue import (
     Catalogue,
     CatalogueError,
@@ -85,6 +86,7 @@ __all__ = [
     "mirrored",
     "mirrored_columns",
     "missing_from",
+    "names",
     "parse",
     "strip_isolates",
     "tag",

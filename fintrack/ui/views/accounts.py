@@ -39,7 +39,7 @@ from fintrack.core.models import Account, BalanceAssertion
 from fintrack.core.money import Money
 from fintrack.core.reconcile import Cause, Reconciliation, reconcile_series
 from fintrack.storage.repositories import Repositories, TransactionFilter
-from fintrack.ui.i18n import tr
+from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import EMPTY_GLYPH, Drillable, clear_layout
@@ -113,18 +113,18 @@ def standing_of(
     if not assertions:
         return Standing(account, balance, None, None)
 
+    # The gap is `statement - (opening balance + every charge up to the
+    # statement date)`, which is one SUM in SQL. This used to load every
+    # transaction of the account and hand them to `reconcile_series`,
+    # which is the same arithmetic done in Python over a hundred thousand
+    # rows: S56 measured the accounts screen at 112ms against a 100ms
+    # target, and that was one account. The candidate causes still need
+    # the rows, and `ReconcilePanel` still loads them - but only when
+    # somebody asks to check an account, rather than on every card every
+    # time the screen is drawn.
     latest = max(assertions, key=lambda item: item.as_of)
-    results = reconcile_series(
-        account=account,
-        transactions=repos.transactions.page(
-            TransactionFilter(account_ids=(account.id,), include_transfers=True),
-            limit=ROW_CAP,
-            offset=0,
-        ),
-        assertions=assertions,
-    )
-    found = next(item for item in results if item.as_of == latest.as_of)
-    return Standing(account, balance, latest.as_of, found.gap)
+    computed = repos.accounts.balance(account.id, as_of=latest.as_of)
+    return Standing(account, balance, latest.as_of, latest.balance - computed)
 
 
 class AccountCard(Drillable):
@@ -140,7 +140,7 @@ class AccountCard(Drillable):
                 label=account.name,
                 amount=standing.balance,
                 filters=TransactionFilter(account_ids=(account.id,)),
-                caption=account.kind.value.replace("_", " "),
+                caption=names.account_kind(account.kind),
                 sums_its_rows=False,
             ),
             parent=parent,
@@ -329,7 +329,7 @@ class AccountsView(QWidget):
 
         self.empty = EmptyState(
             EMPTY_GLYPH,
-            "No accounts yet. Add one, and import a statement into it.",
+            tr("No accounts yet. Add one, and import a statement into it."),
         )
         self.empty.setVisible(False)
         column.addWidget(self.empty)

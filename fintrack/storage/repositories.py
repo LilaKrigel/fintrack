@@ -987,6 +987,16 @@ class Repositories:
         self.audit = AuditLog(connect)
 
     @property
+    def database(self) -> Any:
+        """The database these repositories sit on.
+
+        Exposed for the handful of callers that need the file rather
+        than its rows - refreshing query-planner statistics after an
+        import, which is S56's.
+        """
+        return self._database
+
+    @property
     def connection(self) -> Any:
         return self._database.connection()
 

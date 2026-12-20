@@ -240,7 +240,7 @@ class NetWorthView(QWidget):
 
         self.empty = EmptyState(
             "[]",
-            "No accounts yet. Add one, or import a statement, and this fills in.",
+            tr("No accounts yet. Add one, or import a statement, and this fills in."),
         )
         self.empty.setVisible(False)
         column.addWidget(self.empty)

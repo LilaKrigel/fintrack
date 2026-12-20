@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from fintrack.core.dates import Period, add_months
-from fintrack.ui.i18n import tr
+from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
 
 CHECK: Final = chr(0x2713)
@@ -116,7 +116,12 @@ class DateRangePicker(QWidget):
 
         self._buttons: dict[Preset, QPushButton] = {}
         for option in Preset:
-            button = QPushButton(option.value)
+            # No text here: `_refresh` below sets it, with or without
+            # the selected marker, and a name given twice is a name two
+            # places can disagree about. No mutation of a constructor
+            # argument that is overwritten before anybody sees it could
+            # be told apart, which is how S56 found this.
+            button = QPushButton()
             button.setProperty("variant", "quiet")
             button.setCheckable(True)
             button.setAccessibleName(option.value)
@@ -193,7 +198,7 @@ class DateRangePicker(QWidget):
             chosen = option is self._preset
             button.setChecked(chosen)
             marker = CHECK if chosen else PAD
-            button.setText(f"{marker} {option.value}")
+            button.setText(f"{marker} {names.preset(option.value)}".strip())
 
 
 __all__ = ["CHECK", "PAD", "DateRangePicker", "Preset"]

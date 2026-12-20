@@ -105,8 +105,16 @@ class ImportService:
         now: datetime | None = None,
         progress: Progress | None = None,
     ) -> ImportBatch:
-        """Write the new rows. Atomic, recorded, and undoable."""
-        return pipeline_commit(preview, self._repos, source=source, now=now, progress=progress)
+        """Write the new rows. Atomic, recorded, and undoable.
+
+        The query planner's statistics are refreshed afterwards. An
+        import is the one moment the table changes shape enough for
+        them to matter, and a plan chosen from stale statistics is how
+        a report that was fast in January becomes slow in June.
+        """
+        batch = pipeline_commit(preview, self._repos, source=source, now=now, progress=progress)
+        self._repos.database.analyse()
+        return batch
 
     def undo(self, batch_id: int) -> int:
         """Take an import back out. Returns how many rows it removed."""

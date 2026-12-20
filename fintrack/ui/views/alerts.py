@@ -134,7 +134,7 @@ class SeverityGroup(QFrame):
         column.setContentsMargins(*(tokens.Space.M,) * 4)
         column.setSpacing(tokens.Space.XS)
 
-        self.heading = QLabel(f"{HEADINGS[severity]} ({len(alerts)})")
+        self.heading = QLabel(f"{tr(HEADINGS[severity])} ({len(alerts)})")
         self.heading.setProperty("role", "heading")
         column.addWidget(self.heading)
 

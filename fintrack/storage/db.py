@@ -307,9 +307,45 @@ class Database:
             self._connections.append(connection)
         return connection
 
+    ANALYSIS_LIMIT: Final = 400
+    """How many index rows `PRAGMA optimize` may sample per index.
+
+    SQLite's own recommendation. Unbounded, `ANALYZE` on a large table
+    is slow enough to be noticed at exactly the moment somebody is
+    closing the window; four hundred samples is enough to tell a
+    useful index from a useless one.
+    """
+
+    def analyse(self) -> None:
+        """Refresh the statistics the query planner reasons from.
+
+        Without them SQLite assumes an equality constraint is
+        selective, and `transfer_id IS NULL` - true of every row in a
+        household that has never recorded a transfer - looks like the
+        best index in the table. S56 measured a month report choosing
+        that index and scanning all hundred thousand rows: 250 ms
+        against a 300 ms target, with the right plan taking 3 ms.
+
+        Called after an import, which is the only time the shape of
+        the table changes enough to matter.
+        """
+        self._check_open()
+        connection = self.connection()
+        connection.execute("ANALYZE")
+        connection.commit()
+
     def close(self) -> None:
-        """Close every connection. Safe to call more than once."""
+        """Close every connection. Safe to call more than once.
+
+        Each one is given a chance to refresh stale statistics on the
+        way out - SQLite's recommended idiom, bounded so that closing
+        a window never waits on a full table scan.
+        """
         with self._lock:
+            for connection in self._connections:
+                with contextlib.suppress(Exception):
+                    connection.execute(f"PRAGMA analysis_limit={self.ANALYSIS_LIMIT}")
+                    connection.execute("PRAGMA optimize")
             for connection in self._connections:
                 # A connection that is already broken must not stop us
                 # closing the rest.

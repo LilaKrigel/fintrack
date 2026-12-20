@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
 
 from fintrack.storage.backup import Cadence
 from fintrack.storage.crypto import WrongPassphraseError
-from fintrack.ui.i18n import tr
+from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
 
@@ -265,11 +265,11 @@ class SettingsView(QWidget):
         return panel, column
 
     def _appearance(self) -> QWidget:
-        panel, column = self._section("Appearance")
+        panel, column = self._section(tr("Appearance"))
 
         self.theme = QComboBox()
         for mode in Mode:
-            self.theme.addItem(mode.value.title(), mode.value)
+            self.theme.addItem(names.theme(mode), mode.value)
         self.theme.setCurrentIndex(_index_of(self.theme, self.settings.get(THEME)))
         self.theme.currentIndexChanged.connect(
             lambda _index: self._write(THEME, str(self.theme.currentData()))
@@ -288,10 +288,8 @@ class SettingsView(QWidget):
         column.addWidget(_labelled(tr("Text size"), self.text_size))
 
         self.first_weekday = QComboBox()
-        for number, name in enumerate(
-            ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-        ):
-            self.first_weekday.addItem(name, number)
+        for number in range(len(names.WEEKDAYS)):
+            self.first_weekday.addItem(names.weekday(number), number)
         self.first_weekday.setCurrentIndex(int(self.settings.get(FIRST_WEEKDAY)))
         self.first_weekday.currentIndexChanged.connect(
             lambda index: self._write(FIRST_WEEKDAY, index)
@@ -300,7 +298,7 @@ class SettingsView(QWidget):
         return panel
 
     def _reports(self) -> QWidget:
-        panel, column = self._section("Reports")
+        panel, column = self._section(tr("Reports"))
 
         self.basis = QComboBox()
         self.basis.addItem(tr("When it was bought"), "purchase")
@@ -313,11 +311,11 @@ class SettingsView(QWidget):
         return panel
 
     def _backup(self) -> QWidget:
-        panel, column = self._section("Backup")
+        panel, column = self._section(tr("Backup"))
 
         self.cadence = QComboBox()
         for cadence in Cadence:
-            self.cadence.addItem(cadence.value.title(), cadence.value)
+            self.cadence.addItem(names.cadence(cadence), cadence.value)
         self.cadence.setCurrentIndex(_index_of(self.cadence, self.settings.get(BACKUP_CADENCE)))
         self.cadence.currentIndexChanged.connect(
             lambda _index: self._write(BACKUP_CADENCE, str(self.cadence.currentData()))
@@ -340,7 +338,7 @@ class SettingsView(QWidget):
         return panel
 
     def _security(self) -> QWidget:
-        panel, column = self._section("Security")
+        panel, column = self._section(tr("Security"))
 
         self.warning = QLabel(tr(BACKUPS_KEEP_THE_OLD_PASSPHRASE))
         self.warning.setProperty("role", "caption")
@@ -351,9 +349,9 @@ class SettingsView(QWidget):
         self.replacement = QLineEdit()
         self.confirmation = QLineEdit()
         for field, label in (
-            (self.current, "Current passphrase"),
-            (self.replacement, "New passphrase"),
-            (self.confirmation, "New passphrase again"),
+            (self.current, tr("Current passphrase")),
+            (self.replacement, tr("New passphrase")),
+            (self.confirmation, tr("New passphrase again")),
         ):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             column.addWidget(_labelled(label, field))

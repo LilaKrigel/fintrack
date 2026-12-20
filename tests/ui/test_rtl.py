@@ -34,13 +34,15 @@ Not covered here: whether a screen *looks* right. See the S53 note.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from fintrack.core.money import Money
 from fintrack.ui.i18n import (
@@ -75,6 +77,7 @@ from fintrack.ui.i18n.audit import (
     is_prose,
     relative_to_ui,
     sources_in,
+    translated_enum_members,
     unwrapped,
     visible_strings,
 )
@@ -565,6 +568,138 @@ def test_the_english_run_is_left_in_english(ui: QApplication, english: None) -> 
     assert headers() == ("Name", "Amount", "Transactions")
 
 
+def visible_text(root: QWidget) -> list[str]:
+    """Every string a person can read on this screen.
+
+    Labels, buttons, checkboxes and the entries of every combo box.
+    Collected off the built widgets, which is the only place that
+    knows what a loop or a table lookup finally put on screen.
+    """
+    from PySide6.QtWidgets import QAbstractButton, QComboBox, QLabel
+
+    found: list[str] = []
+    for widget in root.findChildren(QWidget):
+        if isinstance(widget, QComboBox):
+            found += [widget.itemText(i) for i in range(widget.count())]
+        elif isinstance(widget, QLabel | QAbstractButton):
+            found.append(widget.text())
+    return [strip_isolates(text).strip() for text in found if strip_isolates(text).strip()]
+
+
+LATIN_IS_FINE = re.compile(r"^[\W\d_]+$")
+"""A string with no letters in it - a number, a currency symbol, a
+separator - is the same in both languages and is not a translation
+failure."""
+
+
+def english_on(root: QWidget) -> list[str]:
+    """Chrome that is still in English."""
+    return [
+        text
+        for text in visible_text(root)
+        if not has_hebrew(text) and not LATIN_IS_FINE.match(text)
+    ]
+
+
+@pytest.fixture
+def empty_repos(tmp_path: Path) -> Iterator[object]:
+    """A database with nothing in it.
+
+    Empty on purpose: a screen with transactions on it shows merchant
+    names, which are a household's own words and must never be
+    translated. With no data, every string on the screen is the
+    application's own - so "is any of this still English" becomes a
+    question with a clean answer.
+    """
+    from fintrack.storage.crypto import KdfParams
+    from fintrack.storage.db import Database
+    from fintrack.storage.repositories import Repositories
+
+    database, _ = Database.create(
+        tmp_path / "Empty.fintrack",
+        "a passphrase long enough",
+        params=KdfParams(time_cost=1, memory_cost=8, parallelism=1),
+    )
+    try:
+        yield Repositories(database)
+    finally:
+        database.close()
+
+
+def build_screens(repos: object) -> dict[str, QWidget]:
+    from datetime import date
+
+    from fintrack.services.alert_service import AlertService
+    from fintrack.services.report_service import ReportService
+    from fintrack.services.session import Session
+    from fintrack.ui.views.accounts import AccountsView
+    from fintrack.ui.views.alerts import AlertsView
+    from fintrack.ui.views.reports import ReportsView
+    from fintrack.ui.views.settings import MemorySettings, Settings, SettingsView
+    from fintrack.ui.wizards.onboarding import AccountsPage, OnboardingWizard, PassphrasePage
+
+    class Nothing:
+        alerts: ClassVar[list[object]] = []
+
+    class Service(AlertService):
+        def current(self, source: object, *, today: date) -> object:
+            return self.filter([], today=today)
+
+    when = date(2026, 3, 15)
+    return {
+        "accounts": AccountsView(repos, today=when),  # type: ignore[arg-type]
+        "alerts": AlertsView(Service(), Nothing(), today=when),  # type: ignore[arg-type]
+        "reports": ReportsView(ReportService(repos), today=when),  # type: ignore[arg-type]
+        "settings": SettingsView(Settings(MemorySettings())),
+        "onboarding": OnboardingWizard(Session(), today=when),
+        "passphrase": PassphrasePage(),
+        "new accounts": AccountsPage(),
+    }
+
+
+HEBREW_SCREENS = (
+    "accounts",
+    "alerts",
+    "reports",
+    "settings",
+    "onboarding",
+    "passphrase",
+    "new accounts",
+)
+
+
+@pytest.mark.parametrize("name", HEBREW_SCREENS)
+def test_no_english_survives_on_a_hebrew_screen(
+    ui: QApplication, hebrew: Catalogue, empty_repos: object, name: str
+) -> None:
+    """The test that would have caught every translation gap found so
+    far, and the one the others kept failing to be.
+
+    An AST guard can see a literal handed to a widget. It cannot see a
+    label that came out of a dict, out of a loop, or through a helper
+    nobody added to its list - and each of those has hidden a real gap
+    in this application: nine `_labelled` captions, six table lookups,
+    four section headings. This builds the screen and reads what is on
+    it, which is the one question a person asks.
+    """
+    screen = build_screens(empty_repos)[name]
+    left = english_on(screen)
+    assert left == [], f"{name}: {len(left)} still English: {left}"
+
+
+def test_an_english_screen_is_all_english(
+    ui: QApplication, english: None, empty_repos: object
+) -> None:
+    """The control. Every assertion above would pass on a reader that
+    found no text at all, or on an application hard-wired to Hebrew."""
+    install(Catalogue(language=Language.ENGLISH))
+    screen = build_screens(empty_repos)["settings"]
+    shown = visible_text(screen)
+    assert shown, "the reader found nothing to check"
+    assert not any(has_hebrew(text) for text in shown)
+    assert "Appearance" in shown
+
+
 OFFENDING = '''
 """A screen with a label nobody wrapped."""
 from PySide6.QtWidgets import QLabel
@@ -654,6 +789,115 @@ class Screen(QWidget):
     assert visible_strings(source) == {"Nothing to show yet"}
 
 
+def test_the_guard_reads_the_sentence_of_an_empty_state_not_its_glyph() -> None:
+    """`EmptyState(glyph, sentence)` carries its words second.
+
+    A guard that read argument zero collected a box-drawing character
+    and passed the sentence beside it, which is exactly what happened:
+    five empty states were still in English on screens this had
+    approved.
+    """
+    source = """
+from fintrack.ui.i18n import tr
+from fintrack.ui.widgets import EmptyState
+
+EMPTY_GLYPH = chr(0x25A1)
+
+
+def build() -> EmptyState:
+    return EmptyState(EMPTY_GLYPH, "No accounts yet. Add one.")
+"""
+    assert visible_strings(source) == {"No accounts yet. Add one."}
+    found = unwrapped(source, "sample.py")
+    assert len(found) == 1
+    assert "No accounts yet" in found[0]
+
+
+def test_the_guard_knows_this_codebases_own_label_helpers() -> None:
+    """`_labelled` and `_section` put words on screen. Each of them
+    hid a set of untranslated labels - nine captions and four section
+    headings - by not being in the list."""
+    source = """
+from PySide6.QtWidgets import QLineEdit, QWidget
+
+from fintrack.ui.i18n import tr
+
+
+def _labelled(text: str, widget: QWidget) -> QWidget:
+    return widget
+
+
+def _section(title: str) -> QWidget:
+    return QWidget()
+
+
+def build() -> QWidget:
+    _section("Appearance")
+    return _labelled("Theme", QLineEdit())
+"""
+    found = unwrapped(source, "sample.py")
+    assert len(found) == 2, found
+    assert any("Appearance" in line for line in found)
+    assert any("Theme" in line for line in found)
+
+
+def test_an_enum_member_may_not_be_translated() -> None:
+    """A `StrEnum` value is what gets written to the database and to a
+    settings file. Translating it makes the identifier depend on the
+    language, and it is invisible in English, where most translations
+    are the source text - which is how one shipped in S53."""
+    offending = """
+from enum import StrEnum
+
+from fintrack.ui.i18n import tr
+
+CHART = "chart"
+
+
+class View(StrEnum):
+    CHART = tr(CHART)
+"""
+    innocent = """
+from enum import StrEnum
+
+CHART = "chart"
+
+
+class View(StrEnum):
+    CHART = CHART
+"""
+    found = translated_enum_members(offending, "sample.py")
+    assert len(found) == 1, found
+    assert "View" in found[0]
+    assert translated_enum_members(innocent, "sample.py") == []
+
+
+def test_no_enum_in_the_interface_has_a_translated_value() -> None:
+    """Over the real tree, not a sample."""
+    offenders: list[str] = []
+    for path in files_in(UI):
+        relative = relative_to_ui(path, UI)
+        offenders += translated_enum_members(path.read_text(encoding="utf-8"), relative)
+    assert offenders == [], offenders
+
+
+def test_the_words_inside_the_machinery_are_audited() -> None:
+    """`i18n/names.py` is the one file in the package that holds
+    English. Skipping the whole package would leave forty display
+    names out of `he.ts` with nothing to say so."""
+    audited = {path.name for path in files_in(UI) if "i18n" in path.parts}
+    assert audited == {"names.py"}
+
+    catalogue = load(Language.HEBREW)
+    from fintrack.ui.i18n import names
+
+    for table in (names.ACCOUNT_KINDS, names.THEMES, names.CADENCES):
+        for word in table.values():
+            assert catalogue.has(word), f"{word!r} is not in he.ts"
+    for word in (*names.WEEKDAYS, *names.PRESETS.values()):
+        assert catalogue.has(word), f"{word!r} is not in he.ts"
+
+
 def test_a_glyph_is_not_asked_of_a_translator() -> None:
     """A string with no letter in it is a separator or a symbol, and
     putting those in a catalogue fills it with entries nobody can
@@ -697,4 +941,5 @@ HEADING = "Appearance"
 def test_the_machinery_is_not_mistaken_for_a_screen() -> None:
     """`ui/i18n` holds isolate characters and language codes, not
     sentences."""
-    assert all("i18n" not in path.parts for path in files_in(UI))
+    inside = [p for p in files_in(UI) if "i18n" in p.parts]
+    assert [p.name for p in inside] == ["names.py"], inside

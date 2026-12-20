@@ -48,6 +48,10 @@
         <translation>הוספת עוד</translation>
     </message>
     <message>
+        <source>Add your accounts</source>
+        <translation>הוספת החשבונות שלכם</translation>
+    </message>
+    <message>
         <source>All accounts</source>
         <translation>כל החשבונות</translation>
     </message>
@@ -72,6 +76,10 @@
         <translation>יתרת פתיחה היא הסכום שהיה בחשבון ביום שבו התחלת לעקוב אחריו. אפשר להשאיר ריק ולהשלים מאוחר יותר.</translation>
     </message>
     <message>
+        <source>Appearance</source>
+        <translation>מראה</translation>
+    </message>
+    <message>
         <source>Apply</source>
         <translation>החלה</translation>
     </message>
@@ -94,6 +102,10 @@
     <message>
         <source>Back up now</source>
         <translation>גיבוי עכשיו</translation>
+    </message>
+    <message>
+        <source>Backup</source>
+        <translation>גיבוי</translation>
     </message>
     <message>
         <source>Backups taken before this change still open with the old passphrase. Changing it here does not change them.</source>
@@ -140,6 +152,10 @@
         <translation>ביטול</translation>
     </message>
     <message>
+        <source>Cash</source>
+        <translation>מזומן</translation>
+    </message>
+    <message>
         <source>Category</source>
         <translation>קטגוריה</translation>
     </message>
@@ -170,6 +186,10 @@
     <message>
         <source>Choose a category to see what else it could apply to.</source>
         <translation>בחרו קטגוריה כדי לראות על מה עוד היא יכולה לחול.</translation>
+    </message>
+    <message>
+        <source>Choose a passphrase</source>
+        <translation>בחירת משפט סיסמה</translation>
     </message>
     <message>
         <source>Choose a statement</source>
@@ -208,6 +228,22 @@
         <translation>ספירת החודש</translation>
     </message>
     <message>
+        <source>Credit card</source>
+        <translation>כרטיס אשראי</translation>
+    </message>
+    <message>
+        <source>Current account</source>
+        <translation>עובר ושב</translation>
+    </message>
+    <message>
+        <source>Current passphrase</source>
+        <translation>משפט הסיסמה הנוכחי</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>כהה</translation>
+    </message>
+    <message>
         <source>Detect automatically</source>
         <translation>זיהוי אוטומטי</translation>
     </message>
@@ -222,6 +258,22 @@
     <message>
         <source>Download a statement from your bank or card as CSV or Excel and open it here. Nothing is written until you have seen what it found.</source>
         <translation>הורידו דף חשבון מהבנק או מחברת האשראי כקובץ CSV או Excel ופתחו אותו כאן. שום דבר לא נכתב עד שתראו מה נמצא.</translation>
+    </message>
+    <message>
+        <source>Drop statement files here, or browse. A folder is fine.</source>
+        <translation>גררו לכאן קובצי דפי חשבון, או עיינו. גם תיקייה מתאימה.</translation>
+    </message>
+    <message>
+        <source>Every day</source>
+        <translation>כל יום</translation>
+    </message>
+    <message>
+        <source>Every month</source>
+        <translation>כל חודש</translation>
+    </message>
+    <message>
+        <source>Every week</source>
+        <translation>כל שבוע</translation>
     </message>
     <message>
         <source>Everything stays on this computer, encrypted with this passphrase. Nothing is sent anywhere.</source>
@@ -256,6 +308,10 @@
         <translation>לידיעה</translation>
     </message>
     <message>
+        <source>Friday</source>
+        <translation>יום שישי</translation>
+    </message>
+    <message>
         <source>From</source>
         <translation>מ־</translation>
     </message>
@@ -270,6 +326,10 @@
     <message>
         <source>I understand that a lost passphrase cannot be recovered</source>
         <translation>אני מבין שלא ניתן לשחזר משפט סיסמה שאבד</translation>
+    </message>
+    <message>
+        <source>Import a statement</source>
+        <translation>ייבוא דף חשבון</translation>
     </message>
     <message>
         <source>Import a statement and your transactions will be here.</source>
@@ -292,6 +352,10 @@
         <translation>לתוך</translation>
     </message>
     <message>
+        <source>Investment</source>
+        <translation>השקעה</translation>
+    </message>
+    <message>
         <source>Keep this many</source>
         <translation>שמירת כמות</translation>
     </message>
@@ -312,8 +376,32 @@
         <translation>הגדול ביותר</translation>
     </message>
     <message>
+        <source>Last 12 months</source>
+        <translation>12 החודשים האחרונים</translation>
+    </message>
+    <message>
+        <source>Last 3 months</source>
+        <translation>3 החודשים האחרונים</translation>
+    </message>
+    <message>
+        <source>Last 6 months</source>
+        <translation>6 החודשים האחרונים</translation>
+    </message>
+    <message>
+        <source>Last month</source>
+        <translation>החודש שעבר</translation>
+    </message>
+    <message>
         <source>Later</source>
         <translation>מאוחר יותר</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>בהיר</translation>
+    </message>
+    <message>
+        <source>Loan</source>
+        <translation>הלוואה</translation>
     </message>
     <message>
         <source>Map the columns of {}</source>
@@ -332,6 +420,10 @@
         <translation>מינימום</translation>
     </message>
     <message>
+        <source>Monday</source>
+        <translation>יום שני</translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>שם</translation>
     </message>
@@ -344,12 +436,32 @@
         <translation>שווי נקי</translation>
     </message>
     <message>
+        <source>Never</source>
+        <translation>אף פעם</translation>
+    </message>
+    <message>
+        <source>New passphrase</source>
+        <translation>משפט סיסמה חדש</translation>
+    </message>
+    <message>
+        <source>New passphrase again</source>
+        <translation>משפט סיסמה חדש שוב</translation>
+    </message>
+    <message>
         <source>Next</source>
         <translation>הבא</translation>
     </message>
     <message>
         <source>Next month</source>
         <translation>החודש הבא</translation>
+    </message>
+    <message>
+        <source>No accounts yet. Add one, and import a statement into it.</source>
+        <translation>עדיין אין חשבונות. הוסיפו אחד וייבאו אליו דף חשבון.</translation>
+    </message>
+    <message>
+        <source>No accounts yet. Add one, or import a statement, and this fills in.</source>
+        <translation>עדיין אין חשבונות. הוסיפו אחד או ייבאו דף חשבון, וזה יתמלא.</translation>
     </message>
     <message>
         <source>No budgets yet. Set one on a category and it will be here.</source>
@@ -408,6 +520,10 @@
         <translation>עדיין לא יובא דבר</translation>
     </message>
     <message>
+        <source>Nothing in this period. Try a wider range, or a different grouping.</source>
+        <translation>אין דבר בתקופה הזו. נסו טווח רחב יותר, או קיבוץ אחר.</translation>
+    </message>
+    <message>
         <source>Nothing is dated in this month.</source>
         <translation>אין דבר שמתוארך לחודש הזה.</translation>
     </message>
@@ -460,6 +576,10 @@
         <translation>משפט הסיסמה שונה. הגיבויים שלכם עדיין משתמשים בישן.</translation>
     </message>
     <message>
+        <source>Pension</source>
+        <translation>פנסיה</translation>
+    </message>
+    <message>
         <source>Period</source>
         <translation>תקופה</translation>
     </message>
@@ -470,6 +590,10 @@
     <message>
         <source>Previous month</source>
         <translation>החודש הקודם</translation>
+    </message>
+    <message>
+        <source>Property</source>
+        <translation>נכס</translation>
     </message>
     <message>
         <source>Purchased</source>
@@ -508,6 +632,10 @@
         <translation>דוח</translation>
     </message>
     <message>
+        <source>Reports</source>
+        <translation>דוחות</translation>
+    </message>
+    <message>
         <source>Restoring from a backup is not built yet.</source>
         <translation>שחזור מגיבוי עדיין לא נבנה.</translation>
     </message>
@@ -518,6 +646,10 @@
     <message>
         <source>Rows carrying more than one tag are counted under each, so these lines come to more than the ledger.</source>
         <translation>שורות שנושאות יותר מתווית אחת נספרות תחת כל אחת, ולכן השורות האלה מסתכמות ביותר מהספר.</translation>
+    </message>
+    <message>
+        <source>Saturday</source>
+        <translation>שבת</translation>
     </message>
     <message>
         <source>Save the split</source>
@@ -536,8 +668,16 @@
         <translation>תצוגות שמורות</translation>
     </message>
     <message>
+        <source>Savings</source>
+        <translation>חיסכון</translation>
+    </message>
+    <message>
         <source>Search merchants and notes</source>
         <translation>חיפוש בבתי עסק ובהערות</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>אבטחה</translation>
     </message>
     <message>
         <source>See the balance sheet</source>
@@ -582,6 +722,10 @@
     <message>
         <source>Still to assign</source>
         <translation>נותר להקצות</translation>
+    </message>
+    <message>
+        <source>Sunday</source>
+        <translation>יום ראשון</translation>
     </message>
     <message>
         <source>Table</source>
@@ -632,12 +776,24 @@
         <translation>בית העסק הזה עדיין לא זוהה, ולכן אין למה להתאים.</translation>
     </message>
     <message>
+        <source>This month</source>
+        <translation>החודש</translation>
+    </message>
+    <message>
         <source>This month by category</source>
         <translation>החודש הזה לפי קטגוריה</translation>
     </message>
     <message>
         <source>This week</source>
         <translation>השבוע</translation>
+    </message>
+    <message>
+        <source>This year</source>
+        <translation>השנה</translation>
+    </message>
+    <message>
+        <source>Thursday</source>
+        <translation>יום חמישי</translation>
     </message>
     <message>
         <source>To</source>
@@ -654,6 +810,10 @@
     <message>
         <source>Transactions</source>
         <translation>תנועות</translation>
+    </message>
+    <message>
+        <source>Tuesday</source>
+        <translation>יום שלישי</translation>
     </message>
     <message>
         <source>Typed in by hand</source>
@@ -674,6 +834,10 @@
     <message>
         <source>Warn before writing an unencrypted export</source>
         <translation>אזהרה לפני כתיבת ייצוא לא מוצפן</translation>
+    </message>
+    <message>
+        <source>Wednesday</source>
+        <translation>יום רביעי</translation>
     </message>
     <message>
         <source>What is due this month</source>
@@ -710,6 +874,14 @@
     <message>
         <source>Write this down and keep it somewhere safe. It opens the database without the passphrase, and it will not be shown again.</source>
         <translation>רשמו את זה ושמרו במקום בטוח. זה פותח את מסד הנתונים בלי משפט הסיסמה, והוא לא יוצג שוב.</translation>
+    </message>
+    <message>
+        <source>You are set up</source>
+        <translation>הכול מוכן</translation>
+    </message>
+    <message>
+        <source>Your recovery key</source>
+        <translation>מפתח השחזור שלכם</translation>
     </message>
     <message>
         <source>a name for this template</source>
@@ -782,10 +954,6 @@
     <message>
         <source>category for this part</source>
         <translation>קטגוריה לחלק הזה</translation>
-    </message>
-    <message>
-        <source>chart</source>
-        <translation>תרשים</translation>
     </message>
     <message>
         <source>choose columns</source>
@@ -914,10 +1082,6 @@
     <message>
         <source>smallest amount</source>
         <translation>הסכום הקטן ביותר</translation>
-    </message>
-    <message>
-        <source>table</source>
-        <translation>טבלה</translation>
     </message>
     <message>
         <source>tags</source>
