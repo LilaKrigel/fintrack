@@ -31,9 +31,16 @@ from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Color, Mode, Palette, Space, TextStyle
 
 
-def _font(style: TextStyle) -> str:
-    """Size and weight only. The family comes from the application font."""
-    return f"font-size: {style.size_px}px;\n    font-weight: {style.weight};"
+def _font(style: TextStyle, scale: float = tokens.NORMAL_SCALE) -> str:
+    """Size and weight only. The family comes from the application font.
+
+    Every size the sheet emits goes through here, which is what makes
+    "font size propagates through the scale" structural rather than a
+    promise: there is no path by which one label keeps its 14px while
+    the rest of the interface grows.
+    """
+    sized = tokens.scaled(style, scale)
+    return f"font-size: {sized.size_px}px;\n    font-weight: {sized.weight};"
 
 
 def _rule(selector: str, *declarations: str) -> str:
@@ -56,13 +63,13 @@ def _inside(width: int, borders: int = 1) -> int:
     return width - borders * tokens.HAIRLINE
 
 
-def _base(p: Palette) -> list[str]:
+def _base(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     return [
         _rule(
             "QWidget",
             f"background-color: {p.page};",
             f"color: {p.ink};",
-            _font(tokens.Text.BODY),
+            _font(tokens.Text.BODY, scale),
         ),
         _rule(
             "QMainWindow, QDialog",
@@ -83,7 +90,7 @@ def _base(p: Palette) -> list[str]:
     ]
 
 
-def _text(p: Palette) -> list[str]:
+def _text(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     """Labels ask for a role; nothing asks for a size."""
     roles = (
         ("display", tokens.Text.DISPLAY, p.ink),
@@ -118,7 +125,7 @@ def _text(p: Palette) -> list[str]:
     return rules
 
 
-def _surfaces(p: Palette) -> list[str]:
+def _surfaces(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     return [
         _rule(
             'QFrame[role="card"], QFrame[role="surface"]',
@@ -181,12 +188,12 @@ def _surfaces(p: Palette) -> list[str]:
             f"border-top: {tokens.HAIRLINE}px solid {p.hairline};",
             f"color: {p.ink_secondary};",
             f"min-height: {tokens.STATUS_BAR_HEIGHT}px;",
-            _font(tokens.Text.CAPTION),
+            _font(tokens.Text.CAPTION, scale),
         ),
     ]
 
 
-def _buttons(p: Palette) -> list[str]:
+def _buttons(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     return [
         _rule(
             "QPushButton",
@@ -195,7 +202,7 @@ def _buttons(p: Palette) -> list[str]:
             _hairline(p.hairline),
             f"border-radius: {tokens.Radius.CONTROL}px;",
             f"padding: {Space.S}px {Space.SM}px;",
-            _font(tokens.Text.LABEL),
+            _font(tokens.Text.LABEL, scale),
         ),
         _rule(
             "QPushButton:hover",
@@ -237,7 +244,7 @@ def _buttons(p: Palette) -> list[str]:
     ]
 
 
-def _inputs(p: Palette) -> list[str]:
+def _inputs(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     fields = "QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox"
     return [
         _rule(
@@ -280,7 +287,7 @@ def _inputs(p: Palette) -> list[str]:
     ]
 
 
-def _tables(p: Palette) -> list[str]:
+def _tables(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     return [
         _rule(
             "QTableView, QTreeView, QListView",
@@ -306,7 +313,7 @@ def _tables(p: Palette) -> list[str]:
             f"border-bottom: {tokens.HAIRLINE}px solid {p.hairline};",
             f"padding: {Space.S}px;",
             f"min-height: {tokens.HEADER_HEIGHT}px;",
-            _font(tokens.Text.LABEL),
+            _font(tokens.Text.LABEL, scale),
         ),
         _rule(
             "QHeaderView::section:hover",
@@ -315,7 +322,7 @@ def _tables(p: Palette) -> list[str]:
     ]
 
 
-def _scrollbars(p: Palette) -> list[str]:
+def _scrollbars(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     return [
         _rule(
             "QScrollBar:vertical, QScrollBar:horizontal",
@@ -350,7 +357,7 @@ def _scrollbars(p: Palette) -> list[str]:
     ]
 
 
-def _meters(p: Palette) -> list[str]:
+def _meters(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     """A progress bar carries a budget, so it never says anything by colour
     alone - the amount and the percentage are always written on it. These
     rules are the bar; the text is the widget's (S40)."""
@@ -362,7 +369,7 @@ def _meters(p: Palette) -> list[str]:
             f"border-radius: {tokens.Radius.CONTROL}px;",
             "text-align: center;",
             f"color: {p.ink};",
-            _font(tokens.Text.CAPTION),
+            _font(tokens.Text.CAPTION, scale),
         ),
         _rule(
             "QProgressBar::chunk",
@@ -387,12 +394,12 @@ def _meters(p: Palette) -> list[str]:
             _hairline(p.hairline),
             f"border-radius: {tokens.Radius.CHIP}px;",
             f"padding: {Space.XS}px {Space.SM}px;",
-            _font(tokens.Text.CAPTION),
+            _font(tokens.Text.CAPTION, scale),
         ),
     ]
 
 
-def _menus(p: Palette) -> list[str]:
+def _menus(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
     return [
         _rule(
             "QMenu",
@@ -423,14 +430,18 @@ def _menus(p: Palette) -> list[str]:
 _SECTIONS = (_base, _text, _surfaces, _buttons, _inputs, _tables, _scrollbars, _meters, _menus)
 
 
-def stylesheet(mode: Mode) -> str:
+def stylesheet(mode: Mode, scale: float = tokens.NORMAL_SCALE) -> str:
     """The whole application stylesheet for one theme.
 
     Built from scratch every time and applied whole, which is what makes a
     theme switch leave nothing of the theme before it behind.
     """
     p = tokens.palette(mode)
+    # No `check_scale` here: every size goes through `_font`, which
+    # scales through `tokens.scaled`, which checks. A second check
+    # that can only agree with the first is a line no mutation can
+    # tell apart.
     rules: list[str] = []
     for section in _SECTIONS:
-        rules.extend(section(p))
+        rules.extend(section(p, scale))
     return "\n\n".join(rules) + "\n"

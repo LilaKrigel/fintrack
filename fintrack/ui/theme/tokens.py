@@ -155,6 +155,97 @@ class Text:
     MONEY_LABEL: Final = TextStyle(13, 500, tabular=True)
 
 
+NORMAL_SCALE: Final = 1.0
+MIN_SCALE: Final = 0.875
+MAX_SCALE: Final = 1.75
+"""How far the type scale may be stretched.
+
+Up to 1.75 rather than further because the window has a minimum size
+(`MIN_WINDOW_WIDTH`) and past that point a table row stops fitting its
+own figures - which is a worse outcome for somebody who needs large text
+than a scale that stops.
+"""
+
+SCALES: Final[tuple[tuple[float, str], ...]] = (
+    (0.875, "Small"),
+    (1.0, "Normal"),
+    (1.25, "Large"),
+    (1.5, "Larger"),
+    (1.75, "Largest"),
+)
+"""The steps a person is offered. Multiples rather than point sizes: a
+person choosing "larger" is not choosing 17px, and offering them a number
+invites them to pick one the scale was never checked at."""
+
+
+def check_scale(factor: float) -> float:
+    """A scale factor, or an explanation of why it is not one."""
+    if not MIN_SCALE <= factor <= MAX_SCALE:
+        raise TokenError(f"a font scale is between {MIN_SCALE} and {MAX_SCALE}, got {factor}")
+    return factor
+
+
+def scaled(style: TextStyle, factor: float = NORMAL_SCALE) -> TextStyle:
+    """One row of the type scale at a chosen size.
+
+    Weight and tabular figures are untouched: making large text bolder
+    as well would change the hierarchy at the same moment somebody is
+    trying to read it, and a column of amounts has to stay aligned at
+    every size.
+
+    docs/DESIGN.md section 10 asks for the size to propagate *through
+    the scale* rather than to scale one widget, which is what this
+    enables - every size the stylesheet emits goes through here, so
+    there is no path by which one label is left behind at 14px.
+    """
+    return TextStyle(
+        size_px=max(1, round(style.size_px * check_scale(factor))),
+        weight=style.weight,
+        tabular=style.tabular,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Contrast
+# ---------------------------------------------------------------------------
+
+MIN_NON_TEXT_CONTRAST: Final = 3.0
+"""WCAG 2.2 success criterion 1.4.11, which is the one the focus ring has
+to meet. Text has a higher bar; a ring, a border and an icon have this one."""
+
+MIN_TEXT_CONTRAST: Final = 4.5
+"""Criterion 1.4.3 for body text."""
+
+
+def _channel(value: int) -> float:
+    fraction = value / 255
+    return fraction / 12.92 if fraction <= 0.04045 else ((fraction + 0.055) / 1.055) ** 2.4
+
+
+def luminance(color: Color) -> float:
+    """Relative luminance, as WCAG defines it.
+
+    Written out rather than taken from a library because it is nine
+    lines and the alternative is a dependency in a project whose whole
+    claim is that it has almost none.
+    """
+    if not _HEX.match(color):
+        raise TokenError(f"{color!r} is not a #rrggbb colour")
+    red, green, blue = (int(color[index : index + 2], 16) for index in (1, 3, 5))
+    return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
+
+
+def contrast(first: Color, second: Color) -> float:
+    """The contrast ratio between two colours, from 1 to 21.
+
+    Symmetric, so a caller does not have to know which is the
+    background - getting that the wrong way round is the usual way a
+    hand-rolled contrast check reports a number nobody can reproduce.
+    """
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
 FONT_STACKS: Final = {
     "win32": ("Segoe UI", "Arial", "Tahoma"),
     "darwin": ("SF Pro Text", "Helvetica Neue", "Arial Hebrew", "Arial"),

@@ -82,6 +82,17 @@ BASES: Final[tuple[tuple[Basis, str], ...]] = (
 HEADERS: Final = ("Name", "Amount", "Transactions")
 """The table's columns, and therefore the export's."""
 
+
+def headers() -> tuple[str, ...]:
+    """The column names in the language the interface is in.
+
+    A function rather than a translated constant: the catalogue is
+    chosen after this module is imported, so a constant would be
+    frozen in English on every run.
+    """
+    return tuple(tr(name) for name in HEADERS)
+
+
 OVERLAP_WARNING: Final = (
     "Rows carrying more than one tag are counted under each, so these lines "
     "come to more than the ledger."
@@ -269,19 +280,19 @@ class ReportsView(QWidget):
 
         self.grouping = QComboBox()
         for how, label in GROUPINGS:
-            self.grouping.addItem(label, how)
+            self.grouping.addItem(tr(label), how)
         self.grouping.currentIndexChanged.connect(lambda _index: self.refresh())
-        column.addWidget(self._labelled("Group by", self.grouping))
+        column.addWidget(self._labelled(tr("Group by"), self.grouping))
 
         self.basis = QComboBox()
         for basis, label in BASES:
-            self.basis.addItem(label, basis)
+            self.basis.addItem(tr(label), basis)
         self.basis.currentIndexChanged.connect(lambda _index: self.refresh())
-        column.addWidget(self._labelled("Count the month", self.basis))
+        column.addWidget(self._labelled(tr("Count the month"), self.basis))
 
         self.dates = DateRangePicker(today=self._today)
         self.dates.range_changed.connect(lambda _period: self.refresh())
-        column.addWidget(self._labelled("Period", self.dates))
+        column.addWidget(self._labelled(tr("Period"), self.dates))
 
         self.export_button = QPushButton(tr("Export"))
         self.export_button.clicked.connect(self._export)
@@ -297,6 +308,12 @@ class ReportsView(QWidget):
         column.setSpacing(tokens.Space.XS)
         caption = QLabel(text)
         caption.setProperty("role", "caption")
+        caption.setBuddy(widget)
+        if not widget.accessibleName():
+            # The buddy is the visual relationship; this is the one a
+            # screen reader can rely on. Only when the control has not
+            # already named itself - a control that knows better wins.
+            widget.setAccessibleName(text)
         column.addWidget(caption)
         column.addWidget(widget)
         return holder
@@ -400,7 +417,7 @@ class ReportsView(QWidget):
         found = rows_of(report)
         self.table.set_model(
             ChartTableModel(
-                HEADERS,
+                headers(),
                 [row.as_text() for row in found],
                 [row.sort_keys() for row in found],
                 parent=self.table,
@@ -445,7 +462,7 @@ class ReportsView(QWidget):
         what is on screen" is true because they are the same object
         rather than because two code paths were kept in step.
         """
-        return [HEADERS, *(row.as_text() for row in rows_of(self._report))]
+        return [headers(), *(row.as_text() for row in rows_of(self._report))]
 
     def _export(self) -> None:
         self.export_requested.emit(self.rows())
@@ -482,6 +499,7 @@ __all__ = [
     "Row",
     "View",
     "chart_data",
+    "headers",
     "rows_of",
     "totals_match",
 ]

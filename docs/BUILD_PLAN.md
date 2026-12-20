@@ -3055,6 +3055,85 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 **Out of scope:** Languages beyond Hebrew and English.
 
 ### S54 — Accessibility
+> **Done,** except for the half that needs a screen reader - see the last
+> paragraph. Updates across `ui/theme/`, `ui/views/`, `ui/wizards/`,
+> `tests/ui/test_accessibility.py`, 89 tests, 40/40 mutations caught.
+>
+> **The audit walks a built screen, not the source.** S53's translation
+> guard reads the AST, which is right for strings because a string is
+> visible in the text. "Has an accessible name" is not: a control can be
+> named by its constructor, by `_labelled`, by a loop three frames away, or
+> not at all, and only the built widget knows which. So these tests
+> construct eight screens and interrogate the real tree - every reachable
+> control, the focus chain Qt will actually follow, every widget painted by
+> a `state` property.
+>
+> **"Named" means a screen reader would say something useful.** A push
+> button announces its own text; a line edit with neither name nor
+> placeholder announces nothing, and a person listening hears "edit" and has
+> to guess. That rule is written once, in `announced()`, and every screen is
+> held to it.
+>
+> **Keyboard-only completion is tested by doing the task with keys.** Not by
+> asserting a button exists and is enabled - by focusing it, sending Space,
+> and checking the alert was dismissed, the reconcile was requested, the
+> setting changed.
+>
+> **Contrast is computed, not eyeballed.** `tokens.luminance` and
+> `tokens.contrast` are nine lines of WCAG arithmetic rather than a
+> dependency, and the focus ring is measured against both surfaces in both
+> themes: 3.92 and 4.13 on light, 5.73 and 5.12 on dark, against a 3:1 bar.
+> The bar itself is pinned by a test, because a threshold that can be
+> lowered to make a failing colour pass is not a threshold.
+>
+> **Font size propagates because there is one place it can.** Every size the
+> stylesheet emits goes through `_font`, which goes through `tokens.scaled`,
+> so there is no path by which one label keeps its 14px while the rest of
+> the interface grows. Five steps are offered rather than a number: somebody
+> choosing "larger" is not choosing 17px, and offering a number invites them
+> to pick one the scale was never checked at. Rounding to whole pixels can
+> collapse two adjacent rows into one, so a test checks the ordering holds at
+> every offered step.
+>
+> **Two real defects, both found by the audit rather than by reading.**
+> `_labelled` set a Qt buddy and no accessible name, so nine fields across
+> Settings, Reports and Onboarding had a visible caption and nothing a
+> screen reader could say - the offscreen platform exposes no buddy at all,
+> and the helper now sets both. And the account-kind combo in the onboarding
+> wizard had no name of any kind.
+>
+> **It also found a hole in S53.** `_labelled` was not in the translation
+> guard's list of text-showing calls, so nine labels - *Theme*, *Period*,
+> *Back up*, *Keep this many* - went past it and were silently staying
+> English. That is the exact failure the guard exists to prevent, and the
+> lesson is recorded in the list itself: a helper that puts words on screen
+> belongs there however local it is. The catalogue is 255 entries now.
+>
+> Ten survivors on the first sweep, then two more once the anchors were
+> repaired. Ten were real holes and now have tests: tabular figures
+> surviving a resize, the picker quietly losing its smallest or largest
+> step, the WCAG thresholds, the per-channel luminance weights, the gamma
+> curve, a malformed colour, the buddy relation, the default size being the
+> designed one, and - after the reports screen was added to the audit - its
+> two pickers and its own `_labelled`. Two were redundant validation: a
+> `check_scale` in `stylesheet` and one in `ThemeManager.__init__`, both of
+> which could only agree with a check further down, and both deleted.
+>
+> **A note on how the sweep went wrong, because it nearly cost a bug.** Two
+> sweeps were started at once over the same files. Each captured its own
+> originals and restored them on the way out, so one of them put back a
+> copy taken mid-mutation and silently un-translated the reports grouping
+> combo. It was caught only because the next run reported the anchor as
+> missing. One sweep at a time; and the sweep now decodes its child output
+> as UTF-8, because a Hebrew assertion message crashed it on cp1252.
+>
+> **Not verified: that a screen reader announces every control
+> *meaningfully*.** What is verified is that every control has something to
+> announce, that the words are not empty, and that nothing is told by colour
+> alone. Whether "Back up" is the right thing to hear at that moment is a
+> judgement somebody has to make with NVDA or Narrator running. This note
+> stays until they do.
+
 **Depends:** S53
 **Files:** updates across `ui/`, `tests/ui/test_accessibility.py`
 **Build:** Accessible names and roles on every control, visible focus meeting contrast on both surfaces, complete keyboard operation, adjustable font size propagating through the scale, and a verification that nothing is conveyed by colour alone.

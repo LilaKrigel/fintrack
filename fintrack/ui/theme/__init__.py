@@ -186,16 +186,30 @@ class ThemeManager(QObject):
 
     changed = Signal(str)
 
-    def __init__(self, app: QApplication, mode: Mode = Mode.LIGHT) -> None:
+    def __init__(
+        self,
+        app: QApplication,
+        mode: Mode = Mode.LIGHT,
+        *,
+        scale: float = tokens.NORMAL_SCALE,
+    ) -> None:
         super().__init__(app)
         self._app = app
         self._mode = mode
+        # `apply` validates and stores the scale; setting it here as
+        # well was a line that could only agree with it.
+        self._scale = tokens.NORMAL_SCALE
         self._fonts = load_fonts(app)
-        self.apply(mode)
+        self.apply(mode, scale=scale)
 
     @property
     def mode(self) -> Mode:
         return self._mode
+
+    @property
+    def scale(self) -> float:
+        """How large the type is, as a multiple of the designed scale."""
+        return self._scale
 
     @property
     def fonts(self) -> FontChoice:
@@ -205,7 +219,7 @@ class ThemeManager(QObject):
     def palette(self) -> Palette:
         return tokens.palette(self._mode)
 
-    def apply(self, mode: Mode) -> None:
+    def apply(self, mode: Mode, *, scale: float | None = None) -> None:
         """Replace the stylesheet, not add to it.
 
         The whole sheet is rebuilt from the new theme's tokens and set in one
@@ -215,9 +229,21 @@ class ThemeManager(QObject):
         interface ends up half in one theme and half in the other.
         """
         self._mode = mode
+        if scale is not None:
+            self._scale = tokens.check_scale(scale)
         self._app.setPalette(qpalette(tokens.palette(mode)))
-        self._app.setStyleSheet(qss.stylesheet(mode))
+        self._app.setStyleSheet(qss.stylesheet(mode, self._scale))
         self.changed.emit(str(mode))
+
+    def set_scale(self, scale: float) -> float:
+        """Resize the type without changing the theme.
+
+        Through `apply` rather than by patching the sheet, because a
+        second path that could emit a stylesheet is a second path that
+        can disagree with the first about what the theme is.
+        """
+        self.apply(self._mode, scale=scale)
+        return self._scale
 
     def toggle(self) -> Mode:
         """Switch to the other theme and report which one that is."""

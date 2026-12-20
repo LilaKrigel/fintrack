@@ -32,6 +32,10 @@
         <translation>רכישה נרשמת כמספר שלילי</translation>
     </message>
     <message>
+        <source>A week starts on</source>
+        <translation>שבוע מתחיל ביום</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>חשבון</translation>
     </message>
@@ -82,6 +86,10 @@
     <message>
         <source>Back</source>
         <translation>חזרה</translation>
+    </message>
+    <message>
+        <source>Back up</source>
+        <translation>גיבוי</translation>
     </message>
     <message>
         <source>Back up now</source>
@@ -192,6 +200,14 @@
         <translation>המשך</translation>
     </message>
     <message>
+        <source>Count a month by</source>
+        <translation>ספירת חודש לפי</translation>
+    </message>
+    <message>
+        <source>Count the month</source>
+        <translation>ספירת החודש</translation>
+    </message>
+    <message>
         <source>Detect automatically</source>
         <translation>זיהוי אוטומטי</translation>
     </message>
@@ -244,6 +260,10 @@
         <translation>מ־</translation>
     </message>
     <message>
+        <source>Group by</source>
+        <translation>קיבוץ לפי</translation>
+    </message>
+    <message>
         <source>I have written the recovery key down</source>
         <translation>רשמתי את מפתח השחזור</translation>
     </message>
@@ -266,6 +286,30 @@
     <message>
         <source>Income to assign</source>
         <translation>הכנסה להקצאה</translation>
+    </message>
+    <message>
+        <source>Into</source>
+        <translation>לתוך</translation>
+    </message>
+    <message>
+        <source>Keep this many</source>
+        <translation>שמירת כמות</translation>
+    </message>
+    <message>
+        <source>Kind of account</source>
+        <translation>סוג חשבון</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>גדול</translation>
+    </message>
+    <message>
+        <source>Larger</source>
+        <translation>גדול יותר</translation>
+    </message>
+    <message>
+        <source>Largest</source>
+        <translation>הגדול ביותר</translation>
     </message>
     <message>
         <source>Later</source>
@@ -344,6 +388,10 @@
         <translation>אין תנועות שמתאימות לסינון הזה.</translation>
     </message>
     <message>
+        <source>Normal</source>
+        <translation>רגיל</translation>
+    </message>
+    <message>
         <source>Not categorised</source>
         <translation>לא מסווג</translation>
     </message>
@@ -410,6 +458,10 @@
     <message>
         <source>Passphrase changed. Your backups still use the old one.</source>
         <translation>משפט הסיסמה שונה. הגיבויים שלכם עדיין משתמשים בישן.</translation>
+    </message>
+    <message>
+        <source>Period</source>
+        <translation>תקופה</translation>
     </message>
     <message>
         <source>Point at the date, the merchant and the amount.</source>
@@ -512,6 +564,10 @@
         <translation>דילוג על השלב הזה</translation>
     </message>
     <message>
+        <source>Small</source>
+        <translation>קטן</translation>
+    </message>
+    <message>
         <source>Split a transaction</source>
         <translation>פיצול תנועה</translation>
     </message>
@@ -540,8 +596,16 @@
         <translation>תוויות</translation>
     </message>
     <message>
+        <source>Text size</source>
+        <translation>גודל טקסט</translation>
+    </message>
+    <message>
         <source>That folder is not a FinTrack database.</source>
         <translation>התיקייה הזו אינה מסד נתונים של FinTrack.</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>ערכת נושא</translation>
     </message>
     <message>
         <source>There are no others from this merchant to change.</source>

@@ -468,6 +468,7 @@ class AccountRow(QFrame):
         for kind in KINDS:
             self.kind.addItem(kind.value.replace("_", " ").title(), kind.value)
         self.kind.currentIndexChanged.connect(lambda _index: self.changed.emit())
+        self.kind.setAccessibleName(tr("Kind of account"))
         row.addWidget(self.kind, 1)
 
         self.balance = QLineEdit()
@@ -831,6 +832,11 @@ def _labelled(text: str, widget: QWidget) -> QWidget:
     caption = QLabel(text)
     caption.setProperty("role", "caption")
     caption.setBuddy(widget)
+    if not widget.accessibleName():
+        # The buddy is the visual relationship; this is the one a
+        # screen reader can rely on. Only when the control has not
+        # already named itself - a control that knows better wins.
+        widget.setAccessibleName(text)
     column.addWidget(caption)
     column.addWidget(widget)
     return holder

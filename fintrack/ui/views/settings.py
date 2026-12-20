@@ -68,6 +68,7 @@ remember than a short mess."""
 THEME: Final = "appearance/theme"
 DATE_BASIS: Final = "reports/date_basis"
 FIRST_WEEKDAY: Final = "appearance/first_weekday"
+FONT_SCALE: Final = "appearance/font_scale"
 BACKUP_CADENCE: Final = "backup/cadence"
 BACKUP_KEEP: Final = "backup/keep"
 BACKUP_FOLDER: Final = "backup/folder"
@@ -77,6 +78,7 @@ DEFAULTS: Final[dict[str, Any]] = {
     THEME: Mode.LIGHT.value,
     DATE_BASIS: "purchase",
     FIRST_WEEKDAY: 6,
+    FONT_SCALE: tokens.NORMAL_SCALE,
     BACKUP_CADENCE: Cadence.WEEKLY.value,
     BACKUP_KEEP: 8,
     BACKUP_FOLDER: "",
@@ -272,7 +274,18 @@ class SettingsView(QWidget):
         self.theme.currentIndexChanged.connect(
             lambda _index: self._write(THEME, str(self.theme.currentData()))
         )
-        column.addWidget(_labelled("Theme", self.theme))
+        column.addWidget(_labelled(tr("Theme"), self.theme))
+
+        self.text_size = QComboBox()
+        for factor, name in tokens.SCALES:
+            self.text_size.addItem(tr(name), factor)
+        self.text_size.setCurrentIndex(
+            _index_of(self.text_size, float(self.settings.get(FONT_SCALE)))
+        )
+        self.text_size.currentIndexChanged.connect(
+            lambda _index: self._write(FONT_SCALE, float(self.text_size.currentData()))
+        )
+        column.addWidget(_labelled(tr("Text size"), self.text_size))
 
         self.first_weekday = QComboBox()
         for number, name in enumerate(
@@ -283,7 +296,7 @@ class SettingsView(QWidget):
         self.first_weekday.currentIndexChanged.connect(
             lambda index: self._write(FIRST_WEEKDAY, index)
         )
-        column.addWidget(_labelled("A week starts on", self.first_weekday))
+        column.addWidget(_labelled(tr("A week starts on"), self.first_weekday))
         return panel
 
     def _reports(self) -> QWidget:
@@ -296,7 +309,7 @@ class SettingsView(QWidget):
         self.basis.currentIndexChanged.connect(
             lambda _index: self._write(DATE_BASIS, str(self.basis.currentData()))
         )
-        column.addWidget(_labelled("Count a month by", self.basis))
+        column.addWidget(_labelled(tr("Count a month by"), self.basis))
         return panel
 
     def _backup(self) -> QWidget:
@@ -309,17 +322,17 @@ class SettingsView(QWidget):
         self.cadence.currentIndexChanged.connect(
             lambda _index: self._write(BACKUP_CADENCE, str(self.cadence.currentData()))
         )
-        column.addWidget(_labelled("Back up", self.cadence))
+        column.addWidget(_labelled(tr("Back up"), self.cadence))
 
         self.folder = QLineEdit(str(self.settings.get(BACKUP_FOLDER)))
         self.folder.editingFinished.connect(lambda: self._write(BACKUP_FOLDER, self.folder.text()))
-        column.addWidget(_labelled("Into", self.folder))
+        column.addWidget(_labelled(tr("Into"), self.folder))
 
         self.keep = QSpinBox()
         self.keep.setRange(1, 365)
         self.keep.setValue(int(self.settings.get(BACKUP_KEEP)))
         self.keep.valueChanged.connect(lambda value: self._write(BACKUP_KEEP, value))
-        column.addWidget(_labelled("Keep this many", self.keep))
+        column.addWidget(_labelled(tr("Keep this many"), self.keep))
 
         self.now = QPushButton(tr("Back up now"))
         self.now.clicked.connect(self.backup_requested.emit)
@@ -403,6 +416,11 @@ def _labelled(text: str, widget: QWidget) -> QWidget:
     caption = QLabel(text)
     caption.setProperty("role", "caption")
     caption.setBuddy(widget)
+    if not widget.accessibleName():
+        # The buddy is the visual relationship; this is the one a
+        # screen reader can rely on. Only when the control has not
+        # already named itself - a control that knows better wins.
+        widget.setAccessibleName(text)
     column.addWidget(caption)
     column.addWidget(widget)
     return holder
@@ -430,6 +448,7 @@ __all__ = [
     "DATE_BASIS",
     "DEFAULTS",
     "FIRST_WEEKDAY",
+    "FONT_SCALE",
     "MIN_LENGTH",
     "MISMATCH",
     "THEME",

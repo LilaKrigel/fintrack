@@ -35,6 +35,7 @@ Not covered here: whether a screen *looks* right. See the S53 note.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -493,6 +494,75 @@ def test_every_visible_string_went_through_tr() -> None:
         relative = relative_to_ui(path, UI)
         missed += unwrapped(path.read_text(encoding="utf-8"), relative, relative)
     assert missed == [], f"{len(missed)} unwrapped: {missed[:10]}"
+
+
+def test_a_label_read_out_of_a_table_is_translated_too(ui: QApplication, hebrew: Catalogue) -> None:
+    """The gap S54 found. A constant holding a *table* of strings -
+    column headings, the (value, label) pairs behind a combo box - is
+    read through a loop or a subscript, and neither looks like a
+    string to a reader of the AST. Six of them were in the catalogue
+    and never looked up, so they stayed English however complete the
+    file was.
+
+    Checked by building the widget and reading what is on it, which
+    is the only form of the claim that cannot be satisfied by an
+    entry sitting unused in he.ts.
+    """
+    from fintrack.ui.models.transaction_model import HEADINGS, Column
+    from fintrack.ui.views.reports import BASES, GROUPINGS, headers
+    from fintrack.ui.views.settings import MemorySettings, Settings, SettingsView
+
+    screen = SettingsView(Settings(MemorySettings()))
+    shown = [screen.text_size.itemText(i) for i in range(screen.text_size.count())]
+    assert shown, "the picker offers nothing"
+    assert all(has_hebrew(text) for text in shown), shown
+
+    assert all(has_hebrew(name) for name in headers()), headers()
+    assert has_hebrew(tr(HEADINGS[Column.MERCHANT]))
+    assert all(has_hebrew(tr(label)) for _how, label in GROUPINGS)
+    assert all(has_hebrew(tr(label)) for _basis, label in BASES)
+
+
+def test_the_report_screens_pickers_are_translated(
+    ui: QApplication, hebrew: Catalogue, tmp_path: Path
+) -> None:
+    """Read off the built combo boxes rather than off the constants.
+    `tr(label)` being Hebrew says the catalogue has the entry; only
+    the widget says the screen asked for it."""
+    from fintrack.services.report_service import ReportService
+    from fintrack.storage.crypto import KdfParams
+    from fintrack.storage.db import Database
+    from fintrack.storage.repositories import Repositories
+    from fintrack.ui.views.reports import ReportsView
+
+    database, _ = Database.create(
+        tmp_path / "R.fintrack",
+        "a passphrase long enough",
+        params=KdfParams(time_cost=1, memory_cost=8, parallelism=1),
+    )
+    try:
+        screen = ReportsView(ReportService(Repositories(database)), today=date(2026, 3, 15))
+        grouping = [screen.grouping.itemText(i) for i in range(screen.grouping.count())]
+        basis = [screen.basis.itemText(i) for i in range(screen.basis.count())]
+        assert grouping and basis
+        assert all(has_hebrew(text) for text in grouping), grouping
+        assert all(has_hebrew(text) for text in basis), basis
+        assert screen.grouping.accessibleName() and has_hebrew(screen.grouping.accessibleName())
+    finally:
+        database.close()
+
+
+def test_the_english_run_is_left_in_english(ui: QApplication, english: None) -> None:
+    """The control. Every assertion above would pass on a screen that
+    was Hebrew whatever the catalogue said."""
+    from fintrack.ui.views.reports import headers
+    from fintrack.ui.views.settings import MemorySettings, Settings, SettingsView
+
+    install(Catalogue(language=Language.ENGLISH))
+    screen = SettingsView(Settings(MemorySettings()))
+    shown = [screen.text_size.itemText(i) for i in range(screen.text_size.count())]
+    assert not any(has_hebrew(text) for text in shown), shown
+    assert headers() == ("Name", "Amount", "Transactions")
 
 
 OFFENDING = '''

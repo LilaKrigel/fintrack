@@ -40,9 +40,17 @@ SHOWING_CALLS: Final = frozenset(
         "EmptyState",
         "StatTile",
         "Toast",
+        "_labelled",
     }
 )
-"""Constructors whose first positional string is on screen."""
+"""Constructors whose first positional string is on screen.
+
+`_labelled` is this codebase's own caption-and-control pair, not a Qt
+class. It is here because S54 found nine labels - Theme, Period, Back
+up, Keep this many - that went through it and therefore past the
+guard, which is the exact failure the guard exists to prevent. A
+helper that puts words on screen belongs in this list however local
+it is."""
 
 SHOWING_METHODS: Final = frozenset(
     {
@@ -351,6 +359,7 @@ NOT_PROSE: Final[dict[str, frozenset[str]]] = {
             "THEME",
             "DATE_BASIS",
             "FIRST_WEEKDAY",
+            "FONT_SCALE",
             "BACKUP_CADENCE",
             "BACKUP_KEEP",
             "BACKUP_FOLDER",
