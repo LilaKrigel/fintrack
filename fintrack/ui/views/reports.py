@@ -61,6 +61,7 @@ from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import DataTable, DateRangePicker, EmptyState, MoneyLabel
+from fintrack.ui.widgets.scroller import scrolling
 
 CHART: Final = "chart"
 TABLE: Final = "table"
@@ -277,7 +278,6 @@ class ReportsView(QWidget):
     def _build_sidebar(self) -> QWidget:
         panel = QFrame()
         panel.setProperty("role", "card")
-        panel.setFixedWidth(tokens.DETAIL_PANE_WIDTH)
 
         column = QVBoxLayout(panel)
         column.setContentsMargins(*(tokens.Space.M,) * 4)
@@ -308,7 +308,16 @@ class ReportsView(QWidget):
         column.addWidget(self.export_button)
 
         column.addStretch(1)
-        return panel
+
+        # The sidebar scrolls, the report beside it does not. Wrapping
+        # the whole screen would put the table and the chart inside a
+        # scroll area too, and a table that scrolls its own rows inside
+        # something that also scrolls is two scrollbars arguing. The
+        # fixed width moves to the area because that is now the widget
+        # the row beside it is laid out against.
+        area = scrolling(panel, name=tr("Report"))
+        area.setFixedWidth(tokens.DETAIL_PANE_WIDTH)
+        return area
 
     def _labelled(self, text: str, widget: QWidget) -> QWidget:
         holder = QWidget()

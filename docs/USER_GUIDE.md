@@ -7,7 +7,7 @@ disk.
 
 That has one consequence worth reading before anything else:
 
-> **There is no way to recover your passphrase.** Nobody holds a copy
+> **There is no way to recover your password.** Nobody holds a copy
 > of the key — not a company, not a support desk, not a recovery
 > email. If you forget it, the data is gone. Write it down and keep
 > it somewhere safe.
@@ -38,7 +38,7 @@ The first run asks for three things and nothing else.
 
 ![The first screen of the first run](images/onboarding.png)
 
-**A passphrase.** Long rather than complicated — there is no
+**A password.** Long rather than complicated — there is no
 recovery, so the mistake that actually happens is forgetting it, and
 a long phrase you can remember beats a short mess you cannot. The
 minimum is twelve characters. You have to tick the box acknowledging
@@ -47,8 +47,8 @@ do, because a sentence somebody scrolled past is not informed
 consent.
 
 **Your recovery key.** Shown once, immediately after the database is
-made, and never again. It opens the database without the passphrase.
-Write it down somewhere that is not the same place as the passphrase.
+made, and never again. It opens the database without the password.
+Write it down somewhere that is not the same place as the password.
 
 **Your accounts** — optional. A name, a kind and, if you know it,
 what the account held on the day you start tracking. You can leave
@@ -155,12 +155,12 @@ one widget.
 
 **Backup** — how often, where to, and how many to keep.
 
-**Security** — change the passphrase, and whether to warn before
+**Security** — change the password, and whether to warn before
 writing an unencrypted export.
 
-> Changing your passphrase re-wraps the key, so it is instant however
+> Changing your password re-wraps the key, so it is instant however
 > large the database is. **Backups taken before the change still open
-> with the old passphrase.** Changing it here does not change them. If
+> with the old password.** Changing it here does not change them. If
 > you are changing it because you think somebody saw it, deal with
 > your old backups too.
 
@@ -195,7 +195,7 @@ in front of the number where it belongs.
 
 **Backups** copy the whole bundle — the encrypted database *and* the
 keyring file beside it. Either one alone is useless, which is why
-both are copied. A backup opens with whatever passphrase was in force
+both are copied. A backup opens with whatever password was in force
 when it was taken.
 
 **Export** writes everything out as plain CSV and JSON, unencrypted
@@ -226,7 +226,7 @@ together.
 
 ## 10. When something goes wrong
 
-**A wrong passphrase** says one plain sentence and nothing else. It
+**A wrong password** says one plain sentence and nothing else. It
 does not say whether the file exists or how many attempts are left,
 because either would help somebody who should not be there.
 

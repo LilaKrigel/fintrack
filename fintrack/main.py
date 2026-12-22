@@ -16,25 +16,47 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
 from fintrack import __version__
-from fintrack.ui.shell.main_window import MainWindow, SettingsGeometry
+from fintrack.ui.shell.application import ApplicationWindow, build_window
+from fintrack.ui.shell.preferences import QtSettings
 from fintrack.ui.theme import ThemeManager
+from fintrack.ui.theme.tokens import Mode
+from fintrack.ui.views.settings import FONT_SCALE, THEME, Settings
 
 ORGANISATION = "FinTrack"
 APPLICATION = "FinTrack Local"
 
 
-def build(app: QApplication) -> MainWindow:
+def build(app: QApplication) -> ApplicationWindow:
     """Theme the application and construct its window.
 
     Separate from `main` so a test can have a real window without a test
     also taking over the process, and so that the one place settings are
     named is visible rather than buried in a call chain.
+
+    The theme is applied before the window exists, because the window
+    starts locked and the unlock card is the first thing drawn: reading
+    the preference after the window was up would show a dark-mode user a
+    white card every morning and then correct itself.
     """
     app.setApplicationName(APPLICATION)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(ORGANISATION)
-    ThemeManager(app)
-    return MainWindow(geometry=SettingsGeometry(QSettings(ORGANISATION, APPLICATION)))
+
+    settings = Settings(QtSettings(QSettings(ORGANISATION, APPLICATION)))
+    theme = ThemeManager(
+        app,
+        Mode(settings.get(THEME)),
+        scale=float(settings.get(FONT_SCALE)),
+    )
+
+    window = build_window(organisation=ORGANISATION, application=APPLICATION, theme=theme)
+    # The idle timer has to hear events on the application rather than on
+    # the window: a click inside a modal dialog - the import wizard, a
+    # file picker - is somebody using the program, and none of those
+    # events reach the window.
+    window.auto_lock.watch(app)
+    window.watch_the_computer(app)
+    return window
 
 
 def self_check() -> int:

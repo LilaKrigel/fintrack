@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Final, Protocol
 
 from PySide6.QtCore import Signal
@@ -43,27 +44,51 @@ from PySide6.QtWidgets import (
 
 from fintrack.storage.backup import Cadence
 from fintrack.storage.crypto import WrongPassphraseError
+from fintrack.storage.secrets import NoSecrets, SecretStore
 from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
+from fintrack.ui.widgets.scroller import scrolling
 
 BACKUPS_KEEP_THE_OLD_PASSPHRASE: Final = (
-    "Backups taken before this change still open with the old passphrase. "
+    "Backups taken before this change still open with the old password. "
     "Changing it here does not change them."
 )
 """Shown before the change, not after. A person who changes their
 passphrase because they think it was seen has not protected last
 month's backup, and finding that out afterwards is too late."""
 
-MISMATCH: Final = "the two new passphrases are not the same"
-TOO_SHORT: Final = "a passphrase needs at least {least} characters"
-WRONG: Final = "that is not the current passphrase"
-CHANGED: Final = "Passphrase changed. Your backups still use the old one."
+REMEMBER_HERE: Final = "Open without asking on this computer"
+REMEMBER_MEANS: Final = (
+    "Anyone using this Windows account can then open your finances without the "
+    "password. The file stays encrypted everywhere else."
+)
+REMEMBERED: Final = "This computer will open the database without asking."
+FORGOTTEN: Final = "The password will be asked for again next time."
+TYPE_IT_TO_REMEMBER: Final = "Type the current password above, then tick this again."
 
-MIN_LENGTH: Final = 12
-"""Long rather than complicated. There is no recovery, so the failure
+MISMATCH: Final = "the two new passwords are not the same"
+SHORT_WARNING: Final = "Shorter than {least} characters. Nothing can recover this password - not us, not a reset link - so make it one you will not forget."
+EMPTY: Final = "A password cannot be empty."
+WRONG: Final = "that is not the current password"
+CHANGED: Final = "Password changed. Your backups still use the old one."
+
+ADVISED_LENGTH: Final = 12
+"""What the interface suggests, and nothing it refuses.
+
+Long rather than complicated: there is no recovery, so the failure
 that matters is forgetting it, and a long phrase is easier to
-remember than a short mess."""
+remember than a short mess. That is the reason for the advice, and
+it is a reason to *say* so rather than to enforce a number.
+
+**It used to be a minimum and the screen refused anything below it.**
+An application that holds one person's own data on one person's own
+computer, with no account and no administrator, has nobody to set a
+password policy on behalf of - and the twelve-character floor sent
+people to a password manager, a note, or a different application.
+The screen now says what it would have refused, in the one sentence
+that matters here: nothing can recover it.
+"""
 
 THEME: Final = "appearance/theme"
 DATE_BASIS: Final = "reports/date_basis"
@@ -192,9 +217,16 @@ class PassphraseChange:
         """
         if self.replacement != self.confirmation:
             return tr(MISMATCH)
-        if len(self.replacement) < MIN_LENGTH:
-            return tr(TOO_SHORT).format(least=MIN_LENGTH)
+        if not self.replacement:
+            return tr(EMPTY)
         return None
+
+    @property
+    def is_short(self) -> bool:
+        """Worth a word, and not worth refusing. Read by the screen
+        to decide whether to caution, never to decide whether to
+        allow."""
+        return 0 < len(self.replacement) < ADVISED_LENGTH
 
     @property
     def is_ready(self) -> bool:
@@ -234,14 +266,24 @@ class SettingsView(QWidget):
         settings: Settings | None = None,
         *,
         database: Any = None,
+        secrets: SecretStore | None = None,
+        database_path: Path | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.settings = settings if settings is not None else Settings()
         self._database = database
+        self._secrets: SecretStore = secrets if secrets is not None else NoSecrets()
+        self._database_path = database_path
         self.message = ""
 
-        column = QVBoxLayout(self)
+        # Four cards of settings come to about 1,200 pixels, which is
+        # more than a 1366x768 laptop has to give them. Without the
+        # scroll area Qt squashed every row to a couple of pixels
+        # rather than letting any of them off the bottom - see
+        # `widgets/scroller.py` for what that looked like.
+        content = QWidget()
+        column = QVBoxLayout(content)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.M)
 
@@ -250,6 +292,10 @@ class SettingsView(QWidget):
         column.addWidget(self._backup())
         column.addWidget(self._security())
         column.addStretch(1)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(scrolling(content, name=tr("Settings")))
 
     # -- the sections ------------------------------------------------------
 
@@ -349,14 +395,14 @@ class SettingsView(QWidget):
         self.replacement = QLineEdit()
         self.confirmation = QLineEdit()
         for field, label in (
-            (self.current, tr("Current passphrase")),
-            (self.replacement, tr("New passphrase")),
-            (self.confirmation, tr("New passphrase again")),
+            (self.current, tr("Current password")),
+            (self.replacement, tr("New password")),
+            (self.confirmation, tr("New password again")),
         ):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             column.addWidget(_labelled(label, field))
 
-        self.change = QPushButton(tr("Change passphrase"))
+        self.change = QPushButton(tr("Change password"))
         self.change.clicked.connect(self.apply_passphrase)
         column.addWidget(self.change)
 
@@ -365,11 +411,95 @@ class SettingsView(QWidget):
         self.result.setWordWrap(True)
         column.addWidget(self.result)
 
+        self.remember_here = QCheckBox(tr(REMEMBER_HERE))
+        self.remember_here.setToolTip(tr(REMEMBER_MEANS))
+        self.remember_here.setChecked(self._is_remembered)
+        self.remember_here.setVisible(self._can_remember)
+        self.remember_here.toggled.connect(self._remembering_changed)
+        column.addWidget(self.remember_here)
+
+        self.remembering = QLabel()
+        self.remembering.setProperty("role", "caption")
+        self.remembering.setWordWrap(True)
+        self.remembering.setVisible(self._can_remember)
+        column.addWidget(self.remembering)
+
         self.warn_plaintext = QCheckBox(tr("Warn before writing an unencrypted export"))
         self.warn_plaintext.setChecked(bool(self.settings.get(WARN_PLAINTEXT)))
         self.warn_plaintext.toggled.connect(lambda checked: self._write(WARN_PLAINTEXT, checked))
         column.addWidget(self.warn_plaintext)
         return panel
+
+    # -- remembering the password on this computer -------------------------
+
+    @property
+    def _can_remember(self) -> bool:
+        return self._secrets.is_available and self._database_path is not None
+
+    @property
+    def _is_remembered(self) -> bool:
+        path = self._database_path
+        return path is not None and self._secrets.is_available and self._secrets.remembers(path)
+
+    def _remembering_changed(self, wanted: bool) -> None:
+        """Turn remembering on or off, both of which this screen can do.
+
+        **Off is free and on is not.** Forgetting only has to delete a
+        file. Remembering has to have the password, and this screen does
+        not: `Session` drops it the moment the database is open, which
+        is the right thing for it to do and the reason this asks rather
+        than reaching for a copy.
+
+        So turning it on borrows the "Current password" field that is
+        already on this panel for changing the password. One field, one
+        meaning - the password you have now - rather than a second box
+        that asks for the same thing a few pixels lower.
+        """
+        if not self._can_remember or self._database_path is None:
+            return
+        if not wanted:
+            self._secrets.forget(self._database_path)
+            self._say_remembering(tr(FORGOTTEN))
+            return
+
+        typed = self.current.text()
+        if not typed or not self._password_is_right(typed):
+            # Put the box back rather than leave it ticked over a
+            # password nobody proved: a checkbox that says yes while
+            # nothing was stored is the worst of the three states.
+            self.remember_here.blockSignals(True)
+            self.remember_here.setChecked(False)
+            self.remember_here.blockSignals(False)
+            self._say_remembering(tr(TYPE_IT_TO_REMEMBER), state="warning")
+            return
+
+        self._secrets.remember(self._database_path, typed)
+        self.current.clear()
+        self._say_remembering(tr(REMEMBERED))
+
+    def _password_is_right(self, typed: str) -> bool:
+        """Whether this is the password the open database was opened with.
+
+        Asked of the keyring rather than taken on trust, so that a
+        mistyped password cannot be sealed and then fail to open the
+        database on the one morning somebody is relying on it.
+        """
+        keyring = getattr(self._database, "keyring", None)
+        if keyring is None:
+            return False
+        try:
+            keyring.unlock(typed)
+        except Exception:
+            return False
+        return True
+
+    def _say_remembering(self, text: str, *, state: str | None = None) -> None:
+        self.remembering.setText(text)
+        self.remembering.setAccessibleName(text)
+        self.remembering.setProperty("state", state)
+        style = self.remembering.style()
+        style.unpolish(self.remembering)
+        style.polish(self.remembering)
 
     # -- doing things ------------------------------------------------------
 
@@ -438,6 +568,7 @@ def _index_of(box: QComboBox, value: Any) -> int:
 
 
 __all__ = [
+    "ADVISED_LENGTH",
     "BACKUPS_KEEP_THE_OLD_PASSPHRASE",
     "BACKUP_CADENCE",
     "BACKUP_FOLDER",
@@ -445,12 +576,17 @@ __all__ = [
     "CHANGED",
     "DATE_BASIS",
     "DEFAULTS",
+    "EMPTY",
     "FIRST_WEEKDAY",
     "FONT_SCALE",
-    "MIN_LENGTH",
+    "FORGOTTEN",
     "MISMATCH",
+    "REMEMBERED",
+    "REMEMBER_HERE",
+    "REMEMBER_MEANS",
+    "SHORT_WARNING",
     "THEME",
-    "TOO_SHORT",
+    "TYPE_IT_TO_REMEMBER",
     "WARN_PLAINTEXT",
     "WRONG",
     "MemorySettings",

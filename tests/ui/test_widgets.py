@@ -26,7 +26,7 @@ from decimal import Decimal
 import pytest
 from PySide6.QtCore import QEvent, QPointF, QStringListModel, Qt
 from PySide6.QtGui import QEnterEvent, QPixmap, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from fintrack.core.dates import Period
 from fintrack.core.money import Money
@@ -628,6 +628,53 @@ def test_an_empty_state_offers_the_button_that_fills_it(ui: QApplication) -> Non
     empty.button.click()
     assert heard == [True]
     assert empty.sentence() == "No transactions yet."
+
+
+def test_the_sentence_is_not_cut_in_half(ui: QApplication) -> None:
+    """The bug that put "Nothing needs / your attention" on the overview
+    with the second line sliced through the middle.
+
+    `layout.setAlignment(AlignCenter)` gives every item its `sizeHint`
+    rather than the width it will be drawn at, and a word-wrapped
+    `QLabel` measures its hint at a width of Qt's choosing. The label
+    then wrapped onto two lines inside a box tall enough for about one
+    and a half. Centring with stretches instead leaves each item the
+    full width, which is the width the wrap is calculated from.
+
+    Asserted as "the label is at least as tall as its own text needs
+    to be at the width it was given", which is the question, rather
+    than as a pixel count, which would be this machine's fonts.
+    """
+    empty = EmptyState("[]", "Nothing needs your attention")
+    empty.resize(560, 170)
+    empty.show()
+    QApplication.processEvents()
+    sentence = next(
+        child
+        for child in empty.findChildren(QLabel)
+        if child.text() == "Nothing needs your attention"
+    )
+    needed = sentence.heightForWidth(sentence.width())
+    assert sentence.height() >= needed, (
+        f"the sentence has {sentence.height()}px and needs {needed}px at "
+        f"{sentence.width()}px wide - the last line will be cut through"
+    )
+
+
+def test_a_long_sentence_is_not_cut_either(ui: QApplication) -> None:
+    """The control. The test above would pass on any sentence short
+    enough to fit on one line however the layout behaved, and the
+    sentences on the real screens are longer than that one."""
+    words = "There is nothing in this period to chart, so there is nothing here yet."
+    empty = EmptyState("[]", words)
+    empty.resize(300, 200)
+    empty.show()
+    QApplication.processEvents()
+    sentence = next(child for child in empty.findChildren(QLabel) if child.text() == words)
+    needed = sentence.heightForWidth(sentence.width())
+    assert sentence.height() >= needed, (
+        f"{sentence.height()}px for a sentence needing {needed}px at {sentence.width()}px wide"
+    )
 
 
 def test_an_empty_state_without_a_sentence_is_a_blank_screen(ui: QApplication) -> None:

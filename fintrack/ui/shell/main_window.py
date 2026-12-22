@@ -28,13 +28,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from PySide6.QtCore import QByteArray, QSettings, Qt
+from PySide6.QtCore import QByteArray, QSettings, Qt, Signal
 from PySide6.QtGui import QKeySequence, QResizeEvent, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -49,6 +50,26 @@ from fintrack.ui.widgets import EmptyState, Toast
 
 GEOMETRY_KEY: Final = "window/geometry"
 WINDOW_TITLE: Final = "FinTrack Local"
+
+IMPORT_STATEMENT: Final = "Import"
+"""The heading row's button.
+
+Short, because it sits beside the screen title on every screen and
+a sentence there would compete with the heading. The empty
+transactions screen spells it out instead - it has the room, and it
+is the one place somebody arrives already wondering what to do.
+That screen keeps its own string rather than importing this one: a
+view that reaches into the shell for a label has the dependency the
+wrong way round, and the shell is what assembles views."""
+
+IMPORT_HINT: Final = "Import a statement (Ctrl+I)"
+"""The button's tooltip, which is where the shortcut is written down.
+
+A whole sentence rather than the button's word plus an f-string: the
+audit in `ui/i18n/audit.py` reads literals, and an interpolated
+tooltip reaches the catalogue as "{} (Ctrl+I)" - a string no
+translator can do anything with, because the part that needs a
+Hebrew word is the part that was substituted away."""
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +159,15 @@ class SettingsGeometry:
 class MainWindow(QMainWindow):
     """The shell. Everything in it is a placeholder until its own package."""
 
+    import_requested = Signal()
+    """The heading row's button was pressed.
+
+    A signal rather than a direct call because this class is the
+    shell and knows nothing about databases: `ApplicationWindow`
+    owns the session and the wizard, and connects this to the same
+    method Ctrl+I reaches, so the two cannot drift apart.
+    """
+
     def __init__(
         self,
         *,
@@ -171,9 +201,27 @@ class MainWindow(QMainWindow):
         )
         content_column.setSpacing(tokens.Space.M)
 
+        # The heading and the one action that belongs to the window
+        # rather than to a screen. Until this row existed the only way
+        # to import a statement was Ctrl+I, which is to say there was
+        # no way to import a statement: nothing anywhere on screen
+        # said the shortcut existed, and the first person to open the
+        # application went looking for an upload button and found
+        # nine screens with nothing on them.
+        heading = QHBoxLayout()
+        heading.setSpacing(tokens.Space.M)
         self.title = QLabel()
         self.title.setProperty("role", "h1")
-        content_column.addWidget(self.title)
+        heading.addWidget(self.title)
+        heading.addStretch(1)
+
+        self.import_button = QPushButton(tr(IMPORT_STATEMENT))
+        self.import_button.setProperty("variant", "primary")
+        self.import_button.setAccessibleName(tr(IMPORT_STATEMENT))
+        self.import_button.setToolTip(tr(IMPORT_HINT))
+        self.import_button.clicked.connect(self.import_requested.emit)
+        heading.addWidget(self.import_button)
+        content_column.addLayout(heading)
 
         self.screens = QStackedWidget()
         self._pages: dict[Screen, QWidget] = {}
@@ -195,6 +243,8 @@ class MainWindow(QMainWindow):
         self._detail_title = QLabel()
         self._detail_title.setProperty("role", "h2")
         detail_column.addWidget(self._detail_title)
+        self._detail_body: QWidget | None = None
+        self._detail_column = detail_column
         detail_column.addStretch(1)
         self._row.addWidget(self.detail)
         self.detail.hide()
@@ -220,6 +270,34 @@ class MainWindow(QMainWindow):
 
     def page(self, screen: Screen) -> QWidget:
         return self._pages[screen]
+
+    def set_page(self, screen: Screen, widget: QWidget | None) -> QWidget:
+        """Put a real screen where the placeholder was, or put it back.
+
+        The shell is built before there is a database to build a screen
+        against, so every screen starts as an `EmptyState` and is
+        replaced when one is unlocked. Passing `None` restores the
+        placeholder, which is what locking does - the screens hold
+        repositories, and a locked session has none.
+
+        The accessible name is set here rather than by the caller.
+        It is the one thing every page must carry whatever it is, and a
+        screen reader announcing "Accounts" on the placeholder and
+        nothing at all on the real thing would be the sort of gap that
+        only shows up to somebody using one.
+        """
+        old = self._pages[screen]
+        new = widget if widget is not None else EmptyState(screen.glyph, screen.placeholder)
+        new.setAccessibleName(screen.value)
+        showing = self.screens.currentWidget() is old
+        self.screens.insertWidget(self.screens.indexOf(old), new)
+        self.screens.removeWidget(old)
+        old.setParent(None)
+        old.deleteLater()
+        self._pages[screen] = new
+        if showing:
+            self.screens.setCurrentWidget(new)
+        return new
 
     def current_screen(self) -> Screen:
         return self.navigator.current
@@ -252,6 +330,26 @@ class MainWindow(QMainWindow):
         self._detail_open = True
         self.detail.show()
         self._place_overlay()
+
+    def show_in_detail(self, title: str, widget: QWidget) -> None:
+        """Put a panel in the detail pane and open it.
+
+        The pane held a heading and a stretch and nothing else, so
+        anything built to go in it - `ReconcilePanel`, for one - had
+        nowhere to be put and was never built at all.
+
+        One body at a time. The previous one is taken out rather than
+        hidden, because a stack of dead panels in a pane that shows
+        one at a time is a leak nobody would see until the window got
+        slow.
+        """
+        if self._detail_body is not None:
+            self._detail_column.removeWidget(self._detail_body)
+            self._detail_body.setParent(None)
+            self._detail_body.deleteLater()
+        self._detail_body = widget
+        self._detail_column.insertWidget(1, widget, stretch=1)
+        self.open_detail(title)
 
     def close_detail(self) -> None:
         self._detail_open = False

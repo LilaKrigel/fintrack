@@ -163,11 +163,28 @@ class EmptyState(QWidget):
             raise ValueError("an empty state with no sentence is a blank screen")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(
-            tokens.Space.XXL, tokens.Space.XXL, tokens.Space.XXL, tokens.Space.XXL
-        )
+        # L rather than XXL. Forty-eight pixels a side is ninety-six of
+        # the box's height, and the cards these sit in are about a
+        # hundred and seventy pixels tall - so the margin took more
+        # than half the room and the sentence was cut to fit what was
+        # left. The stretches below give the same airy look wherever
+        # there is space for it, and give it up when there is not,
+        # which a fixed margin cannot do.
+        layout.setContentsMargins(tokens.Space.L, tokens.Space.L, tokens.Space.L, tokens.Space.L)
         layout.setSpacing(tokens.Space.M)
-        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # Centred with stretches rather than `layout.setAlignment`.
+        #
+        # An aligned layout gives every item its `sizeHint` instead of
+        # the width available, and a word-wrapped `QLabel` reports a
+        # hint measured at a width of Qt's choosing, not the one it
+        # will be drawn at. So the sentence wrapped onto two lines
+        # inside a box tall enough for about one and a half, and the
+        # second line was sliced in half - on the overview, the
+        # calendar, the budget and every other empty state at once.
+        # Stretches above and below centre the column just as well and
+        # leave each item the full width, which is the width the wrap
+        # is then calculated from.
+        layout.addStretch(1)
 
         self._glyph = QLabel(glyph)
         self._glyph.setProperty("role", "display")
@@ -186,6 +203,8 @@ class EmptyState(QWidget):
             self._button.setProperty("variant", "primary")
             self._button.clicked.connect(self.triggered.emit)
             layout.addWidget(self._button, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        layout.addStretch(1)
 
         self.setAccessibleName(sentence)
 

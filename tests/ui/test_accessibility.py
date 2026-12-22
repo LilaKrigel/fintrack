@@ -52,6 +52,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QWidget,
 )
 
@@ -818,3 +819,72 @@ def test_a_combo_box_is_reachable_and_named(ui: QApplication) -> None:
 def test_a_check_box_announces_its_own_label(ui: QApplication) -> None:
     box = QCheckBox("Warn before writing an unencrypted export")
     assert announced(box).startswith("Warn before")
+
+
+# ---------------------------------------------------------------------------
+# A screen that does not fit
+# ---------------------------------------------------------------------------
+
+SHORTEST_SUPPORTED = 768
+"""The shortest screen this application claims to run on.
+
+A 1366x768 laptop, which is still the second most common desktop
+resolution in the world and the shape of every cheap machine somebody
+does their household accounts on. `docs/DESIGN.md` names 1366x768 as
+the floor, so a screen that cannot be used at that height is a screen
+that cannot be used.
+"""
+
+PAGE_AREA = SHORTEST_SUPPORTED - 150
+"""What is left for a screen after the window's own furniture.
+
+The title bar, the heading row and the status bar are all outside the
+page area. 150px is generous to the screen under test - the real page
+area is smaller, so a screen that fails this would fail harder in the
+application.
+"""
+
+
+def can_scroll(widget: QWidget) -> bool:
+    """Whether this screen can show content taller than its viewport.
+
+    `QScrollArea` and not `QAbstractScrollArea`, which was the first
+    version of this and passed every screen. `QAbstractScrollArea` is
+    the base of `QListView`, and a `QComboBox` keeps its popup as a
+    `QListView` child - so every screen with a dropdown on it claimed
+    to scroll, including the one with the bug. A `QTableView` is the
+    same shape of false positive: it scrolls its own rows, which says
+    nothing about whether the screen around it can be scrolled.
+
+    A popup is excluded as well. It is a window of its own and is
+    never part of the page a person scrolls.
+    """
+    if isinstance(widget, QScrollArea):
+        return True
+    return any(
+        isinstance(child, QScrollArea) and not child.isWindow()
+        for child in widget.findChildren(QWidget)
+    )
+
+
+@pytest.mark.parametrize("name", SCREEN_NAMES)
+def test_a_screen_either_fits_or_scrolls(screens: dict[str, QWidget], name: str) -> None:
+    """The bug behind a settings screen whose rows were two pixels tall.
+
+    Given less room than it asks for and no way to scroll, Qt does not
+    clip and it does not add a scrollbar - it divides the space it has
+    between the widgets, below their stated minimum if it must. The
+    result is a column of overlapping labels over fields too thin to
+    click, which is what `SettingsView` looked like on a 768px screen:
+    it asked for 1173px, got 618, and squashed.
+
+    So the rule is not "be short". It is: ask for no more than there
+    is, or be able to scroll.
+    """
+    screen = screens[name]
+    screen.resize(1100, PAGE_AREA)
+    floor = screen.minimumSizeHint().height()
+    assert floor <= PAGE_AREA or can_scroll(screen), (
+        f"{name} cannot be drawn in less than {floor}px, has {PAGE_AREA}px, "
+        f"and cannot scroll - its rows will be squashed by {floor - PAGE_AREA}px"
+    )

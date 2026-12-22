@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -80,7 +81,17 @@ UNCATEGORISED_ONLY: Final = "Uncategorised only"
 NO_VIEW: Final = "Saved views"
 
 NOTHING_HERE: Final = "No transactions match these filters."
+NAME_THIS_VIEW: Final = "Name this view"
+
 NOTHING_YET: Final = "Import a statement and your transactions will be here."
+
+IMPORT_ACTION: Final = "Import a statement"
+"""The button under that sentence.
+
+Its own string rather than the shell's `IMPORT_STATEMENT`, which
+says only "Import": a view that imports from the shell has the
+dependency pointing the wrong way, and this screen has room to say
+the whole thing."""
 
 KEY_CATEGORISE: Final = "c"
 KEY_TAG: Final = "t"
@@ -148,6 +159,9 @@ class TransactionsView(QWidget):
     categorise_requested = Signal(object)
     tag_requested = Signal(object)
     split_requested = Signal(object)
+    import_requested = Signal()
+    """The empty state's button was pressed. The shell connects it to
+    the same import the heading row and Ctrl+I reach."""
     """The selected ids. The pickers are S45's; this screen asks for them
     and provides the methods they call back into."""
 
@@ -184,7 +198,14 @@ class TransactionsView(QWidget):
         self.table.doubleClicked.connect(lambda _: self._open_detail())
         body.addWidget(self.table, stretch=1)
 
-        self.empty = EmptyState(chr(0x2261), tr(NOTHING_YET))
+        # `EmptyState` has taken an action button since it was written
+        # - "a blank screen that explains itself is still a dead end",
+        # says its own docstring - and not one screen passed one. This
+        # is the screen where it matters: a sentence telling somebody
+        # to import a statement, on a screen with no way to import a
+        # statement, is an instruction with nowhere to carry it out.
+        self.empty = EmptyState(chr(0x2261), tr(NOTHING_YET), action=tr(IMPORT_ACTION))
+        self.empty.triggered.connect(self.import_requested.emit)
         body.addWidget(self.empty, stretch=1)
 
         from fintrack.ui.views.transaction_detail import TransactionDetail
@@ -265,6 +286,10 @@ class TransactionsView(QWidget):
 
         self.save_view_button = QPushButton(tr("Save view"))
         self.save_view_button.setProperty("variant", "quiet")
+        # `save_current_view` was written, tested and never called: the
+        # button was built and added to the bar with nothing connected
+        # to it, so pressing it did nothing at all.
+        self.save_view_button.clicked.connect(self.ask_to_save_view)
         row.addWidget(self.save_view_button)
 
         self._fill_choices()
@@ -545,6 +570,21 @@ class TransactionsView(QWidget):
         self._refresh_views()
         return view
 
+    def ask_to_save_view(self) -> SavedView | None:
+        """Name the filters now on the bar, and keep them.
+
+        The name is asked for rather than generated. A list of
+        "View 1", "View 2", "View 3" is a list nobody reads, and the
+        whole point of a saved view is to be recognised later.
+        """
+        name, said_yes = QInputDialog.getText(self, tr(NAME_THIS_VIEW), tr(NAME_THIS_VIEW))
+        name = name.strip()
+        if not said_yes or not name:
+            return None
+        view = self.save_current_view(name)
+        self._select_data(self.view_combo, view.name)
+        return view
+
     def saved_views(self) -> list[SavedView]:
         return self._views.list_views()
 
@@ -553,6 +593,56 @@ class TransactionsView(QWidget):
             if view.name == name:
                 self._load(view)
                 return
+
+    def refresh(self) -> None:
+        """Read the database again, keeping the bar where it is.
+
+        Named `refresh` to match the other screens, because the shell
+        calls it on all nine after an import and this one is the screen
+        an import changes most. It was the only screen without the
+        method, so it was the only screen an import did not update - the
+        rows were written, the Overview moved, and the table went on
+        showing what it had read before.
+
+        The choices are re-read as well as the rows. An import can
+        introduce an account nobody had and categorisation can introduce
+        a category, and a filter bar that cannot offer either until the
+        window is reopened is a bar that disagrees with the table beside
+        it. The current selection is put back by id afterwards, so a
+        refresh never silently widens what somebody is looking at.
+        """
+        account = self.account_combo.currentData()
+        category = self.category_combo.currentData()
+        self._fill_choices()
+        self._select_data(self.account_combo, account)
+        self._select_data(self.category_combo, category)
+        self.apply_filters()
+
+    def show_filters(self, filters: TransactionFilter) -> None:
+        """Show exactly these transactions, and say so in the bar.
+
+        The other end of every screen's `drill_through`. Eight screens
+        emit a `TransactionFilter` when a figure is clicked, and until
+        this method there was nothing on this screen that could take
+        one: the bar could build a filter and could be restored from a
+        saved view, and a filter arriving from somewhere else had no
+        door. Every one of those signals was connected to nothing.
+
+        Reuses the saved-view path deliberately, rather than setting
+        the model alone. A table filtered to one category while the bar
+        says "All categories" is a screen lying about what it shows,
+        and the first thing somebody does after drilling through is
+        widen the filter - from a bar that does not match what they
+        are looking at.
+        """
+        self._load(
+            SavedView(
+                name="",
+                filters=filters,
+                sort_by=self.model.sort_by,
+                descending=self.model.descending,
+            )
+        )
 
     def _load(self, view: SavedView) -> None:
         """Put the bar back the way the view remembers it.
@@ -610,10 +700,12 @@ def with_search(filters: TransactionFilter, text: str) -> TransactionFilter:
 __all__ = [
     "ALL_ACCOUNTS",
     "ALL_CATEGORIES",
+    "IMPORT_ACTION",
     "KEY_CATEGORISE",
     "KEY_SEARCH",
     "KEY_SPLIT",
     "KEY_TAG",
+    "NAME_THIS_VIEW",
     "NOTHING_HERE",
     "NOTHING_YET",
     "NO_VIEW",

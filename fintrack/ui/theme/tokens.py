@@ -88,6 +88,32 @@ FOCUS_RING: Final = 2
 clear contrast on both surfaces, so it is drawn in the accent colour."""
 
 CHECK_SIZE: Final = 16
+
+# No `QComboBox::drop-down` or `::down-arrow` rule anywhere in `qss.py`,
+# and that is deliberate. Qt stops drawing a combo box's own arrow the
+# moment either sub-control is styled, and this package has no icon set
+# to put one back with - a stylesheet is generated text and an image
+# would have to be a compiled resource. The border-triangle trick that
+# works in a browser does not work here: Qt draws the sub-control's box,
+# so `width: 0` with three borders renders a small grey square.
+#
+# The rule that used to be here set `border: none` on the drop-down, and
+# the result was that every dropdown in the application looked exactly
+# like a read-only text box. Nobody noticed until somebody tried to use
+# the import wizard and could not tell that "Which account?" was a
+# question they were allowed to answer. `test_theme.py` guards it.
+#
+# A spin box has the same problem and takes the opposite fix, which is
+# worth saying here because the two rules look contradictory in
+# `qss.py`. A combo box keeps its arrow as long as nothing styles the
+# sub-control, so the answer there is to write no rule. A spin box
+# loses its arrows to the `border` on the *field* - bisected: a rule
+# with `background-color` and `color` keeps them, adding `border`
+# removes them - and no rule about the sub-control can bring them
+# back without an image. So the buttons are given `width: 0` instead
+# of being left as the two bare vertical strokes they render as
+# otherwise. A `QDateEdit` is unaffected and keeps its chevron, which
+# is why no rule mentions one.
 TOAST_SECONDS: Final = 8
 """Long enough to read an undo offer and reach for it."""
 

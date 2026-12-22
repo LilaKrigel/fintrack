@@ -3304,6 +3304,110 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 
 ---
 
+### S57 - Assembling the application
+> **Done.** `fintrack/ui/shell/application.py`, `fintrack/ui/shell/assembly.py`,
+> `fintrack/ui/shell/preferences.py`, `fintrack/storage/secrets.py`,
+> 48 + 17 + 17 tests.
+>
+> **The defect this package exists for: the application had never been
+> assembled.** Fifty-six packages built an engine, nine screens, two
+> wizards, a theme, a translation and an installer, and every one of them
+> passed its own tests. Nothing had ever put them together. Running the
+> built `.exe` gave a window with a working sidebar and nine `EmptyState`
+> placeholders - no view was imported outside `tests/`, the onboarding
+> wizard was reachable from nowhere, and the first thing anybody saw was a
+> screen saying what would eventually be on it.
+>
+> Four joins were missing and none of them could be seen from inside a
+> package. Eight screens emitted `drill_through` and nothing received one,
+> so clicking a figure did nothing on every screen at once.
+> `SettingsView.setting_changed` had no listener, so choosing dark mode
+> saved "dark" and left the window white until a restart.
+> `TransactionsView` was the only screen with no `refresh`, so an import
+> wrote its rows and the table went on showing what it had read before.
+> And no `SettingsStore` backed by `QSettings` existed, so nothing a
+> person changed survived closing the window.
+>
+> `assembly.py` is the adapter from repositories to the core's dataclasses,
+> and it lives in `ui/shell` rather than `services/` because `budget_rows`
+> already lives in `ui/views/figures.py` and a service may not import `ui`.
+> Two gaps are documented in it rather than faked: `Sweep.unparsed` needs a
+> column `ImportBatch` does not have, and `forecast`/`safe` need an
+> assembler for `Expected` items that nothing provides.
+>
+> **Remembering the password** is Windows DPAPI through `ctypes`, with the
+> resolved database path as entropy so a sealed blob opens only on the
+> machine, the Windows account and the database it was made for. The
+> twelve-character minimum became advice in the same pass: an application
+> holding one person's data on one person's computer, with no account and
+> no administrator, has nobody to set a password policy on behalf of, and
+> the floor sent people to a sticky note. The screen now says the one thing
+> that matters - nothing can recover it - and refuses only an empty box.
+
+**Depends:** S39-S56
+**Files:** `fintrack/ui/shell/application.py`, `fintrack/ui/shell/assembly.py`, `fintrack/ui/shell/preferences.py`, `fintrack/storage/secrets.py`
+**Build:** The window that owns the session: a gate showing onboarding or the unlock card, nine real screens mounted over an open database and unmounted on lock, preferences that persist, and a password this computer can remember.
+**Done when:** The built `.exe` opens, creates a database, imports a statement and shows the rows - without a test harness anywhere in the path.
+**Out of scope:** The two documented gaps in `Sweep`; a second profile.
+
+---
+
+### S58 - Every control does something
+> **Done.** `tests/ui/test_wiring.py` (10 tests), `fintrack/ui/widgets/scroller.py`,
+> eleven controls connected, three layout defects fixed.
+>
+> **Written because the same defect kept arriving by hand.** Every
+> interface fault found in this project has had one shape: a part that was
+> built, tested on its own, and never connected. Unit tests cannot see it -
+> each part passes the whole time, because the defect is never *in* a part
+> but in the gap between two, and a test that builds one part in isolation
+> builds the gap along with it.
+>
+> So the audit builds the assembled window and asks Qt itself, through
+> `isSignalConnected`, two questions no single-screen test can ask: does
+> every button have anything listening, and does every signal this project
+> declares have anything listening. It asks Qt rather than the source
+> because a `connect` in a branch that never runs is not a connection and
+> the source cannot tell the difference.
+>
+> **It found eleven controls that did nothing.** "Back up now" wrote no
+> backup. Export wrote no file - `ReportsView._export` is one `emit` and
+> nothing more, which the button audit cannot see because the button *is*
+> connected; only asking who listens finds it. "Check" on an account card
+> did nothing, and `ReconcilePanel` had never been instantiated anywhere in
+> the package. "Save view" was built, added to the bar and connected to
+> nothing, beside a `save_current_view` written for it and never called.
+> Categorise, Tag and Split were three dialogs reachable from nowhere.
+> And `SystemLockWatcher` was written, exported and never built, so sleep
+> and screen lock left an unlocked database on screen - a security
+> feature that existed only in its own tests.
+>
+> The remaining nine signals are **announcements** rather than requests and
+> are listed with a reason each. The distinction is the one the file turns
+> on: a request nobody hears is a dead control, an announcement nobody
+> hears is not.
+>
+> **Three layout defects in the same pass.** The settings screen asked for
+> 1,173px in a 618px page area and, given no way to scroll, Qt divided the
+> space among the rows and went below their own stated minimum - a column
+> of overlapping captions over two-pixel fields, which reads as a graphics
+> fault rather than a layout bug. Every empty state cut its sentence in
+> half, from an aligned layout handing a word-wrapped label its hint width
+> and a 48px margin taking more than half a 170px card. Spin boxes lost
+> their arrows to the theme's border rule and drew two bare strokes.
+> `test_a_screen_either_fits_or_scrolls` now holds the first for every
+> screen at once - its first version passed everything, including the
+> broken screen, because `QAbstractScrollArea` matches the `QListView`
+> inside every combo box.
+
+**Depends:** S57
+**Files:** `tests/ui/test_wiring.py`, `fintrack/ui/widgets/scroller.py`, `fintrack/ui/shell/application.py`, `fintrack/ui/shell/main_window.py`
+**Build:** An audit of the assembled window that fails when a control has no listener, plus the wiring it found missing.
+**Done when:** Every button on every screen does something, and every signal that asks for something is heard.
+**Out of scope:** Deleting the announcement signals; a second profile.
+
+---
+
 ## Order and parallelism
 
 ```

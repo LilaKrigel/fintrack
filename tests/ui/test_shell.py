@@ -24,6 +24,8 @@ from PySide6.QtWidgets import QApplication
 
 from fintrack.ui.shell.main_window import (
     GEOMETRY_KEY,
+    IMPORT_HINT,
+    IMPORT_STATEMENT,
     WINDOW_TITLE,
     Layout,
     MainWindow,
@@ -137,6 +139,46 @@ def test_going_back_unwinds_rather_than_alternating() -> None:
     assert navigator.current is Screen.OVERVIEW
     assert not navigator.back()  # nowhere left to go
     assert not navigator.can_go_back
+
+
+def test_the_window_offers_a_visible_way_to_import(window: MainWindow) -> None:
+    """The defect this button exists for.
+
+    Until it was added, the only way to import a statement was Ctrl+I,
+    and nothing on any screen said so. The first person to open the
+    application went looking for somewhere to put their credit-card
+    file, found nine screens with nothing on them, and asked where the
+    upload button was. There wasn't one.
+    """
+    assert window.import_button.isVisibleTo(window)
+    assert window.import_button.text() == IMPORT_STATEMENT
+    assert window.import_button.accessibleName() == IMPORT_STATEMENT
+
+
+def test_the_import_button_says_where_the_shortcut_is(window: MainWindow) -> None:
+    """The tooltip is the only place Ctrl+I is written down, so it is
+    the only way anybody learns the shortcut exists."""
+    assert "Ctrl+I" in window.import_button.toolTip()
+    assert window.import_button.toolTip() == IMPORT_HINT
+
+
+def test_pressing_import_asks_rather_than_acts(window: MainWindow) -> None:
+    """The shell emits and does not import. It has no session and no
+    database - `ApplicationWindow` owns both and connects this to the
+    same method the shortcut reaches."""
+    heard: list[bool] = []
+    window.import_requested.connect(lambda: heard.append(True))
+    window.import_button.click()
+    assert heard == [True]
+
+
+def test_the_import_button_is_on_every_screen(window: MainWindow) -> None:
+    """It belongs to the window, not to a screen. Somebody who happens
+    to be looking at Budget when the statement arrives should not have
+    to find out that Transactions is where importing lives."""
+    for screen in Screen:
+        window.navigator.go_to(screen)
+        assert window.import_button.isVisibleTo(window), f"missing on {screen.value}"
 
 
 def test_every_screen_has_a_shortcut_of_its_own(window: MainWindow) -> None:

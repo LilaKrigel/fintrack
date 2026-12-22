@@ -73,15 +73,16 @@ from fintrack.ui.views.alerts import (
     AlertsView,
 )
 from fintrack.ui.views.settings import (
+    ADVISED_LENGTH,
     BACKUP_CADENCE,
     BACKUP_KEEP,
     CHANGED,
     DATE_BASIS,
     DEFAULTS,
-    MIN_LENGTH,
+    EMPTY,
     MISMATCH,
+    SHORT_WARNING,
     THEME,
-    TOO_SHORT,
     WRONG,
     MemorySettings,
     PassphraseChange,
@@ -1031,16 +1032,42 @@ def test_a_mismatched_confirmation_is_caught_before_anything_is_tried() -> None:
     assert not change.is_ready
 
 
-def test_a_short_passphrase_is_refused() -> None:
-    short = "x" * (MIN_LENGTH - 1)
+def test_a_short_password_is_accepted_and_flagged_as_short() -> None:
+    """`problem` stops the change; `is_short` only colours a sentence.
+
+    Keeping them apart is the whole design: one `if` joining them is
+    all it would take for the length to become a rule again.
+    """
+    short = "x" * (ADVISED_LENGTH - 1)
     change = PassphraseChange(PASS, short, short)
-    assert change.problem == TOO_SHORT.format(least=MIN_LENGTH)
+    assert change.problem is None
+    assert change.is_ready
+    assert change.is_short
 
 
-def test_a_passphrase_of_exactly_the_minimum_is_allowed() -> None:
-    """The boundary. A minimum of 12 that refuses 12 is a minimum of 13."""
-    exact = "y" * MIN_LENGTH
-    assert PassphraseChange(PASS, exact, exact).is_ready
+def test_a_password_at_the_advised_length_is_not_flagged() -> None:
+    """The control. Advice given to everybody is not advice."""
+    exact = "y" * ADVISED_LENGTH
+    change = PassphraseChange(PASS, exact, exact)
+    assert change.is_ready
+    assert not change.is_short
+
+
+def test_an_empty_password_is_refused() -> None:
+    """The floor that survived, and the reason `problem` still exists
+    for length at all."""
+    change = PassphraseChange(PASS, "", "")
+    assert change.problem == EMPTY
+    assert not change.is_ready
+    assert not change.is_short
+
+
+def test_the_short_warning_names_the_length_it_advises() -> None:
+    """The sentence a person actually reads, formatted the way the
+    screen formats it - a `{least}` left unfilled is a real defect
+    that no other test here would see."""
+    assert str(ADVISED_LENGTH) in SHORT_WARNING.format(least=ADVISED_LENGTH)
+    assert "{" not in SHORT_WARNING.format(least=ADVISED_LENGTH)
 
 
 def test_the_wrong_current_passphrase_changes_nothing(database: Database) -> None:

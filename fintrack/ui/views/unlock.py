@@ -59,6 +59,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -77,6 +78,7 @@ from fintrack.services.session import (
 )
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import is_fintrack_database
+from fintrack.storage.secrets import NoSecrets, SecretStore
 from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 
@@ -463,11 +465,22 @@ class CreateWorker(QThread):
 # ---------------------------------------------------------------------------
 
 NO_RECOVERY_WARNING: Final = (
-    "There is no way to recover this passphrase. Lose it and the data is gone - "
+    "There is no way to recover this password. Lose it and the data is gone - "
     "not by policy, but because nobody, including us, holds a copy of the key."
 )
 
 NO_DATABASE_CHOSEN: Final = "No database chosen yet."
+
+REMEMBERED_NO_LONGER_WORKS: Final = (
+    "The remembered password no longer opens this database. Please type it."
+)
+
+REMEMBER: Final = "Open without asking on this computer"
+REMEMBER_MEANS: Final = (
+    "Anyone using this Windows account can then open your finances without the "
+    "password. The file stays encrypted everywhere else - on a backup drive, on "
+    "another computer, in anybody else's hands."
+)
 
 NOT_A_DATABASE: Final = "That folder is not a FinTrack database."
 
@@ -475,7 +488,7 @@ RESTORE_UNAVAILABLE: Final = "Restoring from a backup is not built yet."
 
 WRITE_IT_DOWN: Final = (
     "Write this down and keep it somewhere safe. It opens the database without "
-    "the passphrase, and it will not be shown again."
+    "the password, and it will not be shown again."
 )
 
 
@@ -503,6 +516,7 @@ class UnlockView(QWidget):
         session: Session,
         *,
         store: PathStore | None = None,
+        secrets: SecretStore | None = None,
         ask_to_open: Callable[[], str | None] | None = None,
         ask_where_to_create: Callable[[], str | None] | None = None,
         restore: Callable[[], Path | None] | None = None,
@@ -512,6 +526,8 @@ class UnlockView(QWidget):
         super().__init__(parent)
         self.session = session
         self._store = store if store is not None else NoMemory()
+        self._secrets: SecretStore = secrets if secrets is not None else NoSecrets()
+        self._to_remember: str | None = None
         self._ask_to_open = ask_to_open if ask_to_open is not None else self._browse_open
         self._ask_where = (
             ask_where_to_create if ask_where_to_create is not None else self._browse_create
@@ -544,16 +560,16 @@ class UnlockView(QWidget):
 
         self.passphrase = QLineEdit()
         self.passphrase.setEchoMode(QLineEdit.EchoMode.Password)
-        self.passphrase.setPlaceholderText(tr("Passphrase"))
-        self.passphrase.setAccessibleName(tr("passphrase"))
+        self.passphrase.setPlaceholderText(tr("Password"))
+        self.passphrase.setAccessibleName(tr("password"))
         self.passphrase.textChanged.connect(self._refresh)
         self.passphrase.returnPressed.connect(self.submit)
         column.addWidget(self.passphrase)
 
         self.confirm = QLineEdit()
         self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
-        self.confirm.setPlaceholderText(tr("Passphrase again"))
-        self.confirm.setAccessibleName(tr("passphrase again"))
+        self.confirm.setPlaceholderText(tr("Password again"))
+        self.confirm.setAccessibleName(tr("password again"))
         self.confirm.textChanged.connect(self._refresh)
         self.confirm.returnPressed.connect(self.submit)
         column.addWidget(self.confirm)
@@ -563,6 +579,18 @@ class UnlockView(QWidget):
         self.warning.setProperty("state", "warning")
         self.warning.setWordWrap(True)
         column.addWidget(self.warning)
+
+        self.remember = QCheckBox(tr(REMEMBER))
+        self.remember.setToolTip(tr(REMEMBER_MEANS))
+        self.remember.setVisible(self._secrets.is_available)
+        column.addWidget(self.remember)
+
+        self.remember_means = QLabel(tr(REMEMBER_MEANS))
+        self.remember_means.setProperty("role", "caption")
+        self.remember_means.setWordWrap(True)
+        self.remember_means.setVisible(False)
+        self.remember.toggled.connect(self.remember_means.setVisible)
+        column.addWidget(self.remember_means)
 
         self.recovery_key = QLabel()
         self.recovery_key.setProperty("role", "money")
@@ -656,6 +684,10 @@ class UnlockView(QWidget):
         )
         for widget in (self.passphrase, self.confirm, self.warning):
             widget.setVisible(not showing)
+        self.remember.setVisible(self._secrets.is_available and not showing)
+        self.remember_means.setVisible(
+            self._secrets.is_available and not showing and self.remember.isChecked()
+        )
         self.confirm.setVisible(creating)
         self.warning.setVisible(creating)
         self.path_label.setVisible(not showing)
@@ -725,6 +757,54 @@ class UnlockView(QWidget):
 
     # -- going in ----------------------------------------------------------
 
+    def try_remembered(self) -> bool:
+        """Open without asking, if the password was left here before.
+
+        Returns whether an attempt was started, so a caller can tell
+        "opening by itself" from "waiting for somebody to type".
+
+        **Only ever called when the application starts.** After a lock -
+        by hand, by the idle timer, by the computer sleeping - this is
+        not called again, because a lock that undid itself a moment
+        later would be a lock that does nothing. Remembering the
+        password is about not typing it every morning; it is not about
+        leaving the database open while you are away from the desk.
+        """
+        if self._path is None:
+            return False
+        remembered = self._secrets.recall(self._path)
+        if not remembered:
+            return False
+        self._working(True)
+        # Ticked and held, so that the success path re-seals rather than
+        # forgetting: `_remember` reads an unticked box as "take it off
+        # this computer", which is exactly wrong here.
+        self.remember.setChecked(True)
+        self._to_remember = remembered
+        worker = UnlockWorker(self.session, self._path, remembered, parent=self)
+        worker.unlocked.connect(self._on_unlocked)
+        worker.failed.connect(self._on_remembered_failed)
+        self._worker = worker
+        worker.start()
+        return True
+
+    def _on_remembered_failed(self, error: Exception) -> None:
+        """The remembered password does not open this database any more.
+
+        It was changed from another copy of the application, or the file
+        at this path is a different database now. Either way the blob is
+        useless, so it goes rather than being retried every start, and
+        the screen asks for a password like any other morning.
+        """
+        del error
+        self._to_remember = None
+        if self._path is not None:
+            self._secrets.forget(self._path)
+        self.remember.setChecked(False)
+        self._working(False)
+        self._say(tr(REMEMBERED_NO_LONGER_WORKS), state="warning")
+        self.passphrase.setFocus()
+
     def submit(self) -> None:
         if self._mode is Mode.SHOW_RECOVERY:
             self.recovery_key.setText("")
@@ -748,6 +828,10 @@ class UnlockView(QWidget):
             worker.unlocked.connect(self._on_unlocked)
         worker.failed.connect(self._on_failed)
         self._worker = worker
+        # Held a moment longer than the fields are, and only when the box
+        # is ticked: sealing it has to happen after the database says the
+        # password was right, or a typo would be remembered as the truth.
+        self._to_remember = plan.passphrase if self.remember.isChecked() else None
         self._forget_passphrase()
         worker.start()
 
@@ -797,8 +881,22 @@ class UnlockView(QWidget):
         style.polish(self.message)
 
     def _remember(self) -> None:
-        if self._path is not None:
-            self._store.write(str(self._path))
+        """Write down the path, and the password if it was asked for.
+
+        Order matters only in one direction: an unticked box *forgets*,
+        so that clearing the checkbox and unlocking is how somebody
+        takes the password back off this computer. Leaving the old blob
+        in place would make the box a thing that could be turned on and
+        never off.
+        """
+        if self._path is None:
+            return
+        self._store.write(str(self._path))
+        if self._to_remember is not None:
+            self._secrets.remember(self._path, self._to_remember)
+        else:
+            self._secrets.forget(self._path)
+        self._to_remember = None
 
     def _forget_passphrase(self) -> None:
         """Clear the fields the moment the worker has what it needs.

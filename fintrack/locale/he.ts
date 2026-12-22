@@ -88,8 +88,8 @@
         <translation>הוקצה</translation>
     </message>
     <message>
-        <source>At least {} characters. Longer is better than cleverer.</source>
-        <translation>לפחות {} תווים. ארוך עדיף על מתוחכם.</translation>
+        <source>{} characters or more is a good target. Longer beats cleverer.</source>
+        <translation>{} תווים ומעלה הם יעד טוב. ארוך עדיף על מתוחכם.</translation>
     </message>
     <message>
         <source>Back</source>
@@ -108,7 +108,7 @@
         <translation>גיבוי</translation>
     </message>
     <message>
-        <source>Backups taken before this change still open with the old passphrase. Changing it here does not change them.</source>
+        <source>Backups taken before this change still open with the old password. Changing it here does not change them.</source>
         <translation>גיבויים שנעשו לפני השינוי הזה עדיין נפתחים עם משפט הסיסמה הישן. שינוי כאן אינו משנה אותם.</translation>
     </message>
     <message>
@@ -164,7 +164,7 @@
         <translation>שינוי קטגוריה</translation>
     </message>
     <message>
-        <source>Change passphrase</source>
+        <source>Change password</source>
         <translation>שינוי משפט סיסמה</translation>
     </message>
     <message>
@@ -188,7 +188,7 @@
         <translation>בחרו קטגוריה כדי לראות על מה עוד היא יכולה לחול.</translation>
     </message>
     <message>
-        <source>Choose a passphrase</source>
+        <source>Choose a password</source>
         <translation>בחירת משפט סיסמה</translation>
     </message>
     <message>
@@ -236,7 +236,7 @@
         <translation>עובר ושב</translation>
     </message>
     <message>
-        <source>Current passphrase</source>
+        <source>Current password</source>
         <translation>משפט הסיסמה הנוכחי</translation>
     </message>
     <message>
@@ -276,7 +276,7 @@
         <translation>כל שבוע</translation>
     </message>
     <message>
-        <source>Everything stays on this computer, encrypted with this passphrase. Nothing is sent anywhere.</source>
+        <source>Everything stays on this computer, encrypted with this password. Nothing is sent anywhere.</source>
         <translation>הכול נשאר במחשב הזה, מוצפן עם משפט הסיסמה הזה. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
@@ -324,7 +324,7 @@
         <translation>רשמתי את מפתח השחזור</translation>
     </message>
     <message>
-        <source>I understand that a lost passphrase cannot be recovered</source>
+        <source>I understand that a lost password cannot be recovered</source>
         <translation>אני מבין שלא ניתן לשחזר משפט סיסמה שאבד</translation>
     </message>
     <message>
@@ -440,11 +440,11 @@
         <translation>אף פעם</translation>
     </message>
     <message>
-        <source>New passphrase</source>
+        <source>New password</source>
         <translation>משפט סיסמה חדש</translation>
     </message>
     <message>
-        <source>New passphrase again</source>
+        <source>New password again</source>
         <translation>משפט סיסמה חדש שוב</translation>
     </message>
     <message>
@@ -564,15 +564,15 @@
         <translation>לאורך זמן</translation>
     </message>
     <message>
-        <source>Passphrase</source>
+        <source>Password</source>
         <translation>משפט סיסמה</translation>
     </message>
     <message>
-        <source>Passphrase again</source>
+        <source>Password again</source>
         <translation>משפט סיסמה שוב</translation>
     </message>
     <message>
-        <source>Passphrase changed. Your backups still use the old one.</source>
+        <source>Password changed. Your backups still use the old one.</source>
         <translation>משפט הסיסמה שונה. הגיבויים שלכם עדיין משתמשים בישן.</translation>
     </message>
     <message>
@@ -626,6 +626,54 @@
     <message>
         <source>Remove this part</source>
         <translation>הסרת החלק הזה</translation>
+    </message>
+    <message>
+        <source>An exported file is not encrypted. Anybody who opens it can read it. Export anyway?</source>
+        <translation>קובץ מיוצא אינו מוצפן. כל מי שיפתח אותו יוכל לקרוא אותו. לייצא בכל זאת?</translation>
+    </message>
+    <message>
+        <source>Backed up to</source>
+        <translation>גובה אל</translation>
+    </message>
+    <message>
+        <source>Choose one transaction to split. A split divides one amount.</source>
+        <translation>בחרו עסקה אחת לפיצול. פיצול מחלק סכום אחד.</translation>
+    </message>
+    <message>
+        <source>Export the report</source>
+        <translation>ייצוא הדוח</translation>
+    </message>
+    <message>
+        <source>Exported to</source>
+        <translation>יוצא אל</translation>
+    </message>
+    <message>
+        <source>Name this view</source>
+        <translation>שם לתצוגה הזו</translation>
+    </message>
+    <message>
+        <source>The backup could not be written.</source>
+        <translation>לא ניתן היה לכתוב את הגיבוי.</translation>
+    </message>
+    <message>
+        <source>The password changed, so this computer no longer opens it without asking.</source>
+        <translation>הסיסמה השתנתה, ולכן המחשב הזה כבר לא פותח את מסד הנתונים בלי לשאול.</translation>
+    </message>
+    <message>
+        <source>The report could not be written.</source>
+        <translation>לא ניתן היה לכתוב את הדוח.</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>ייבוא</translation>
+    </message>
+    <message>
+        <source>Import a statement (Ctrl+I)</source>
+        <translation>ייבוא דף חשבון (Ctrl+I)</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>הגדרות</translation>
     </message>
     <message>
         <source>Report</source>
@@ -756,7 +804,7 @@
         <translation>אין אחרות מבית העסק הזה לשינוי.</translation>
     </message>
     <message>
-        <source>There is no way to recover this passphrase. Lose it and the data is gone - not by policy, but because nobody, including us, holds a copy of the key.</source>
+        <source>There is no way to recover this password. Lose it and the data is gone - not by policy, but because nobody, including us, holds a copy of the key.</source>
         <translation>אין דרך לשחזר את משפט הסיסמה הזה. אם הוא יאבד, הנתונים אבדו - לא מתוך מדיניות, אלא מפני שאף אחד, כולל אנחנו, אינו מחזיק עותק של המפתח.</translation>
     </message>
     <message>
@@ -872,7 +920,7 @@
         <translation>כדאי לדעת</translation>
     </message>
     <message>
-        <source>Write this down and keep it somewhere safe. It opens the database without the passphrase, and it will not be shown again.</source>
+        <source>Write this down and keep it somewhere safe. It opens the database without the password, and it will not be shown again.</source>
         <translation>רשמו את זה ושמרו במקום בטוח. זה פותח את מסד הנתונים בלי משפט הסיסמה, והוא לא יוצג שוב.</translation>
     </message>
     <message>
@@ -888,8 +936,12 @@
         <translation>שם לתבנית הזו</translation>
     </message>
     <message>
-        <source>a passphrase needs at least {least} characters</source>
-        <translation>משפט סיסמה צריך לפחות {least} תווים</translation>
+        <source>A password cannot be empty.</source>
+        <translation>לא ניתן להשאיר את הסיסמה ריקה.</translation>
+    </message>
+    <message>
+        <source>Shorter than {least} characters. Nothing can recover this password - not us, not a reset link - so make it one you will not forget.</source>
+        <translation>קצרה מ-{least} תווים. אין דרך לשחזר את הסיסמה הזו - לא אנחנו ולא קישור לאיפוס - לכן בחרו סיסמה שלא תשכחו.</translation>
     </message>
     <message>
         <source>about this tag</source>
@@ -1036,11 +1088,11 @@
         <translation>אחד הסכומים אינו מספר</translation>
     </message>
     <message>
-        <source>passphrase</source>
+        <source>password</source>
         <translation>משפט סיסמה</translation>
     </message>
     <message>
-        <source>passphrase again</source>
+        <source>password again</source>
         <translation>משפט סיסמה שוב</translation>
     </message>
     <message>
@@ -1100,7 +1152,7 @@
         <translation>זה אינו סכום</translation>
     </message>
     <message>
-        <source>that is not the current passphrase</source>
+        <source>that is not the current password</source>
         <translation>זה אינו משפט הסיסמה הנוכחי</translation>
     </message>
     <message>
@@ -1112,7 +1164,7 @@
         <translation>השורות הראשונות כפי שהמיפוי הזה קורא אותן</translation>
     </message>
     <message>
-        <source>the two new passphrases are not the same</source>
+        <source>the two new passwords are not the same</source>
         <translation>שני משפטי הסיסמה החדשים אינם זהים</translation>
     </message>
     <message>
@@ -1202,6 +1254,50 @@
     <message>
         <source>{}: {} of {}, {}</source>
         <translation>{}: {} מתוך {}, {}</translation>
+    </message>
+    <message>
+        <source>FinTrack database</source>
+        <translation>מסד נתונים של FinTrack</translation>
+    </message>
+    <message>
+        <source>Create a FinTrack database</source>
+        <translation>יצירת מסד נתונים של FinTrack</translation>
+    </message>
+    <message>
+        <source>Add an account before importing: every row has to belong to one.</source>
+        <translation>הוסיפו חשבון לפני הייבוא: כל שורה חייבת להשתייך לחשבון.</translation>
+    </message>
+    <message>
+        <source>The database could not be created.</source>
+        <translation>לא ניתן היה ליצור את מסד הנתונים.</translation>
+    </message>
+    <message>
+        <source>Open without asking on this computer</source>
+        <translation>פתיחה בלי לשאול במחשב הזה</translation>
+    </message>
+    <message>
+        <source>Anyone using this Windows account can then open your finances without the password. The file stays encrypted everywhere else - on a backup drive, on another computer, in anybody else's hands.</source>
+        <translation>כל מי שמשתמש בחשבון Windows הזה יוכל לפתוח את הנתונים הכספיים שלכם בלי הסיסמה. הקובץ נשאר מוצפן בכל מקום אחר - בכונן גיבוי, במחשב אחר, ובידי כל אדם אחר.</translation>
+    </message>
+    <message>
+        <source>Anyone using this Windows account can then open your finances without the password. The file stays encrypted everywhere else.</source>
+        <translation>כל מי שמשתמש בחשבון Windows הזה יוכל לפתוח את הנתונים הכספיים שלכם בלי הסיסמה. הקובץ נשאר מוצפן בכל מקום אחר.</translation>
+    </message>
+    <message>
+        <source>This computer will open the database without asking.</source>
+        <translation>המחשב הזה יפתח את מסד הנתונים בלי לשאול.</translation>
+    </message>
+    <message>
+        <source>The password will be asked for again next time.</source>
+        <translation>בפעם הבאה תתבקשו להזין את הסיסמה שוב.</translation>
+    </message>
+    <message>
+        <source>Type the current password above, then tick this again.</source>
+        <translation>הקלידו למעלה את הסיסמה הנוכחית, ואז סמנו שוב.</translation>
+    </message>
+    <message>
+        <source>The remembered password no longer opens this database. Please type it.</source>
+        <translation>הסיסמה השמורה כבר לא פותחת את מסד הנתונים הזה. אנא הקלידו אותה.</translation>
     </message>
 </context>
 </TS>

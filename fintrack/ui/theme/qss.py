@@ -267,9 +267,18 @@ def _inputs(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
             f"border: {tokens.FOCUS_RING}px solid {tokens.STATUS.critical};",
         ),
         _rule(
-            "QComboBox::drop-down",
+            # A spin box loses its own up and down arrows to the border
+            # on the rule above - Qt stops drawing a sub-control once
+            # the widget's box is styled, and leaves the two button
+            # frames behind as a pair of bare vertical strokes. There
+            # is no image to put the arrows back with, so the buttons
+            # go rather than sit there looking broken. The value is
+            # still typed, and the up and down keys and the mouse wheel
+            # all still change it.
+            "QSpinBox::up-button, QSpinBox::down-button, "
+            "QDoubleSpinBox::up-button, QDoubleSpinBox::down-button",
+            "width: 0;",
             "border: none;",
-            f"width: {Space.L}px;",
         ),
         _rule(
             "QCheckBox::indicator, QRadioButton::indicator",

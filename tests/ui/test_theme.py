@@ -649,3 +649,60 @@ def test_disabled_text_is_readable_in_both_themes(qapp: QApplication) -> None:
         palette = qpalette(tokens.palette(mode))
         disabled = palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text).name()
         assert disabled == tokens.palette(mode).ink_secondary
+
+
+def test_a_combo_box_still_shows_that_it_is_one() -> None:
+    """Qt draws a combo box's arrow itself, and stops the moment either
+    `::drop-down` or `::down-arrow` is styled.
+
+    This stylesheet has no image to put one back with - it is generated
+    text, and an image would have to be a resource compiled into the
+    package - so styling either sub-control leaves a control that looks
+    exactly like a read-only text box. That shipped: the import wizard
+    asked "Which account?" in what appeared to be a disabled field, and
+    the first person to use it could not tell it was a question.
+
+    The rule is conditional rather than a ban, so that a later package
+    may style the arrow if it brings an image for one.
+    """
+    for mode in Mode:
+        sheet = qss_module.stylesheet(mode)
+        styled = "QComboBox::drop-down" in sheet or "QComboBox::down-arrow" in sheet
+        if styled:
+            assert "image:" in sheet, (
+                f"{mode}: a styled combo sub-control needs an arrow image, "
+                "or the control has no arrow at all"
+            )
+
+
+def test_a_spin_box_shows_no_half_drawn_buttons() -> None:
+    """The other half of the combo-box problem, with the other answer.
+
+    `border` on the field strips a spin box's arrows - bisected in a
+    render: `background-color` and `color` keep them, adding `border`
+    does not. Unlike the combo box there is no version of the rule
+    that brings them back without an image, so the buttons are given
+    no width. Left alone they draw as two bare vertical strokes beside
+    the number, which reads as a broken glyph rather than a control,
+    and that is what shipped on the backup setting.
+    """
+    for mode in Mode:
+        sheet = qss_module.stylesheet(mode)
+        assert "QSpinBox::up-button" in sheet, (
+            f"{mode}: nothing hides the spin-box buttons, so they will draw "
+            "as two strokes with no arrows between them"
+        )
+        rule = sheet.split("QSpinBox::up-button", 1)[1].split("}", 1)[0]
+        assert "width: 0" in rule, f"{mode}: the buttons are styled but still take space"
+
+
+def test_the_border_triangle_trick_is_not_used_for_the_arrow() -> None:
+    """The control for the test above, and the reason it is worded that way.
+
+    `width: 0` with three borders draws a triangle in a browser. Qt
+    renders the sub-control's own box instead, so the same declarations
+    produce a small grey square - which is how this was nearly "fixed"
+    a second time.
+    """
+    sheet = qss_module.stylesheet(Mode.LIGHT)
+    assert "border-left: 4px solid transparent" not in sheet

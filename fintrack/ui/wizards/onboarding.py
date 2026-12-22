@@ -79,10 +79,16 @@ from fintrack.core.money import Money, MoneyError
 from fintrack.services.session import Session
 from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
-from fintrack.ui.views.settings import MIN_LENGTH, MISMATCH, TOO_SHORT
+from fintrack.ui.views.settings import ADVISED_LENGTH, MISMATCH, SHORT_WARNING
 from fintrack.ui.views.unlock import NO_RECOVERY_WARNING, WRITE_IT_DOWN
 
-ACKNOWLEDGE: Final = "I understand that a lost passphrase cannot be recovered"
+REMEMBER_HERE: Final = "Open without asking on this computer"
+REMEMBER_MEANS: Final = (
+    "Anyone using this Windows account can then open your finances without the "
+    "password. The file stays encrypted everywhere else."
+)
+
+ACKNOWLEDGE: Final = "I understand that a lost password cannot be recovered"
 """Ticked, not read. This is the one mistake in the application that
 cannot be undone, apologised for or worked around."""
 
@@ -123,7 +129,7 @@ class OnboardingError(ValueError):
 
 
 class Step(StrEnum):
-    PASSPHRASE = "passphrase"
+    PASSPHRASE = "password"
     RECOVERY = "recovery"
     ACCOUNTS = "accounts"
     STATEMENT = "statement"
@@ -151,7 +157,7 @@ class Step(StrEnum):
 
 
 TITLES: Final[dict[Step, str]] = {
-    Step.PASSPHRASE: "Choose a passphrase",
+    Step.PASSPHRASE: "Choose a password",
     Step.RECOVERY: "Your recovery key",
     Step.ACCOUNTS: "Add your accounts",
     Step.STATEMENT: "Import a statement",
@@ -159,7 +165,7 @@ TITLES: Final[dict[Step, str]] = {
 }
 """What the heading says on each step. A plain table so that the
 audit in `ui/i18n/audit.py` can see the words: built with `.update()`
-it was invisible to it, and "Choose a passphrase" was the one string
+it was invisible to it, and "Choose a password" was the one string
 on the first screen of a Hebrew first run still in English."""
 
 
@@ -297,15 +303,16 @@ class PassphrasePage(QWidget):
 
     ready_changed = Signal(bool)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, *, can_remember: bool = False, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._can_remember = can_remember
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.S)
 
         self.lead = QLabel(
             tr(
-                "Everything stays on this computer, encrypted with this passphrase. "
+                "Everything stays on this computer, encrypted with this password. "
                 "Nothing is sent anywhere."
             )
         )
@@ -316,15 +323,17 @@ class PassphrasePage(QWidget):
         self.passphrase = QLineEdit()
         self.confirmation = QLineEdit()
         for field, label in (
-            (self.passphrase, tr("Passphrase")),
-            (self.confirmation, tr("Passphrase again")),
+            (self.passphrase, tr("Password")),
+            (self.confirmation, tr("Password again")),
         ):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             field.textChanged.connect(self._changed)
             column.addWidget(_labelled(label, field))
 
         self.hint = QLabel(
-            tr("At least {} characters. Longer is better than cleverer.").format(MIN_LENGTH)
+            tr("{} characters or more is a good target. Longer beats cleverer.").format(
+                ADVISED_LENGTH
+            )
         )
         self.hint.setProperty("role", "caption")
         self.hint.setWordWrap(True)
@@ -340,25 +349,65 @@ class PassphrasePage(QWidget):
         self.acknowledged.toggled.connect(self._changed)
         column.addWidget(self.acknowledged)
 
+        # Offered here as well as on the unlock screen, because this is
+        # where somebody decides how long a password to live with. Below
+        # the acknowledgement on purpose: the sentence above it is about
+        # losing the password for ever, and this box is the answer to
+        # "then I will choose a short one".
+        self.remember_here = QCheckBox(tr(REMEMBER_HERE))
+        self.remember_here.setToolTip(tr(REMEMBER_MEANS))
+        self.remember_here.setVisible(can_remember)
+        column.addWidget(self.remember_here)
+
         self.problem = QLabel()
         self.problem.setProperty("role", "caption")
         self.problem.setWordWrap(True)
         column.addWidget(self.problem)
+
+        # Advice, in warning colour, under the thing it is about.
+        # A separate label from `problem` because the two are
+        # different kinds of message and can both be true at once:
+        # "that is short" and "those do not match".
+        self.caution = QLabel()
+        self.caution.setProperty("role", "caption")
+        self.caution.setWordWrap(True)
+        self.caution.setVisible(False)
+        column.addWidget(self.caution)
         column.addStretch(1)
 
     @property
     def typed(self) -> str:
         return self.passphrase.text()
 
+    @property
+    def wants_remembering(self) -> bool:
+        """Whether to leave the password on this computer.
+
+        False whenever the offer was not made, so a caller never has to
+        ask twice whether this machine can keep a secret.
+        """
+        return self._can_remember and self.remember_here.isChecked()
+
     def what_is_wrong(self) -> str | None:
         """Why this cannot be submitted yet, in the order a person
         would hit the problems."""
         if not self.passphrase.text():
             return None
-        if len(self.passphrase.text()) < MIN_LENGTH:
-            return TOO_SHORT.format(least=MIN_LENGTH)
         if self.confirmation.text() and self.passphrase.text() != self.confirmation.text():
             return MISMATCH
+        return None
+
+    def what_to_say(self) -> str | None:
+        """A word about a short password, which is not a refusal.
+
+        Separate from `what_is_wrong` on purpose: one of them stops
+        the button working and the other does not, and a single
+        method returning a string for both would be one `if` away
+        from the length becoming a rule again.
+        """
+        typed = self.passphrase.text()
+        if typed and len(typed) < ADVISED_LENGTH:
+            return SHORT_WARNING.format(least=ADVISED_LENGTH)
         return None
 
     @property
@@ -370,14 +419,33 @@ class PassphrasePage(QWidget):
         gets somebody past the warning.
         """
         return (
-            len(self.passphrase.text()) >= MIN_LENGTH
+            bool(self.passphrase.text())
             and self.passphrase.text() == self.confirmation.text()
             and self.acknowledged.isChecked()
         )
 
     def _changed(self) -> None:
         self.problem.setText(self.what_is_wrong() or "")
+        self._say_caution(self.what_to_say())
         self.ready_changed.emit(self.is_ready)
+
+    def _say_caution(self, text: str | None) -> None:
+        """Put the warning colour on only while there are words in it.
+
+        Setting `state="warning"` once in `__init__` left an empty
+        label permanently declaring a warning, which is a widget whose
+        entire content is a colour - the thing `docs/DESIGN.md` section
+        6 forbids and `test_nothing_is_told_by_colour_alone` caught.
+        The state arrives and leaves with the sentence, and the label
+        is hidden in between so it takes no room either.
+        """
+        self.caution.setText(text or "")
+        self.caution.setAccessibleName(text or "")
+        self.caution.setProperty("state", "warning" if text else None)
+        self.caution.setVisible(bool(text))
+        style = self.caution.style()
+        style.unpolish(self.caution)
+        style.polish(self.caution)
 
     def forget(self) -> None:
         """Drop the passphrase once it has been used.
@@ -648,10 +716,12 @@ class OnboardingWizard(QWidget):
         session: Session,
         *,
         today: date | None = None,
+        can_remember: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._session = session
+        self._can_remember = can_remember
         self._today = today if today is not None else date.today()
         self._step = Step.PASSPHRASE
         self._created: Path | None = None
@@ -669,7 +739,7 @@ class OnboardingWizard(QWidget):
         column.addWidget(self.progress)
 
         self.pages = QStackedWidget()
-        self.passphrase_page = PassphrasePage()
+        self.passphrase_page = PassphrasePage(can_remember=can_remember)
         self.recovery_page = RecoveryPage()
         self.accounts_page = AccountsPage()
         self.statement_page = StatementPage()
@@ -704,6 +774,12 @@ class OnboardingWizard(QWidget):
     @property
     def step(self) -> Step:
         return self._step
+
+    @property
+    def wants_remembering(self) -> bool:
+        """What the passphrase page was told, kept readable after that
+        page has forgotten the password itself."""
+        return self.passphrase_page.wants_remembering
 
     @property
     def current_page(self) -> Page:
@@ -845,6 +921,8 @@ __all__ = [
     "ACKNOWLEDGE",
     "KEPT_IT",
     "KINDS",
+    "REMEMBER_HERE",
+    "REMEMBER_MEANS",
     "REQUIRED_OF_A_NEW_USER",
     "TITLES",
     "AccountDraft",

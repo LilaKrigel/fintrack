@@ -74,6 +74,7 @@ from fintrack.ui.wizards.import_wizard import (
     MapColumnsPage,
     PreviewWorker,
     Step,
+    _account_label,
     gather_files,
     peek,
     slug,
@@ -1406,3 +1407,26 @@ def test_a_file_row_sits_on_a_surface(ui: QApplication, tmp_path: Path, account:
     row.render(picture)
 
     assert picture.toImage().pixelColor(300, 24).name() == tokens.LIGHT.surface
+
+
+def test_an_account_with_no_institution_is_named_plainly() -> None:
+    """Nothing in the application asks for an institution - the
+    onboarding wizard collects a name and a kind - so every account made
+    the ordinary way had none, and the picker read "Visa (None)" and
+    "Current (None)". A list whose every entry ends in "(None)" is a
+    dataclass shown to a user by accident."""
+    plain = Account(name="Visa", kind=AccountKind.CARD, opening_date=date(2026, 1, 1))
+    assert _account_label(plain) == "Visa"
+
+
+def test_an_account_with_an_institution_says_which() -> None:
+    """The control. Two cards from two banks are told apart by exactly
+    this, so dropping the institution altogether would be the other
+    half of the same bug."""
+    named = Account(
+        name="Visa",
+        kind=AccountKind.CARD,
+        opening_date=date(2026, 1, 1),
+        institution="Cal",
+    )
+    assert _account_label(named) == "Visa (Cal)"

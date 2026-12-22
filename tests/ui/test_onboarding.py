@@ -44,7 +44,7 @@ from fintrack.services.session import Session
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import DATA_FILENAME, Database
 from fintrack.ui.theme import ThemeManager
-from fintrack.ui.views.settings import MIN_LENGTH
+from fintrack.ui.views.settings import ADVISED_LENGTH
 from fintrack.ui.views.unlock import NO_RECOVERY_WARNING, WRITE_IT_DOWN, CreateWorker
 from fintrack.ui.wizards.onboarding import (
     ACKNOWLEDGE,
@@ -312,18 +312,56 @@ def test_the_tick_alone_is_not_enough_either(ui: QApplication) -> None:
     assert not page.is_ready
 
 
-def test_a_short_passphrase_is_refused_however_acknowledged(ui: QApplication) -> None:
-    page = PassphrasePage()
-    fill_passphrase(page, "x" * (MIN_LENGTH - 1))
-    assert not page.is_ready
-    assert page.problem.text() != ""
+def test_a_short_password_is_allowed_and_cautioned(ui: QApplication) -> None:
+    """The whole point of the change: say it, do not refuse it.
 
-
-def test_exactly_the_minimum_is_allowed(ui: QApplication) -> None:
-    """A minimum of 12 that refuses 12 is a minimum of 13."""
+    A one-character password is the user's to choose on a file that
+    lives on their own computer. What the screen owes them is the one
+    fact they cannot discover later - that nothing recovers it.
+    """
     page = PassphrasePage()
-    fill_passphrase(page, "y" * MIN_LENGTH)
+    fill_passphrase(page, "x" * (ADVISED_LENGTH - 1))
     assert page.is_ready
+    assert page.caution.text() != ""
+    assert page.problem.text() == ""
+
+
+def test_a_long_enough_password_is_not_cautioned(ui: QApplication) -> None:
+    """The control for the test above. Without it, a `caution` label
+    that is always filled in would pass just as well."""
+    page = PassphrasePage()
+    fill_passphrase(page, "y" * ADVISED_LENGTH)
+    assert page.is_ready
+    assert page.caution.text() == ""
+
+
+def test_the_caution_carries_no_state_while_it_is_empty(ui: QApplication) -> None:
+    """A label whose only content is a colour tells a person nothing.
+
+    `state="warning"` set once at construction left an empty label
+    permanently declaring a warning; the accessibility sweep caught
+    it. The state has to arrive and leave with the sentence.
+    """
+    page = PassphrasePage()
+    assert page.caution.property("state") is None
+    assert not page.caution.isVisibleTo(page)
+
+    fill_passphrase(page, "x" * (ADVISED_LENGTH - 1))
+    assert page.caution.property("state") == "warning"
+    assert page.caution.isVisibleTo(page)
+
+    fill_passphrase(page, "y" * ADVISED_LENGTH)
+    assert page.caution.property("state") is None
+    assert not page.caution.isVisibleTo(page)
+
+
+def test_an_empty_password_is_still_not_ready(ui: QApplication) -> None:
+    """The one floor left. Nothing to encrypt with is not a short
+    password, it is no password."""
+    page = PassphrasePage()
+    page.acknowledged.setChecked(True)
+    assert not page.is_ready
+    assert page.caution.text() == ""
 
 
 def test_a_mismatch_is_refused_and_said(ui: QApplication) -> None:

@@ -389,6 +389,11 @@ NOT_PROSE: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "views/alerts.py": frozenset({"STATES"}),
+    # A file extension and a settings-file heading. Translating
+    # either would be a dialog that matches no files and a
+    # preferences file whose keys move when the language does.
+    "shell/application.py": frozenset({"SUFFIX"}),
+    "shell/preferences.py": frozenset({"PREFIX"}),
     # The two `View` members' values. Lowercase identifiers that the
     # segmented control keys on and a saved preference is written as -
     # the words a person reads are separate literals beside them.

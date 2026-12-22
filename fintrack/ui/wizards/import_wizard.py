@@ -384,6 +384,19 @@ class CommitWorker(QThread):
 # ---------------------------------------------------------------------------
 
 
+def _account_label(account: Account) -> str:
+    """How an account reads in a picker.
+
+    The institution only when there is one. Nothing in the application
+    asks for it - the onboarding wizard collects a name and a kind - so
+    every account made the ordinary way had none, and the picker offered
+    "Visa (None)" and "Current (None)". A user looking for their card in
+    a list of items that all end in "(None)" is being shown the inside of
+    a dataclass.
+    """
+    return f"{account.name} ({account.institution})" if account.institution else account.name
+
+
 class FileRow(QFrame):
     """One file in the list, with everything the user can change about it."""
 
@@ -433,7 +446,7 @@ class FileRow(QFrame):
         self.account_combo.setAccessibleName(tr("account for {}").format(choice.name))
         self.account_combo.addItem(tr("Which account?"), None)
         for account in accounts:
-            self.account_combo.addItem(f"{account.name} ({account.institution})", account.id)
+            self.account_combo.addItem(_account_label(account), account.id)
         self.account_combo.currentIndexChanged.connect(self._account_picked)
         row.addWidget(self.account_combo)
 
