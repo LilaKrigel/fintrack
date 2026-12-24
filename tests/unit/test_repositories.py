@@ -332,6 +332,46 @@ def test_filter_by_category(populated: Repositories) -> None:
     assert len(found) == 5
 
 
+def test_an_empty_selection_selects_nothing_rather_than_everything(
+    populated: Repositories,
+) -> None:
+    """**The worst kind of filter bug: one that shows too much.**
+
+    `None` means "do not restrict by this" and `()` means "restrict to
+    nothing", and `if self.account_ids:` could not tell them apart, so a
+    caller that worked out which accounts it wanted and found none got
+    every row in the database.
+
+    `figures.cash_account_ids` returns an empty tuple for somebody whose
+    only account is a credit card, and three screens passed it straight
+    through. The calendar drew every card purchase as cash leaving a
+    current account that does not exist, under a running balance that
+    said zero, and the Overview listed the same rows under "coming up".
+    Nothing on any of those screens said a filter had been ignored.
+    """
+    everything = populated.transactions.page(limit=100)
+    assert len(everything) == 10
+
+    for empty in (
+        TransactionFilter(account_ids=()),
+        TransactionFilter(category_ids=()),
+        TransactionFilter(merchant_ids=()),
+        TransactionFilter(tag_ids=()),
+    ):
+        assert populated.transactions.page(empty, limit=100) == [], empty
+        assert populated.transactions.count(empty) == 0, empty
+
+
+def test_not_asking_at_all_still_means_everything(populated: Repositories) -> None:
+    """The control. `None` is the default on all four and has to keep
+    meaning "every row" - a fix that made the two the same in the other
+    direction would be just as wrong and far more obvious."""
+    unrestricted = TransactionFilter(
+        account_ids=None, category_ids=None, merchant_ids=None, tag_ids=None
+    )
+    assert len(populated.transactions.page(unrestricted, limit=100)) == 10
+
+
 def test_filter_uncategorised(populated: Repositories) -> None:
     found = populated.transactions.page(TransactionFilter(only_uncategorised=True), limit=100)
     assert len(found) == 5

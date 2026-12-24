@@ -27,13 +27,14 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication
 
-from fintrack.ui.theme import qss, tokens
+from fintrack.ui.theme import icons, qss, tokens
 from fintrack.ui.theme.tokens import Mode, Palette, TextStyle
 
 __all__ = [
     "FontChoice",
     "ThemeManager",
     "choose_fonts",
+    "icons",
     "load_fonts",
     "qfont",
     "qpalette",

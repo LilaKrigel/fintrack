@@ -26,13 +26,16 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler
-from PySide6.QtGui import QFont, QFontDatabase, QPalette
+from PySide6.QtGui import QFont, QFontDatabase, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
+from fintrack.ui.shell.navigation import Navigator, Screen
+from fintrack.ui.shell.sidebar import Sidebar
 from fintrack.ui.theme import (
     FontChoice,
     ThemeManager,
     choose_fonts,
+    icons,
     qfont,
     qpalette,
     tokens,
@@ -706,3 +709,196 @@ def test_the_border_triangle_trick_is_not_used_for_the_arrow() -> None:
     """
     sheet = qss_module.stylesheet(Mode.LIGHT)
     assert "border-left: 4px solid transparent" not in sheet
+
+
+# ---------------------------------------------------------------------------
+# The navigation icons
+# ---------------------------------------------------------------------------
+
+
+def _ink_columns(pixmap: QPixmap) -> set[int]:
+    """Which columns of a rendered icon have anything drawn in them."""
+    image = pixmap.toImage()
+    return {
+        x
+        for x in range(image.width())
+        for y in range(image.height())
+        if image.pixelColor(x, y).alpha() > 0
+    }
+
+
+def _ink_rows(pixmap: QPixmap) -> set[int]:
+    image = pixmap.toImage()
+    return {
+        y
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixelColor(x, y).alpha() > 0
+    }
+
+
+def test_every_screen_has_an_icon_drawn_for_it(qapp: QApplication) -> None:
+    """Keyed by the screen's name, so a screen renamed without its drawing
+    renamed is a sidebar with one blank button - and nothing else would
+    say so."""
+    assert {screen.value for screen in Screen} == set(icons.DRAWINGS)
+
+
+def test_no_two_screens_are_drawn_the_same(qapp: QApplication) -> None:
+    """Nine buttons that look alike are nine buttons nobody can tell apart,
+    and in the collapsed rail the drawing is all there is."""
+    rendered = {name: icons.pixmap(name, "#000000", size=48).toImage() for name in icons.DRAWINGS}
+    for name, image in rendered.items():
+        matches = [other for other, same in rendered.items() if same == image]
+        assert matches == [name], f"{name} is drawn the same as {matches}"
+
+
+@pytest.mark.parametrize("ratio", [1.0, 1.25, 1.5, 2.0])
+def test_an_icon_is_not_clipped_at_any_display_scale(qapp: QApplication, ratio: float) -> None:
+    """**The defect this test was written for.**
+
+    A `QPainter` on a pixmap that carries a device pixel ratio already
+    works in logical units and applies the ratio itself. Scaling by the
+    ratio as well scaled twice, so on a 125% display - the common Windows
+    case, and the one this was found on - a 24-unit drawing was laid onto a
+    20-unit canvas and every icon lost its right-hand quarter. The calendar
+    had no right edge, the card no right edge, the dashboard two tiles
+    instead of four. It read as a style.
+
+    Clipping is checked rather than size, and as a fact about the pixels: no
+    drawing goes past unit 22 of 24, so none of them may put ink in the last
+    row or column of their canvas. One that was cut off ends exactly there,
+    because that is where the cut is.
+    """
+    for name in icons.DRAWINGS:
+        rendered = icons.pixmap(name, "#000000", size=icons.ICON_SIZE, ratio=ratio)
+        last = round(icons.ICON_SIZE * ratio) - 1
+        assert rendered.width() == last + 1
+        assert max(_ink_columns(rendered)) < last, (
+            f"{name} at {ratio}x paints into its last column, so it was cut off"
+        )
+        assert max(_ink_rows(rendered)) < last, (
+            f"{name} at {ratio}x paints into its last row, so it was cut off"
+        )
+
+
+@pytest.mark.parametrize("ratio", [1.25, 1.5, 2.0])
+def test_an_icon_covers_the_same_ground_whatever_the_scale(
+    qapp: QApplication, ratio: float
+) -> None:
+    """The control for the test above, and the stronger claim.
+
+    "Nothing in the last column" would also pass for an icon drawn half
+    size in the corner. This says the drawing occupies the same fraction of
+    its canvas at 125%, 150% and 200% as it does at 100% - which is what
+    scaling correctly means, and what scaling twice broke.
+    """
+    for name in icons.DRAWINGS:
+        plain = icons.pixmap(name, "#000000", size=icons.ICON_SIZE, ratio=1.0)
+        scaled = icons.pixmap(name, "#000000", size=icons.ICON_SIZE, ratio=ratio)
+        for measure in (_ink_columns, _ink_rows):
+            reach = max(measure(plain)) / plain.width()
+            same = max(measure(scaled)) / scaled.width()
+            assert abs(reach - same) < 0.06, (
+                f"{name} reaches {reach:.2f} of its box at 1x and {same:.2f} at {ratio}x"
+            )
+
+
+def test_the_screen_you_are_on_gets_its_icon_in_the_accent(qapp: QApplication) -> None:
+    """Qt draws `State.On` for a checked button, so the marked screen's
+    icon changes colour with its label rather than being repainted by hand
+    on every click."""
+    icon = icons.screen_icon("Budget", ink="#1f2933", accent="#2d7ff9", size=32)
+    off = icon.pixmap(32, QIcon.Mode.Normal, QIcon.State.Off).toImage()
+    on = icon.pixmap(32, QIcon.Mode.Normal, QIcon.State.On).toImage()
+    assert off != on
+
+
+def test_an_icon_nobody_drew_is_an_error_rather_than_a_blank(qapp: QApplication) -> None:
+    """A missing drawing has to be loud. Returning an empty pixmap would
+    put an invisible button in the sidebar and nothing would fail."""
+    with pytest.raises(icons.IconError, match="Nonesuch"):
+        icons.pixmap("Nonesuch", "#000000")
+
+
+def test_the_sidebar_redraws_its_icons_when_the_theme_moves(
+    clean_app: QApplication,
+) -> None:
+    """A pixmap is painted with a colour and keeps it. Without this the
+    sidebar would still be wearing the light theme's ink on a dark page -
+    the one thing a stylesheet switch cannot repaint for you.
+    """
+    bar = Sidebar(Navigator())
+    light = bar.button(Screen.BUDGET).icon().pixmap(24).toImage()
+
+    ThemeManager(clean_app, Mode.DARK)
+    # Twice: one turn delivers the posted `PaletteChange`, the next runs
+    # the repaint it queued. See the test below for why it is queued.
+    clean_app.processEvents()
+    clean_app.processEvents()
+
+    dark = bar.button(Screen.BUDGET).icon().pixmap(24).toImage()
+    assert light != dark
+
+
+def test_the_sidebar_repaints_after_the_palette_walk_and_not_during_it(
+    clean_app: QApplication,
+) -> None:
+    """**The redraw above must be queued, not immediate.**
+
+    `QApplication.setPalette` walks every live widget delivering
+    `PaletteChange`. Answering it by setting an icon on nine buttons
+    rewrites the widget tree while Qt is still iterating it, and that is
+    not a flicker or a wasted repaint - it corrupts the heap. Four UI
+    test modules in one process died with 0xC0000374 inside the next
+    line of `ThemeManager.apply`, and the damaged heap made every later
+    allocation slow enough to look like a hang.
+
+    Nothing about the icons' appearance can catch that: with one sidebar
+    and nothing else alive there is no tree worth corrupting, so the
+    test above passes either way and so did a mutation sweep over it.
+    What distinguishes the two is *which turn of the event loop* repaints
+    - the one that delivers the palette change, or the one after it - so
+    that is what this asserts.
+
+    `PaletteChange` is posted rather than sent, which is why the crash
+    landed on the line after `setPalette`: the events were delivered
+    while `setStyleSheet` was itself walking the tree.
+    """
+    bar = Sidebar(Navigator())
+    before = bar.button(Screen.BUDGET).icon().pixmap(24).toImage()
+
+    clean_app.setPalette(qpalette(tokens.palette(Mode.DARK)))
+
+    # One turn. This is where `PaletteChange` is delivered, so a handler
+    # that repaints in place would have finished by now - and that is the
+    # version that corrupted the heap.
+    clean_app.processEvents()
+    during = bar.button(Screen.BUDGET).icon().pixmap(24).toImage()
+    assert during == before, "the icon was repainted inside the palette-change delivery"
+
+    # The next turn. This is where the queued repaint belongs.
+    clean_app.processEvents()
+    after = bar.button(Screen.BUDGET).icon().pixmap(24).toImage()
+    assert after != before, "the queued repaint never arrived"
+
+
+def test_a_sidebar_that_is_gone_does_not_repaint_itself(
+    clean_app: QApplication,
+) -> None:
+    """The control for the test above.
+
+    Deferring the redraw puts a callback on the event loop, which is its
+    own hazard: a sidebar deleted before the loop turns would be painted
+    after its C++ object had gone. The timer is a child of the sidebar
+    precisely so that it dies with it - this is the test that says so,
+    because the failure mode it prevents is another native crash rather
+    than an assertion.
+    """
+    bar = Sidebar(Navigator())
+    clean_app.setPalette(qpalette(tokens.palette(Mode.DARK)))
+
+    bar.deleteLater()
+    del bar
+    clean_app.processEvents()  # the delete and the queued repaint race here
+    clean_app.processEvents()

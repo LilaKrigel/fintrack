@@ -21,14 +21,14 @@ reaches for `window.page(...)` after that reads a deleted object.
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QSettings, Signal
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from fintrack.core.models import Account, AccountKind
 from fintrack.ingest.sniff import FileFormat
@@ -508,30 +508,80 @@ def test_an_import_updates_the_status_line(
     assert "Last import" in window.status.summary()
 
 
-def test_importing_into_a_database_with_no_accounts_says_so(
+def test_importing_into_a_database_with_no_accounts_offers_to_add_one(
     ui: QApplication, session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Rather than opening a wizard whose first page cannot be filled in.
 
     Every transaction belongs to an account, so an import with nowhere
-    to put the rows is a dead end, and the wizard would only reveal
-    that on its last step.
+    to put the rows is a dead end, and the wizard would only reveal that
+    on its last step. It used to say so and stop, which named a thing to
+    do without saying where - so now it asks, and this is the person
+    saying no.
+
+    **The patch has to name the call the code makes.** This test used to
+    patch `QMessageBox.information`, and when the dead end became a
+    question that patch stopped intercepting anything. A real modal
+    dialog then opened inside the test process and waited for a click
+    that was never coming: the whole suite hung here, four runs in a
+    row, and on this platform the hang arrived as an access violation
+    rather than as a stall anybody could read.
     """
     path = tmp_path / "Empty.fintrack"
     database, _ = Database.create(path, PASSPHRASE, params=FAST)
     database.close()
 
-    said: list[str] = []
+    asked: list[str] = []
+
+    def decline(parent: object, title: str, text: str, buttons: object) -> object:
+        asked.append(text)
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr("fintrack.ui.shell.application.QMessageBox.question", decline)
+
+    window = ApplicationWindow(session, path_store=Remembered(path), today=TODAY)
+    try:
+        unlocked(window, path)
+        assert window.import_statements() == 0
+        assert asked == [NOTHING_TO_IMPORT_INTO]
+    finally:
+        window.close()
+        window.deleteLater()
+
+
+def test_no_screen_opens_a_dialog_this_file_has_not_patched(
+    ui: QApplication, session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The control for the test above, and for every test like it.
+
+    A monkeypatch that names a function the code no longer calls fails
+    silently in the worst way available: the test still passes its
+    earlier assertions, and the unpatched dialog blocks the process.
+    So this asks the question directly - with every dialog entry point
+    made to raise, does the no-accounts path still reach only the one
+    this file knows about?
+    """
+    path = tmp_path / "Empty.fintrack"
+    database, _ = Database.create(path, PASSPHRASE, params=FAST)
+    database.close()
+
+    def refuse(name: str) -> Callable[..., object]:
+        def opened(*args: object, **kwargs: object) -> object:
+            raise AssertionError(f"QMessageBox.{name} opened a real dialog in a test")
+
+        return opened
+
+    for name in ("information", "warning", "critical", "about"):
+        monkeypatch.setattr(f"fintrack.ui.shell.application.QMessageBox.{name}", refuse(name))
     monkeypatch.setattr(
-        "fintrack.ui.shell.application.QMessageBox.information",
-        lambda parent, title, text: said.append(text),
+        "fintrack.ui.shell.application.QMessageBox.question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.No,
     )
 
     window = ApplicationWindow(session, path_store=Remembered(path), today=TODAY)
     try:
         unlocked(window, path)
         assert window.import_statements() == 0
-        assert said == [NOTHING_TO_IMPORT_INTO]
     finally:
         window.close()
         window.deleteLater()

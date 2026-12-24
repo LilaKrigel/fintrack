@@ -3408,6 +3408,325 @@ agent needs only this entry plus [DESIGN.md](DESIGN.md).
 
 ---
 
+### S59 - The first real statement
+> **Done.** `fintrack/ingest/pipeline.py`, `fintrack/ingest/normalize.py`,
+> `fintrack/ingest/templates.py`, `fintrack/ingest/banks/cal-card-xlsx.json`,
+> `tests/fixtures/statements/cal_card_xlsx.xlsx`, 14 tests, 14 of 14
+> mutations killed.
+>
+> **A real Cal export imported as twenty-one unreadable rows and nothing
+> else.** S16's note said the first real file would correct the templates;
+> this is that file, and it corrected three things rather than one.
+>
+> **The wrong template matched, confidently.** Cal's Excel download is not
+> the CSV `cal-card` was written for, so `cal-card` was disqualified on
+> format and `isracard-card` won on 4 of its 6 header cells - 0.67, above
+> the threshold, with every other template at zero, so the margin rule was
+> satisfied too. Its map puts the amount in column 4, which in this file
+> holds the word `רגילה`, and its `header_row` is one row high, so the
+> header itself was read as a transaction. The margin rule assumes the
+> registry is dense enough for a near-miss to have a rival. With eight
+> templates and generic Hebrew card headings, it is not, and a wrong match
+> is the failure this project most wants to avoid. The new template makes
+> this file score 1.00, which is a fix for this file and not for the
+> class; that is recorded in `banks/__init__.py`.
+>
+> **The pipeline read the file before it knew what it was reading.** A
+> reader renders a typed date cell in the format the template expects, so
+> that a `datetime` and a string take one path through normalisation. But
+> matching needs the header, and the header comes from reading - so the
+> first read has no template, every date in a workbook came back as ISO,
+> and the matched template's `%d/%m/%Y` called all of them unreadable.
+> Every test passed, because every one of them handed the template in.
+> `preview` now reads the file again once it has chosen.
+>
+> **The file states its charge date and nobody was reading it.** Cal gives
+> no charge-date column and prints `עסקאות לחיוב ב-02/01/2027` once, three
+> rows above the header. Without it the account's billing day has to model
+> the cycle, and on this file that put the four purchases from 29 November
+> to 1 December a month early - wrong in a way nothing on the screen could
+> have revealed. `Template.charge_date_line` is a regex with one group,
+> searched only in the rows above the header, and a stated date now beats
+> the billing day while a per-row column still beats both.
+> `dates_are_same_source` stays down for it, because the file said it.
+>
+> **The file is a card statement belonging to the person who reported it.**
+> Nothing from it is in this repository. `cal_card_xlsx.xlsx` reproduces
+> its *shape* - typed date cells, newlines inside header cells, three rows
+> above the header, a footer sentence below the data - with the same
+> invented merchants every other fixture uses.
+>
+> **Still open, and found by the same file:** `cutoff_days` is plumbed from
+> `Account` through to `israeli_billing_cycle` and no account can set it,
+> so every card file without a stated charge date still gets cycle
+> boundaries from a model with its only tuning knob nailed to zero.
+
+**Depends:** S15, S16
+**Files:** `fintrack/ingest/pipeline.py`, `fintrack/ingest/normalize.py`, `fintrack/ingest/templates.py`, `fintrack/ingest/banks/cal-card-xlsx.json`
+**Build:** Read a real Israeli card statement: the template that fits it, the re-read that lets a workbook's typed dates reach the template that matched, and the charge date a statement states once instead of per row.
+**Done when:** The export that imported as twenty-one unreadable rows imports as nineteen transactions with the charge date the statement printed.
+**Out of scope:** A per-account billing cutoff; a general fix for templates that over-match on shared headings.
+
+---
+
+### S60 - A sidebar you can read
+> **Done.** `fintrack/ui/theme/icons.py`, `fintrack/ui/shell/sidebar.py`,
+> `fintrack/ui/shell/main_window.py`, `fintrack/ui/theme/tokens.py`,
+> 13 tests, 9 of 9 mutations killed.
+>
+> **The application opened at the one width that hides its own
+> navigation.** With nothing remembered, `_restore_geometry` resized to
+> `MIN_WINDOW_WIDTH` x `MIN_WINDOW_HEIGHT` - and the minimum width is also
+> `SIDEBAR_COLLAPSE_BELOW`, so the first window anybody ever saw had nine
+> unlabelled marks down its side and no names anywhere. The state the
+> design describes as a fallback was the only state a new user had been
+> shown, and every test passed because each one resized the window before
+> looking at it. It now opens at 1440x900, clamped to the attached screen.
+>
+> **The marks themselves could not be fixed from this side.** They were
+> single Unicode characters - `■`, `≡`, `◐`, `⚠`, `⚙` - and Windows drew
+> seven of them as faint grey outlines from Segoe UI and substituted the
+> last two from Segoe UI Emoji, in full colour, at a different size. One
+> list, two typefaces, two colour models. Font fallback is the system's
+> decision; a variation selector does not override it when the primary
+> family has no glyph at all. So the nine are drawn instead, as
+> `QPainter` paths on a 24-unit grid, in the palette's ink and again in
+> the accent - `QIcon.State.On`, which Qt picks itself for a checked
+> button, so the marked screen's icon changes colour with its label.
+>
+> **And the drawings came out clipped, which looked deliberate.** A
+> `QPainter` on a pixmap carrying a device pixel ratio already works in
+> logical units and applies the ratio itself; scaling by it as well scaled
+> twice, so at 125% - the display this was found on - a 24-unit drawing
+> landed on a 20-unit canvas and every icon lost its right-hand quarter.
+> The calendar had no right edge and the dashboard had two tiles instead
+> of four. The test for it is a fact about pixels rather than a look: no
+> drawing goes past unit 22 of 24, so none may put ink in the last row or
+> column, and a clipped one ends exactly there.
+
+**Depends:** S57, S58
+**Files:** `fintrack/ui/theme/icons.py`, `fintrack/ui/shell/sidebar.py`, `fintrack/ui/shell/main_window.py`
+**Build:** A window that opens at a size the design was drawn for, and nine navigation icons that are drawn rather than borrowed from whatever font the operating system picks.
+**Done when:** A first run shows nine named screens, each with its own mark, in both themes and at every display scale.
+**Out of scope:** An icon anywhere but the sidebar; a user-chosen opening size.
+
+---
+
+### S61 - A calendar with something on it
+
+> **Done.** `fintrack/ui/views/figures.py`, `fintrack/ui/views/calendar.py`,
+> `fintrack/storage/repositories.py`, `fintrack/ui/widgets/feedback.py`,
+> `tests/ui/test_with_data.py` (new), 42 tests, 15 of 15 mutations killed
+> across S61-S63 with three controls surviving.
+>
+> **A screenshot of January 2027 showed the same figure on every day.**
+> That number was the running balance carried forward, so it was not
+> itself wrong - but underneath it was something that was. `TransactionFilter`
+> read an empty tuple of account ids as "no filter" rather than "no
+> accounts", and `figures.cash_account_ids` returns an empty tuple for a
+> ledger whose only account is a credit card. So every card purchase was
+> drawn as cash leaving a current account that did not exist, on the
+> calendar, in the Overview's "coming up" list and in the end-of-month
+> projection - under a cash balance of zero that contradicted the items
+> beside it. An empty selection must narrow to nothing and never widen to
+> everything; the clause is now spelled `0 = 1` and named, because SQLite
+> has no `IN ()` and the honest answer has to be written out.
+>
+> **The same screenshot showed nineteen empty rounded rectangles.** The
+> "what is due this month" panel had no scroll area, and an Israeli card
+> statement is twenty rows debited on one day. Given less height than its
+> children need and nowhere to scroll, Qt does not clip and does not
+> scroll: it divides the space and takes every row below its own minimum.
+> The rows were still there, drawn at a fraction of their height, which on
+> screen is a column of blank boxes.
+>
+> **Then the calendar was correct and empty, which was no better.** With
+> cards properly excluded, a card-only ledger - the first real user's
+> ledger - had nothing to draw. The cash basis was the only question the
+> screen could ask and it has no answer for somebody with no current
+> account. So there are two calendars now and a switch between them: "when
+> I bought it" (every account, purchase date, each day showing its own
+> total) and "when it leaves my account" (cash accounts, charge date,
+> balance carried forward). No balance is carried across purchase dates and
+> no day is flagged negative there, because a purchase made today has moved
+> no money today.
+>
+> **`tests/ui/test_with_data.py` is the part that generalises.** Every
+> screen guard in the suite ran against the assembled window over a
+> database with one account and no transactions, and an empty state fits
+> anywhere - so the guards passed through all of this. The new file is the
+> same window over a ledger with a month in it, and it asks the three
+> questions a person would ask by hand: does every screen still fit or
+> scroll, does every figure that claims to sum its rows equal them, and
+> does any screen show a row it filtered out. Both defects above were put
+> back one at a time afterwards and it objected to each.
+>
+> **And it found a fourth thing, in the tests themselves.** Four full-suite
+> runs this session died around 5% with a Windows access violation.
+> `test_application.py` patched `QMessageBox.information` on a code path
+> that had become `QMessageBox.question` earlier in the same session, so
+> the patch intercepted nothing and a real modal dialog opened inside the
+> test process and waited for a click. A monkeypatch that names a function
+> the code no longer calls fails silently in the worst way available: the
+> earlier assertions still pass. There is now a control that makes every
+> dialog entry point raise, so the next one is a failure rather than a
+> hang.
+
+**Depends:** S32, S57, S59
+**Files:** `fintrack/ui/views/figures.py`, `fintrack/ui/views/calendar.py`, `fintrack/storage/repositories.py`, `tests/ui/test_with_data.py`
+**Build:** A calendar that shows a card-only ledger's spending, a filter that cannot widen when it is empty, and a screen audit that runs over data instead of over an empty database.
+**Done when:** The calendar shows nineteen purchases on the days they happened, and every screen fits or scrolls with a month of transactions in it.
+**Out of scope:** The monthly card-debit row (S30) that would let the cash basis show a card's charge day; a remembered choice of basis between sessions.
+
+---
+
+### S62 - The conventions issuers disagree about
+
+> **Done.** `fintrack/ingest/banks/` (3 templates), `tests/fixtures/statements/`
+> (3 fixtures), `fintrack/ingest/banks/__init__.py`, `tests/unit/test_bank_templates.py`,
+> 7 tests.
+>
+> **The hard part of reading statements is not the columns.** A column
+> layout is a mapping and mappings are easy. What is hard is that issuers
+> disagree about what a number *means*, and a file read with the wrong
+> convention imports cleanly, balances perfectly, and is wrong in every
+> row. The nine fixtures here said the same four purchases in nine shapes,
+> which exercises nine layouts and one convention. Three more were added
+> for the disagreements:
+>
+> *The sign.* A card statement is a bill - it lists what you owe - so a
+> purchase is written `100` and a refund `-38.60`. A bank export is a
+> ledger, so the same purchase is `-100`. `onezero_current.csv` is the only
+> fixture here written the second way. Reading it with a card's convention
+> inverts every amount while every total still adds up, which is why the
+> golden test asserts signed amounts row by row and not a sum.
+>
+> *Whether there is a sign at all.* `SignConvention.TYPE_COLUMN` - an
+> unsigned amount column plus a word, חובה or זכות - has been in
+> `templates.py` since S09 with nothing shipped that used it. The only
+> thing testing that branch was a unit test of the parser. `fibi-current`
+> uses it now.
+>
+> *The rows that are not plain purchases.* `diners_card.xlsx` carries a
+> two-digit year, an instalment whose amount is that month's share rather
+> than the whole purchase, a refund whose sign runs the other way from
+> every row around it, and a total row that is not a transaction.
+>
+> **Writing the third one broke the second real thing in the project.**
+> `diners-card`'s header signature was a subset of `cal-card-xlsx`'s, so
+> both scored 1.0 on Cal's own file, the margin rule refused to choose, and
+> the one measured export in the repository stopped importing. Two header
+> cells now keep them apart and both templates say why. The hazard is the
+> same one recorded against `isracard-card` in S59: generic Hebrew card
+> headings are shared between issuers, and a registry of near-identical
+> signatures is where that bites.
+>
+> **`fibi_current.csv` is the one fixture here that is deliberately not the
+> real bytes.** Israeli bank CSVs are Windows-1255, and a cp1255 file
+> double-clicked outside a Hebrew system locale opens in Excel as `úàøéê`.
+> A fixture nobody can open is a fixture nobody checks, and
+> `discount_current.csv` still carries the cp1255 path, so this one is
+> UTF-8 with a byte-order mark and the builder says why.
+>
+> The layouts are still modelled rather than measured - public descriptions
+> and open-source parsers, since no issuer publishes a spec - and each one
+> says so in its own notes. `cal-card-xlsx` remains the only measured
+> template, and a test counts them.
+
+**Depends:** S16, S59
+**Files:** `fintrack/ingest/banks/fibi-current.json`, `fintrack/ingest/banks/onezero-current.json`, `fintrack/ingest/banks/diners-card.json`, `tests/fixtures/statements/build_fixtures.py`
+**Build:** Fixtures and templates for the conventions issuers differ on, rather than for more institutions that differ only in column order.
+**Done when:** All three sign conventions are shipped and exercised by a real file, and a refund arrives positive whichever way the file that carried it writes its purchases.
+**Out of scope:** Doing arithmetic about instalments (S35); a real measured template for any of these three.
+
+---
+
+### S63 - The screen, read in the language it ships in
+
+> **Done.** `fintrack/ui/widgets/text.py` (new), `fintrack/ui/widgets/money.py`,
+> `fintrack/ui/views/calendar.py`, `fintrack/ui/shell/sidebar.py`,
+> `fintrack/locale/he.ts`, `tests/ui/test_theme.py`, `tests/ui/test_screens_a.py`,
+> 9 tests, 15 of 15 mutations killed, 3 controls surviving.
+>
+> **A screenshot showed `312.40-` where a price should be.** Two faults in
+> one string. The cell drew `QLabel(f"{name} {amount.format()}")`, and a
+> concatenated label gives the bidi algorithm no isolation, so in a
+> right-to-left cell the minus sign floats away from its digits and lands
+> on the far side. The same label, given less width than its text, does
+> not elide - `QLabel` cuts - and in Hebrew the cut lands on the visual
+> left, which is where the digits are. `-₪326.13` was drawn as `13`:
+> still a number, still plausible, wrong by a factor of twenty-five. A
+> blank would have been safer, because a blank is visibly missing.
+>
+> So a cell row is two widgets now. `MoneyLabel` carries the isolation
+> and keeps its width; `Eliding` - a `QLabel` that measures its own text
+> and ends it with an ellipsis, with the full string on a tooltip - gives
+> way instead. The rule is that the name yields and the figure survives,
+> and it is asserted of every amount on all nine screens.
+>
+> **Fixing the cells revealed the identical fault in the panel beside
+> them**, which no test had looked at, and which was found only by
+> rendering the screen in Hebrew and reading it. That is the uncomfortable
+> part: the audit added in S61 ran over this screen throughout and was
+> measuring the height axis while the defect was on the width axis.
+>
+> **The suite then started dying with a Windows heap corruption.** Four
+> UI modules, exit code 0xC0000374, no traceback. It was mine, proved by
+> running the same four modules in a worktree at the previous commit -
+> green there, crashing here. The cause was the sidebar answering
+> `QEvent.Type.PaletteChange` by calling `setIcon()` on nine buttons.
+> `PaletteChange` is *posted*, not sent, so those handlers run while
+> `setStyleSheet` is still walking the widget tree: the handler rewrote
+> the tree the walk was iterating. A single-shot `QTimer` owned by the
+> sidebar moves the redraw to after the walk. Verified cured by the same
+> comparison, and the test for it needs two `processEvents()` turns -
+> unchanged after the first, changed after the second - because one turn
+> is exactly what a posted event has not had yet.
+>
+> **And the Hebrew audit caught something older than this session.** The
+> sidebar rendered `screen.value` with no `tr()` at all, so the nine
+> navigation labels had always been English; four of the nine had no
+> Hebrew string anywhere in `he.ts`. Eleven entries were added and the
+> labels, tooltips and accessible names all go through `tr()` now. The
+> icon lookup still uses the English key, because that is a dictionary
+> key and not text anybody reads. **These eleven strings have not been
+> read by a native speaker**, which extends the caveat standing against
+> S53 rather than clearing it.
+>
+> **What the sweep found that the tests did not.** Six of the eighteen
+> mutations survived the first run, and a seventh no longer applied
+> because the code beneath it had been restructured. Four were real gaps
+> and now have tests: the purchase-date placement, an empty account
+> tuple read as "every account", the panel's scroll area, and the
+> panel's elision. The placement one is the uncomfortable one. The
+> calendar's whole reason for existing is that a card purchase shows on
+> the day it was bought, and the line that decides this could be changed
+> to use the charge date with nothing objecting - because every row in
+> the shared fixture has its two dates on the same day, and the test
+> that claimed otherwise in its own docstring was passing on a
+> difference of *accounts* instead. A test that passes for a reason
+> other than the one written on it is worse than a missing test, because
+> it is counted.
+>
+> **Two were equivalent rather than untested, and are controls now.**
+> Taking out the explicit empty-tag branch changes no answer, because
+> SQLite permits `IN ()` where most engines do not and the fallback
+> subquery finds nothing either; the branch stays so the rule does not
+> rest on one dialect's tolerance. And `MoneyLabel`'s size policy turns
+> out not to be what keeps an amount intact - measured across nine
+> screens at three widths, the narrowest below the supported floor,
+> making it compressible changes nothing, because the `Eliding` name
+> beside it yields first. The comment in `money.py` used to claim that
+> line was the fix. It now says what the measurement says.
+
+**Depends:** S60, S61
+**Files:** `fintrack/ui/widgets/text.py`, `fintrack/ui/widgets/money.py`, `fintrack/ui/views/calendar.py`, `fintrack/ui/shell/sidebar.py`, `fintrack/locale/he.ts`
+**Build:** Amounts that survive a cramped right-to-left row, a sidebar that repaints without corrupting the heap, and nine navigation labels that are translated.
+**Done when:** No amount on any screen is drawn narrower than its own digits at any width the application supports, and the suite runs the UI modules without an access violation.
+**Out of scope:** A native speaker's review of the Hebrew (still owed); the pre-existing whole-directory failure in `tests/ui`, which predates this work and is recorded as a known defect.
+
+---
+
 ## Order and parallelism
 
 ```

@@ -462,8 +462,18 @@ A fixed set, built once in `ui/widgets/` and reused.
 └────────────┴──────────────────────────────────────────┴──────────────┘
 ```
 
-Minimum window 1100 × 700. Below 1300 px wide the detail pane becomes an overlay; below 1100 the
-sidebar collapses to icons.
+Minimum window 1100 × 700; **opens at 1440 × 900**, clamped to the screen, when nothing has been
+remembered. The opening size is not the minimum, and must not be: the minimum is also the width at
+which the sidebar collapses, so a window that opened there showed every new user the fallback state
+and never the designed one.
+
+Below 1300 px wide the detail pane becomes an overlay; below 1100 the sidebar collapses to icons.
+
+The nine navigation marks are **drawn** (`ui/theme/icons.py`), not typed. A single Unicode shape per
+screen is what this started as, and on Windows it produced seven faint outlines from the text font
+and two full-colour emoji substituted from another family — font fallback is the system's decision
+and cannot be overruled from inside the application. Each icon is painted on a 24-unit grid in the
+palette's ink, and again in the accent for the screen you are on.
 
 ---
 

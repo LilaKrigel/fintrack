@@ -38,7 +38,13 @@ from typing import Any, Final
 
 from PySide6.QtCore import QCoreApplication, QSettings
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QFileDialog, QMessageBox, QStackedWidget, QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QMessageBox,
+    QStackedWidget,
+    QWidget,
+)
 
 from fintrack.core.models import Account, Split, Transaction
 from fintrack.services.alert_service import AlertService
@@ -59,6 +65,7 @@ from fintrack.ui.views.accounts import AccountsView, ReconcilePanel
 from fintrack.ui.views.alerts import AlertsView
 from fintrack.ui.views.budget import BudgetView
 from fintrack.ui.views.calendar import CalendarView
+from fintrack.ui.views.dialogs.account_editor import AccountDialog
 from fintrack.ui.views.dialogs.category_picker import CategoryPicker
 from fintrack.ui.views.dialogs.split_editor import SplitEditor
 from fintrack.ui.views.dialogs.tag_picker import TagPicker
@@ -99,7 +106,11 @@ def file_filter() -> str:
     return f"{tr(DATABASE_FILES)} (*{SUFFIX})"
 
 
-NOTHING_TO_IMPORT_INTO: Final = "Add an account before importing: every row has to belong to one."
+NOTHING_TO_IMPORT_INTO: Final = (
+    "Every transaction has to belong to an account, and there are none yet. Add one now?"
+)
+ACCOUNT_ADDED: Final = "Added"
+SOME_ACCOUNTS: Final = "{} accounts"
 
 SPLIT_ONE_AT_A_TIME: Final = "Choose one transaction to split. A split divides one amount."
 BACKUP_FAILED: Final = "The backup could not be written."
@@ -407,6 +418,7 @@ class ApplicationWindow(MainWindow):
         overview.attention_chosen.connect(lambda _alert: self.navigator.go_to(Screen.ALERTS))
         alerts.acted.connect(self.act_on_alert)
         accounts.reconcile_requested.connect(self.reconcile_account)
+        accounts.add_requested.connect(self.add_account)
         transactions.categorise_requested.connect(self.categorise)
         transactions.tag_requested.connect(self.tag)
         transactions.split_requested.connect(self.split)
@@ -458,6 +470,29 @@ class ApplicationWindow(MainWindow):
         """Take somebody to where the alert can be dealt with."""
         kind = str(getattr(alert, "kind", ""))
         self.navigator.go_to(self.WHERE_TO_FIX.get(kind, Screen.TRANSACTIONS))
+
+    def add_account(self) -> int:
+        """Ask for a new account and write it. Returns how many were added.
+
+        The shell owns this rather than the Accounts screen, because
+        writing an account is a change to the database and a screen
+        that writes is a screen that has to know about sessions,
+        locks and refreshes.
+        """
+        if self.session.is_locked:
+            return 0
+        dialog = AccountDialog(today=self._today, parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return 0
+        repos = self.session.repositories
+        added = dialog.accounts()
+        for account in added:
+            repos.accounts.add(account)
+        if added:
+            self.refresh_screens()
+            named = added[0].name if len(added) == 1 else tr(SOME_ACCOUNTS).format(len(added))
+            self.show_toast(f"{tr(ACCOUNT_ADDED)} {named}")
+        return len(added)
 
     def reconcile_account(self, account: object) -> None:
         """Show what the statement says against what the ledger says.
@@ -694,8 +729,22 @@ class ApplicationWindow(MainWindow):
         repos = self.session.repositories
         accounts: Sequence[Account] = repos.accounts.list_all()
         if not accounts:
-            QMessageBox.information(self, "FinTrack", tr(NOTHING_TO_IMPORT_INTO))
-            return 0
+            # It used to say "Add an account before importing" and stop
+            # there, which told somebody to do a thing without saying
+            # where - and there was nowhere, because nothing outside
+            # the onboarding wizard could add an account at all. Now it
+            # offers, and the offer works.
+            answer = QMessageBox.question(
+                self,
+                "FinTrack",
+                tr(NOTHING_TO_IMPORT_INTO),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return 0
+            if not self.add_account():
+                return 0
+            accounts = repos.accounts.list_all()
 
         wizard = ImportWizard(ImportService(repos), accounts=accounts, parent=self)
         written: list[int] = []

@@ -1,0 +1,55 @@
+{
+  "charge_date_line": "לחיוב ב-(\\d{2}/\\d{2}/\\d{4})",
+  "columns": {
+    "amount": 3,
+    "merchant": 1,
+    "note": 5,
+    "purchase_date": 0
+  },
+  "credit_markers": [
+    "זכות",
+    "זיכוי",
+    "הפקדה",
+    "credit",
+    "deposit",
+    "c"
+  ],
+  "currency": "ILS",
+  "date_format": "%d/%m/%Y",
+  "debit_markers": [
+    "חובה",
+    "חיוב",
+    "משיכה",
+    "debit",
+    "withdrawal",
+    "d",
+    "w"
+  ],
+  "decimal_sep": ".",
+  "drop_row_markers": [
+    "סה\"כ",
+    "סך חיוב",
+    "סך הכל",
+    "אפשר למצוא באתר"
+  ],
+  "expense_is_negative": false,
+  "file_format": "xlsx",
+  "header_row": 3,
+  "header_signature": [
+    "תאריך עסקה",
+    "שם בית עסק",
+    "סכום עסקה",
+    "סכום חיוב",
+    "סוג עסקה",
+    "ענף",
+    "הערות"
+  ],
+  "id": "cal-card-xlsx",
+  "institution": "Cal",
+  "name": "כאל — פירוט חיובים (Excel)",
+  "notes": "Measured from a real export, not modelled: this is the only shipped template taken from a file in hand, and its sibling cal-card covers the CSV download of the same statement. Three rows sit above the header - a title, a blank, and the charge total as prose - so header_row is 3. The header cells carry embedded newlines (\\u05ea\\u05d0\\u05e8\\u05d9\\u05da\\nעסקה), which normalise_header collapses. No row carries a charge date; that third row states it once for the whole statement, which is what charge_date_line reads - without it the account's billing day has to model the cycle, and on the export this template came from that put four purchases a month early. סכום עסקה is not mapped as an original amount: it repeats סכום חיוב for a shekel purchase, and the export has no currency column, so a foreign row would arrive as a number with nothing to say what currency it was in - better absent than wrong. The last line of the export is Cal's footer sentence, dropped by marker; if Cal rewords it, that row becomes one reported unreadable row rather than a transaction.",
+  "sign": "signed",
+  "skip_rows": 0,
+  "skip_trailing_rows": 0,
+  "thousands_sep": ","
+}

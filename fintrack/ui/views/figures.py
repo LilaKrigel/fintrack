@@ -51,11 +51,15 @@ from fintrack.ui.i18n import tr
 # ---------------------------------------------------------------------------
 
 SPENDING_BASIS: Final[DateBasis] = "purchase"
-"""When the money was committed. The budget's question."""
+"""When the money was committed. The budget's question - and, since the
+calendar learned to ask both, the calendar's other one. For somebody
+whose only account is a credit card it is the only question worth
+asking: nothing leaves a current account they do not have, so a screen
+that can only answer `CASH_BASIS` has nothing to draw for them."""
 
 CASH_BASIS: Final[DateBasis] = "charge"
-"""When the money leaves. The calendar's question, and an Israeli credit
-card's charge date is often a different month from its purchase date."""
+"""When the money leaves. An Israeli credit card's charge date is often a
+different month from its purchase date."""
 
 ONE_AGORA: Final = Money.from_agorot(1)
 OUTGOING_MAX: Final = -ONE_AGORA
@@ -164,24 +168,36 @@ def income_filter(
 
 
 def movement_filter(
-    period: Period, *, account_ids: tuple[int, ...] | None = None
+    period: Period,
+    *,
+    account_ids: tuple[int, ...] | None = None,
+    basis: DateBasis = CASH_BASIS,
 ) -> TransactionFilter:
     """Everything that moves cash, transfers included.
 
     A transfer is not spending, but it certainly leaves the account, so a
     running balance that excluded it would be wrong on exactly the days a
     person most wants it right.
+
+    `basis` is which date the period is read against. It is an argument
+    rather than a constant because the calendar asks both questions now:
+    when the money leaves, and when the thing was bought.
     """
     return TransactionFilter(
         period=period,
-        date_basis=CASH_BASIS,
+        date_basis=basis,
         account_ids=account_ids,
         include_transfers=True,
     )
 
 
-def day_filter(on: date, *, account_ids: tuple[int, ...] | None = None) -> TransactionFilter:
-    return movement_filter(Period(on, on), account_ids=account_ids)
+def day_filter(
+    on: date,
+    *,
+    account_ids: tuple[int, ...] | None = None,
+    basis: DateBasis = CASH_BASIS,
+) -> TransactionFilter:
+    return movement_filter(Period(on, on), account_ids=account_ids, basis=basis)
 
 
 # ---------------------------------------------------------------------------
@@ -196,6 +212,17 @@ def cash_account_ids(repos: Repositories) -> tuple[int, ...]:
         for account in repos.accounts.list_all()
         if account.kind in CASH_KINDS and account.id is not None
     )
+
+
+def every_account_id(repos: Repositories) -> tuple[int, ...]:
+    """Every account there is, cards included.
+
+    What the spending calendar runs over. A card purchase belongs on the
+    day it was made even though no cash moved that day, and leaving cards
+    out is why somebody whose only account is a credit card opened the
+    calendar and found it blank.
+    """
+    return tuple(account.id for account in repos.accounts.list_all() if account.id is not None)
 
 
 def cash_balance(repos: Repositories, as_of: date) -> Money:
@@ -656,6 +683,17 @@ class Day:
     opening: Money
     items: tuple[DayItem, ...]
     filters: TransactionFilter
+    tracks_balance: bool = True
+    """Whether `closing` is a running cash balance or only this day's own
+    movement.
+
+    On the spending basis it is the latter, and that is not a shortcut.
+    A purchase made today on a credit card moves no cash today - the card
+    is debited weeks later - so a balance carried from day to day across
+    purchase dates would be arithmetic about nothing, and a day marked as
+    going negative would be marked for no reason. `False` says: this
+    number is what happened on this day, not what is left afterwards.
+    """
 
     @property
     def movement(self) -> Money:
@@ -667,7 +705,7 @@ class Day:
 
     @property
     def goes_negative(self) -> bool:
-        return self.closing.is_negative
+        return self.tracks_balance and self.closing.is_negative
 
     @property
     def has_items(self) -> bool:
@@ -675,27 +713,60 @@ class Day:
 
 
 def calendar_days(
-    repos: Repositories, period: Period, *, account_ids: tuple[int, ...] | None = None
+    repos: Repositories,
+    period: Period,
+    *,
+    account_ids: tuple[int, ...] | None = None,
+    basis: DateBasis = CASH_BASIS,
 ) -> list[Day]:
-    """Every day of the period with its items and the balance after them.
+    """Every day of the period with what happened on it.
 
-    The opening balance is the cash position on the day before the period
+    Two questions, and the caller says which. On `CASH_BASIS` this is a
+    cash-flow calendar: rows from the accounts that hold cash, placed on
+    the day the money leaves, under a balance carried forward. The
+    opening balance is the cash position on the day before the period
     starts, so the last day's closing balance is the same number
-    `cash_balance` gives for the end of the period. That identity is what
-    S32's acceptance criterion asks for, and it is asserted as a test
-    rather than left as an intention.
-    """
-    accounts = cash_account_ids(repos) if account_ids is None else account_ids
-    by_day: dict[date, list[DayItem]] = {}
-    for row in month_rows(repos, movement_filter(period, account_ids=accounts)):
-        by_day.setdefault(row.charge_date, []).append(DayItem(row.id, row.merchant_raw, row.amount))
+    `cash_balance` gives for the end of the period - the identity S32's
+    acceptance criterion asks for, asserted as a test rather than left as
+    an intention.
 
-    balance = cash_balance(repos, period.start - timedelta(days=1))
+    On `SPENDING_BASIS` it is a different calendar: rows from every
+    account, cards included, placed on the day of the purchase, with each
+    day showing its own total and no balance carried between them. That
+    basis exists because the first real user of this application has one
+    account and it is a credit card. The cash calendar had nothing to
+    draw for them, and was right to have nothing - a card purchase is not
+    cash leaving an account - but a screen that is correct and empty is
+    still a screen that does not answer the question they came with.
+    """
+    tracks_balance = basis == CASH_BASIS
+    if account_ids is not None:
+        accounts = account_ids
+    elif tracks_balance:
+        accounts = cash_account_ids(repos)
+    else:
+        accounts = every_account_id(repos)
+
+    by_day: dict[date, list[DayItem]] = {}
+    for row in month_rows(repos, movement_filter(period, account_ids=accounts, basis=basis)):
+        on = row.charge_date if tracks_balance else row.purchase_date
+        by_day.setdefault(on, []).append(DayItem(row.id, row.merchant_raw, row.amount))
+
+    balance = (
+        cash_balance(repos, period.start - timedelta(days=1)) if tracks_balance else Money.zero()
+    )
     days: list[Day] = []
     for on in period.iter_days():
-        day = Day(on, balance, tuple(by_day.get(on, ())), day_filter(on, account_ids=accounts))
+        day = Day(
+            on,
+            balance,
+            tuple(by_day.get(on, ())),
+            day_filter(on, account_ids=accounts, basis=basis),
+            tracks_balance=tracks_balance,
+        )
         days.append(day)
-        balance = day.closing
+        if tracks_balance:
+            balance = day.closing
     return days
 
 
@@ -816,6 +887,7 @@ __all__ = [
     "day_filter",
     "earned_in",
     "elapsed_fraction",
+    "every_account_id",
     "grouped_by_kind",
     "hero_figures",
     "human_day",

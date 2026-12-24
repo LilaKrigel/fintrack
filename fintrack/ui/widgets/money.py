@@ -20,7 +20,7 @@ import re
 from typing import Final
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QLineEdit, QWidget
+from PySide6.QtWidgets import QLabel, QLineEdit, QSizePolicy, QWidget
 
 from fintrack.core.money import Money, MoneyError
 from fintrack.ui.i18n import ISOLATE_END, ISOLATE_START, isolate, tr
@@ -101,6 +101,26 @@ class MoneyLabel(QLabel):
         self._currency = currency
         self._show_direction = show_direction
         self.setProperty("role", "money")
+        # Never narrower than the number it holds. A shrunk `QLabel`
+        # does not elide, it cuts, and in a right-to-left row the cut
+        # lands on the left - so -₪326.13 was drawn as "13" beside a
+        # merchant name that had taken the width. A truncated amount is
+        # worse than no amount: it is a different number and it still
+        # looks like data.
+        #
+        # **This line is belt-and-braces, and the sweep says so.**
+        # Changing it to `Preferred` - which does let Qt shrink a label
+        # below its own hint - was not detectable on any of the nine
+        # screens at 1100, 760 or 560 pixels, the last of these already
+        # narrower than the 1366px floor in docs/DESIGN.md. What
+        # actually saves the figure is that the name beside it is an
+        # `Eliding` with an `Ignored` horizontal policy, so the name
+        # yields to nothing and the amount is never asked to give way.
+        # The line stays because "the amount is the incompressible one"
+        # is the rule, and a future row that pairs this widget with
+        # something less generous should not have to rediscover it. It
+        # is a second control in the sweep rather than an untested claim.
+        self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Preferred)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.set_amount(amount, as_of=as_of)
 

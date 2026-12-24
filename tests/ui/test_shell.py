@@ -19,7 +19,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtCore import QRect, QSettings, QSize, Qt
 from PySide6.QtWidgets import QApplication
 
 from fintrack.ui.shell.main_window import (
@@ -32,6 +32,7 @@ from fintrack.ui.shell.main_window import (
     NoGeometry,
     SettingsGeometry,
     layout_for,
+    opening_size,
 )
 from fintrack.ui.shell.navigation import Navigator, Screen
 from fintrack.ui.shell.sidebar import Sidebar
@@ -197,8 +198,12 @@ def test_every_screen_says_what_will_be_on_it(window: MainWindow) -> None:
 
 
 def test_every_screen_has_a_glyph_of_its_own() -> None:
-    """The collapsed sidebar is nine of these, so two the same would be two
-    buttons nobody can tell apart."""
+    """Each screen's placeholder `EmptyState` is marked with one of these,
+    so two the same would be two screens nobody can tell apart.
+
+    The sidebar used to be nine of them as well. It is nine drawings now -
+    see `test_theme.py` for the set and `ui/theme/icons.py` for why.
+    """
     glyphs = {screen.glyph for screen in Screen}
     assert len(glyphs) == len(Screen)
 
@@ -221,6 +226,83 @@ def test_every_screen_has_a_glyph_of_its_own() -> None:
 )
 def test_the_layout_is_decided_by_the_width_alone(width: int, expected: Layout) -> None:
     assert layout_for(width) == expected
+
+
+class _Screen:
+    """Enough of a `QScreen` for `opening_size`.
+
+    A real one cannot be constructed and belongs to a display that is
+    plugged in, so the two sizes that matter - roomy and cramped - would
+    otherwise be untestable on whatever machine runs this.
+    """
+
+    def __init__(self, available: QRect) -> None:
+        self._available = available
+
+    def availableGeometry(self) -> QRect:  # noqa: N802 - Qt's spelling
+        return self._available
+
+
+def _screen_of(available: QRect) -> _Screen:
+    return _Screen(available)
+
+
+def test_a_first_run_does_not_open_at_the_width_that_hides_the_sidebar() -> None:
+    """**What a screenshot of the running application showed.**
+
+    The window used to open at `MIN_WINDOW_WIDTH` when nothing had been
+    remembered, and that is also the width at which the sidebar collapses.
+    So the first window anybody ever saw had nine unlabelled marks down its
+    side and no names at all - the state the design treats as a fallback
+    was the only state a new user had been shown.
+    """
+    assert tokens.DEFAULT_WINDOW_WIDTH > tokens.MIN_WINDOW_WIDTH
+    assert not layout_for(tokens.DEFAULT_WINDOW_WIDTH).sidebar_collapsed
+
+
+def test_the_opening_size_is_cut_down_to_the_screen_it_opens_on() -> None:
+    """A preferred size is a preference. On a 1366x768 laptop the full
+    1440x900 would hang off two edges, so it is clamped - and `setMinimumSize`
+    has already run, so the clamp can never produce a window too small to
+    use.
+    """
+    roomy = QRect(0, 0, 2560, 1440)
+    cramped = QRect(0, 0, 1366, 720)
+
+    assert opening_size(_screen_of(roomy)) == QSize(
+        tokens.DEFAULT_WINDOW_WIDTH, tokens.DEFAULT_WINDOW_HEIGHT
+    )
+    assert opening_size(_screen_of(cramped)) == QSize(1366, 720)
+
+
+def test_the_opening_size_without_a_screen_is_the_preference_itself() -> None:
+    """`QWidget.screen()` can be None before a window is shown, and a
+    default that raised there would be a default nobody got."""
+    assert opening_size(None) == QSize(tokens.DEFAULT_WINDOW_WIDTH, tokens.DEFAULT_WINDOW_HEIGHT)
+
+
+def test_a_window_with_nothing_remembered_opens_at_the_size_it_prefers(
+    ui: QApplication,
+) -> None:
+    """That the preference is *used*, not merely computed.
+
+    A sweep caught this: putting `resize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)`
+    back into `_restore_geometry` left every other test here green, because
+    they all check `opening_size` rather than the window. That line is the
+    one a person actually meets.
+
+    Compared against the preference clamped by the minimum rather than
+    against a number, because the offscreen platform's virtual display is
+    800x800 and the real one is not.
+    """
+    window = MainWindow(geometry=NoGeometry())
+    try:
+        wanted = opening_size(window.screen())
+        assert window.width() == max(wanted.width(), tokens.MIN_WINDOW_WIDTH)
+        assert window.height() == max(wanted.height(), tokens.MIN_WINDOW_HEIGHT)
+    finally:
+        window.close()
+        window.deleteLater()
 
 
 def test_the_smallest_allowed_window_is_the_one_with_a_collapsed_sidebar() -> None:
@@ -286,13 +368,14 @@ def test_the_smallest_window_collapses_the_sidebar_to_glyphs(
     assert window.layout_state.sidebar_collapsed
     assert window.sidebar.is_collapsed
     assert window.sidebar.width() == tokens.SIDEBAR_COLLAPSED_WIDTH
-    assert window.sidebar.labels() == [screen.glyph for screen in Screen]
+    assert window.sidebar.labels() == [""] * len(Screen)
+    assert all(not window.sidebar.button(s).icon().isNull() for s in Screen)
 
 
 def test_a_collapsed_sidebar_still_says_which_button_is_which(
     window: MainWindow, ui: QApplication
 ) -> None:
-    """Nine glyphs is a worse sidebar than nine words. What stops it being
+    """Nine icons is a worse sidebar than nine words. What stops it being
     unusable is that the names are still there to be read."""
     window.resize(NARROW, 700)
     ui.processEvents()

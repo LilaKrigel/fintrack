@@ -43,7 +43,7 @@ import pytest
 from PySide6.QtCharts import QAbstractBarSeries
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
 
 from fintrack.core.dates import Period, add_months
 from fintrack.core.models import (
@@ -75,8 +75,10 @@ from fintrack.ui.views.calendar import (
 from fintrack.ui.views.figures import (
     BOUND_BY_BALANCE,
     BOUND_BY_BUDGET,
+    CASH_BASIS,
     NOTHING_BUDGETED,
     SEVERITIES,
+    SPENDING_BASIS,
     SUNDAY,
     UNCATEGORISED,
     Assignment,
@@ -109,6 +111,7 @@ from fintrack.ui.views.overview import (
     Drillable,
     OverviewView,
 )
+from fintrack.ui.widgets import Eliding, MoneyLabel
 
 FAST = KdfParams(time_cost=1, memory_cost=8, parallelism=1)
 TODAY = date(2026, 3, 15)
@@ -175,14 +178,20 @@ def a_row(
     merchant: str = "Shop",
     category: Category | None = None,
     charge_day: int | None = None,
+    charge: date | None = None,
 ) -> Transaction:
+    """One row. `charge_day` moves the charge within the month; `charge`
+    puts it anywhere, which is what an Israeli card actually does - a
+    November purchase billed on the 10th of December."""
     _COUNTER["n"] += 1
     assert account.id is not None
     when = date(year, month, day)
+    if charge is None:
+        charge = when if charge_day is None else date(year, month, charge_day)
     return Transaction(
         account_id=account.id,
         purchase_date=when,
-        charge_date=when if charge_day is None else date(year, month, charge_day),
+        charge_date=charge,
         amount=M(amount),
         merchant_raw=merchant,
         identity_hash=f"h{_COUNTER['n']}".ljust(16, "0"),
@@ -256,7 +265,22 @@ def budget_view(ui: QApplication, repos: Repositories, ledger: None, budgets: No
 
 @pytest.fixture
 def calendar(ui: QApplication, repos: Repositories, ledger: None) -> CalendarView:
+    """The calendar as it opens: every account, on the purchase date."""
     return CalendarView(repos, today=TODAY)
+
+
+@pytest.fixture
+def cash_calendar(ui: QApplication, repos: Repositories, ledger: None) -> CalendarView:
+    """The same month read the other way: cash accounts, on the charge
+    date, under a running balance.
+
+    A separate fixture rather than an argument to the first, because the
+    two calendars answer different questions and the tests below are
+    about one or the other, never about whichever happens to be the
+    default. The running balance, the negative-day flag and the closing
+    figure only exist on this one.
+    """
+    return CalendarView(repos, today=TODAY, basis=CASH_BASIS)
 
 
 def make_transfer(repos: Repositories, out_id: int, in_id: int) -> None:
@@ -1359,27 +1383,29 @@ def test_a_cell_shows_the_running_balance(calendar: CalendarView) -> None:
     assert cell.balance.amount() == cell.day.closing
 
 
-def test_a_negative_day_is_marked_in_three_ways(calendar: CalendarView) -> None:
+def test_a_negative_day_is_marked_in_three_ways(cash_calendar: CalendarView) -> None:
     """Colour is the third channel, never the first (section 6)."""
-    cell = next(cell for cell in calendar.cells if cell.day.on == date(2026, 3, 18))
+    cell = next(cell for cell in cash_calendar.cells if cell.day.on == date(2026, 3, 18))
     assert cell.flag.text() == NEGATIVE_GLYPH
     assert cell.flag.property("state") == "critical"
     assert cell.balance.property("state") == "critical"
     assert "goes negative" in cell.accessibleName()
 
 
-def test_a_day_that_stays_positive_is_not_marked(calendar: CalendarView) -> None:
-    cell = next(cell for cell in calendar.cells if cell.day.on == date(2026, 3, 9))
+def test_a_day_that_stays_positive_is_not_marked(cash_calendar: CalendarView) -> None:
+    cell = next(cell for cell in cash_calendar.cells if cell.day.on == date(2026, 3, 9))
     assert cell.flag.text() == ""
     assert cell.flag.property("state") is None
     assert "goes negative" not in cell.accessibleName()
 
 
 def test_the_flagged_days_are_the_days_that_go_negative(
-    calendar: CalendarView, repos: Repositories
+    cash_calendar: CalendarView, repos: Repositories
 ) -> None:
-    expected = {day.on for day in calendar_days(repos, MARCH) if day.goes_negative}
-    assert {cell.day.on for cell in calendar.flagged_cells()} == expected
+    expected = {
+        day.on for day in calendar_days(repos, MARCH, basis=CASH_BASIS) if day.goes_negative
+    }
+    assert {cell.day.on for cell in cash_calendar.flagged_cells()} == expected
     assert expected
 
 
@@ -1401,7 +1427,7 @@ def test_today_is_marked(calendar: CalendarView) -> None:
 
 
 def test_the_sidebar_lists_the_month(calendar: CalendarView, repos: Repositories) -> None:
-    expected = sum(len(day.items) for day in calendar_days(repos, MARCH))
+    expected = sum(len(day.items) for day in calendar_days(repos, MARCH, basis=calendar.basis))
     assert len(calendar.items) == expected
 
 
@@ -1441,8 +1467,124 @@ def test_moving_month_does_not_leave_old_cells_behind(calendar: CalendarView) ->
     assert len(calendar.findChildren(DayCell)) == 31
 
 
-def test_the_header_shows_the_closing_balance(calendar: CalendarView, repos: Repositories) -> None:
-    assert calendar.closing.amount() == cash_balance(repos, MARCH.end)
+def test_the_header_shows_the_closing_balance(
+    cash_calendar: CalendarView, repos: Repositories
+) -> None:
+    assert cash_calendar.closing.amount() == cash_balance(repos, MARCH.end)
+
+
+# ---------------------------------------------------------------------------
+# The two calendars, and the switch between them
+# ---------------------------------------------------------------------------
+
+
+def test_the_calendar_opens_on_the_day_things_were_bought(calendar: CalendarView) -> None:
+    """Not on the day the money leaves.
+
+    The cash basis is the more rigorous question and it was the only one
+    the screen could ask. For somebody whose one account is a credit
+    card it has no answer - no cash leaves a current account they do not
+    have - so the screen they opened most often was the one screen that
+    was always blank.
+    """
+    assert calendar.basis == SPENDING_BASIS
+
+
+def test_the_two_calendars_do_not_show_the_same_thing(
+    calendar: CalendarView, cash_calendar: CalendarView
+) -> None:
+    """The control for every test that pins a basis.
+
+    Two fixtures that happened to agree would make each of those tests
+    pass for the wrong reason.
+
+    **What this does not show.** It passes because the two bases read
+    different *accounts* - the card is in one and not the other - and it
+    went on passing when the line that chooses the *date* was mutated to
+    use the charge date on both. A ledger whose rows all have the two
+    dates on the same day cannot tell those apart, and every row in this
+    one does. `test_a_card_purchase_is_shown_on_the_day_it_was_bought`
+    is the test that pulls the two dates apart; this one stays as the
+    cheap check that the fixtures differ at all.
+    """
+    spent = {(day.on, len(day.items)) for day in calendar.days if day.has_items}
+    charged = {(day.on, len(day.items)) for day in cash_calendar.days if day.has_items}
+    assert spent != charged
+
+
+def test_no_day_goes_negative_on_the_spending_basis(calendar: CalendarView) -> None:
+    """Because no balance is carried across purchase dates.
+
+    A purchase made today has not moved any money today. Carrying a
+    total forward over those dates would mark days as overdrawn on the
+    strength of arithmetic about money that is still in the account.
+    """
+    assert calendar.flagged_cells() == []
+    assert all(not day.tracks_balance for day in calendar.days)
+
+
+def test_a_day_on_the_spending_basis_shows_what_was_spent_on_it(
+    calendar: CalendarView, repos: Repositories
+) -> None:
+    """And it is the day's own total, not a running one."""
+    busiest = max(calendar.days, key=lambda day: len(day.items))
+    assert busiest.has_items, "the ledger has nothing in it"
+    cell = next(cell for cell in calendar.cells if cell.day.on == busiest.on)
+    assert cell.balance.amount() == busiest.movement
+    assert busiest.movement == repos.transactions.total(busiest.filters)
+
+
+def test_a_day_with_nothing_on_it_shows_nothing(calendar: CalendarView) -> None:
+    """Rather than a column of zeroes down the month.
+
+    On the cash basis every day has a balance worth printing. On this
+    one a day with no purchases has no number at all, and printing a
+    zero would read as "you had nothing", which is a different claim.
+    """
+    empty = next(cell for cell in calendar.cells if not cell.day.has_items)
+    assert not empty.balance.isVisibleTo(empty)
+
+
+def test_the_month_figure_is_the_sum_of_the_days_it_shows(
+    calendar: CalendarView, repos: Repositories
+) -> None:
+    """Not the last day's closing balance, which on this basis is just
+    whatever happened on the 31st."""
+    total = sum((day.movement for day in calendar.days), Money.zero())
+    assert calendar.closing.amount() == total
+    assert calendar.closing.amount() != calendar.days[-1].closing or total == Money.zero()
+
+
+def test_the_switch_changes_the_calendar_and_says_which_one_is_on(
+    calendar: CalendarView,
+) -> None:
+    before = [cell.day.on for cell in calendar.cells if cell.day.has_items]
+
+    calendar.set_basis(CASH_BASIS)
+    assert calendar.basis == CASH_BASIS
+    assert [button.isChecked() for button in calendar.basis_choice.buttons()] == [False, True]
+    assert [cell.day.on for cell in calendar.cells if cell.day.has_items] != before
+
+    calendar.set_basis(SPENDING_BASIS)
+    assert [button.isChecked() for button in calendar.basis_choice.buttons()] == [True, False]
+    assert [cell.day.on for cell in calendar.cells if cell.day.has_items] == before
+
+
+def test_pressing_the_switch_is_the_same_as_calling_it(calendar: CalendarView) -> None:
+    """The buttons are wired, not decoration."""
+    cash_button = calendar.basis_choice.buttons()[1]
+    cash_button.click()
+    assert calendar.basis == CASH_BASIS
+
+
+def test_the_sidebar_says_which_question_it_is_answering(calendar: CalendarView) -> None:
+    """ "What is due" and "what you bought" are different lists, and a
+    heading that said the same for both would make the switch look
+    broken when it was working."""
+    bought = calendar.sidebar_title.text()
+    calendar.set_basis(CASH_BASIS)
+    assert calendar.sidebar_title.text() != bought
+    assert calendar.closing_name.text()
 
 
 def test_a_cell_drills_into_its_own_day(calendar: CalendarView) -> None:
@@ -1468,6 +1610,162 @@ def test_the_calendar_covers_a_short_month(
     screen = CalendarView(repos, today=TODAY, month=date(2026, 2, 10))
     assert len(screen.cells) == 28
     assert screen.period == Period.of_month(2026, 2)
+
+
+def test_a_card_purchase_is_shown_on_the_day_it_was_bought(
+    ui: QApplication, repos: Repositories, bank: Account, card: Account
+) -> None:
+    """**The defect the switch was built for, with the two dates apart.**
+
+    An Israeli card bills a month of purchases on one later day, often
+    in the following month. Asked "what did I buy in March", the screen
+    has to answer on the purchase date; asked "what leaves my account in
+    March", it has to leave that purchase out entirely, because the
+    money goes in April.
+
+    The ledger the other calendar tests share cannot show this. Every
+    row in it has its purchase and charge dates on the same day, so the
+    line that chooses between them could be mutated to use the charge
+    date always and nothing objected - the two calendars still differed,
+    but only because one of them reads the card account and the other
+    does not. This is the test that holds the date apart from the
+    account: the cash calendar here *does* read a current account with a
+    row in it, so an empty answer would not pass either.
+    """
+    repos.transactions.add(a_row(bank, day=4, amount="-120.00", merchant="Rav Kav"))
+    repos.transactions.add(
+        a_row(card, day=20, amount="-240.00", merchant="Cafe", charge=date(2026, 4, 10))
+    )
+
+    def placed(screen: CalendarView) -> set[tuple[date, str]]:
+        return {(day.on, item.name) for day in screen.days for item in day.items}
+
+    spending = CalendarView(repos, today=TODAY)
+    assert placed(spending) == {
+        (date(2026, 3, 4), "Rav Kav"),
+        (date(2026, 3, 20), "Cafe"),
+    }
+
+    cash = CalendarView(repos, today=TODAY, basis=CASH_BASIS)
+    assert placed(cash) == {(date(2026, 3, 4), "Rav Kav")}
+
+
+def test_a_calendar_told_to_show_no_accounts_shows_nothing(
+    repos: Repositories, ledger: None
+) -> None:
+    """`()` is "no accounts", not "do not narrow".
+
+    The same rule `test_an_empty_selection_selects_nothing_rather_than_everything`
+    holds at the repository, said again where the calendar chooses which
+    accounts to read. Written against `calendar_days` rather than a
+    screen because the empty tuple is what `cash_account_ids` returns
+    for somebody whose only account is a credit card, and this function
+    is where that value arrives.
+    """
+    assert any(day.has_items for day in calendar_days(repos, MARCH)), "the ledger is empty"
+    assert all(not day.has_items for day in calendar_days(repos, MARCH, account_ids=()))
+
+
+def inside_a_scroll_area(widget: QWidget) -> bool:
+    """Whether anything above `widget` scrolls.
+
+    The parent chain rather than `findChildren(QScrollArea)` on the
+    page: a page can hold several, and "this screen has a scroll area
+    somewhere" is true of the calendar whether or not the panel that
+    grows is the one inside it.
+    """
+    node = widget.parentWidget()
+    while node is not None:
+        if isinstance(node, QScrollArea):
+            return True
+        node = node.parentWidget()
+    return False
+
+
+def test_the_panel_the_month_fills_is_the_one_that_scrolls(calendar: CalendarView) -> None:
+    """**Not "the screen has a scroll area somewhere".**
+
+    A single Israeli card statement is twenty rows debited on one day,
+    and this panel is the only thing on the screen that grows with the
+    ledger - the grid is always six rows of seven. The screen-wide check
+    in `test_with_data.py` asks whether the page can scroll at all, and
+    it passed with the panel's scroll area deleted, because it measured
+    the page's minimum height and the page still fitted. What it could
+    not see is that the rows below the fold had become unreachable.
+    """
+    listed = calendar.sidebar_rows.parentWidget()
+    assert listed is not None
+    assert inside_a_scroll_area(listed), (
+        "the month panel grows with the ledger and has nowhere to scroll"
+    )
+
+
+def test_a_short_month_sits_at_the_top_of_the_panel(
+    ui: QApplication, repos: Repositories, bank: Account
+) -> None:
+    """Two rows in a tall panel are two rows, not two tall rows.
+
+    Without a stretch under them `QVBoxLayout` hands each row an equal
+    share of the panel, so a quiet month drew two items 391 pixels high
+    with their text floating in the middle. It reads as a rendering
+    fault rather than as a short list.
+    """
+    repos.transactions.add(a_row(bank, day=3, amount="-120.00", merchant="Shufersal"))
+    repos.transactions.add(a_row(bank, day=7, amount="-45.50", merchant="Rav Kav"))
+
+    screen = CalendarView(repos, today=TODAY)
+    screen.resize(1000, 900)
+    screen.show()
+    QApplication.processEvents()
+    try:
+        rows = [item for item in screen.items if item.isVisible()]
+        assert len(rows) == 2, "the fixture should put two items in the month"
+        for row in rows:
+            assert row.height() <= row.sizeHint().height() + 1, (
+                f"a row {row.sizeHint().height()}px tall was stretched to {row.height()}px"
+            )
+    finally:
+        screen.close()
+
+
+def test_a_long_name_in_the_month_panel_gives_way_to_its_amount(
+    ui: QApplication, repos: Repositories, bank: Account
+) -> None:
+    """The name shortens with an ellipsis; the figure keeps its width.
+
+    `QLabel` does not elide, it cuts, and in a right-to-left row the cut
+    lands on the visual left - which is where the digits are. A long
+    merchant name turned -1,234.56 into something still numeric and
+    still plausible. The cells were fixed first and the panel was found
+    to have the same fault only because the screen was rendered again
+    in Hebrew and read.
+    """
+    repos.transactions.add(
+        a_row(
+            bank,
+            day=5,
+            amount="-1234.56",
+            merchant="Supermarket Branch Number Seventeen Rehovot South",
+        )
+    )
+    screen = CalendarView(repos, today=TODAY)
+    screen.resize(520, 700)
+    screen.show()
+    QApplication.processEvents()
+    try:
+        row = screen.items[0]
+        name = row.findChild(Eliding)
+        assert name is not None, "the month panel's merchant name cannot elide"
+        assert name.is_shortened, "the name was not squeezed, so this proves nothing"
+        assert name.text().endswith("\u2026")
+
+        amount = row.findChild(MoneyLabel)
+        assert amount is not None
+        assert amount.width() >= amount.sizeHint().width(), (
+            f"the amount is drawn {amount.sizeHint().width() - amount.width()}px short"
+        )
+    finally:
+        screen.close()
 
 
 # ---------------------------------------------------------------------------

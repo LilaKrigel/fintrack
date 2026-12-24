@@ -444,6 +444,21 @@ DETAIL_PANE_WIDTH: Final = 360
 MIN_WINDOW_WIDTH: Final = 1100
 MIN_WINDOW_HEIGHT: Final = 700
 
+DEFAULT_WINDOW_WIDTH: Final = 1440
+DEFAULT_WINDOW_HEIGHT: Final = 900
+"""How big the window opens when nothing has been remembered yet.
+
+Not the minimum, which is what it used to be. The minimum is *also* the
+width at which the sidebar collapses to glyphs, so opening there meant
+every first run showed nine unlabelled marks and nothing else: the one
+state the design calls a fallback was the only one anybody had seen. A
+default has to be a size the application looks right at, and the floor is
+by definition not that size.
+
+Clamped to the screen that is actually attached before it is used, so a
+1366x768 laptop gets its own screen rather than a window hanging off it.
+"""
+
 DETAIL_OVERLAY_BELOW: Final = 1300
 """Narrower than this and the detail pane floats over the content instead of
 taking a column from it."""

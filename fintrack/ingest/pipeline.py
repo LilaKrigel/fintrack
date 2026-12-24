@@ -33,7 +33,13 @@ from typing import Final
 
 from fintrack.core.models import ImportBatch, Transaction
 from fintrack.ingest.dedup import Classified, ExistingIndex, Verdict, classify
-from fintrack.ingest.normalize import NormalisationResult, RowProblem, normalise
+from fintrack.ingest.normalize import (
+    NormalisationError,
+    NormalisationResult,
+    RowProblem,
+    find_stated_charge_date,
+    normalise,
+)
 from fintrack.ingest.readers.base import RawRow, find_header, select_data_rows
 from fintrack.ingest.readers.csv_reader import read_csv
 from fintrack.ingest.readers.html_xls import read_html_xls
@@ -219,9 +225,29 @@ def preview(
     header = header_row.cells if header_row is not None else ()
 
     chosen, match = _choose_template(template, registry, sniffed, header)
+    if chosen is not template:
+        # Read again, now that we know what we are reading.
+        #
+        # A reader renders a spreadsheet cell that is already a date in the
+        # format the template expects (`readers/base.render_cell`), so that
+        # a typed cell and a text cell take the same path through
+        # normalisation. The first read had no template to render against -
+        # there could not be one, because the header it produces is what
+        # matching needs - so every date in a workbook came back as ISO and
+        # the matched template's own `%d/%m/%Y` would have called all of them
+        # unreadable. One extra read of a file already in the page cache is a
+        # cheap price for not having to parse two date formats per column.
+        all_rows = reader(path, chosen, sniffed=sniffed)
     _report(progress, 3, 4, STAGE_READ)
 
     data_rows = select_data_rows(all_rows, chosen)
+    # Asked of every row of the file, not of the data rows: the sentence it
+    # looks for lives in the title block that `select_data_rows` just threw
+    # away.
+    try:
+        stated = find_stated_charge_date(all_rows, chosen)
+    except NormalisationError as exc:
+        raise PipelineError(f"{path.name} could not be read: {exc.reason}") from exc
     _report(progress, 4, 4, STAGE_READ)
 
     normalised = normalise(
@@ -231,6 +257,7 @@ def preview(
         account_ref=account_ref,
         charge_day=charge_day,
         cutoff_days=cutoff_days,
+        stated_charge_date=stated,
     )
 
     _check_cancelled(cancel)

@@ -14,6 +14,7 @@ wrong while looking right:
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -22,6 +23,7 @@ from fintrack.core.identity import identity_hash
 from fintrack.core.money import Money
 from fintrack.ingest.normalize import (
     NormalisationError,
+    find_stated_charge_date,
     normalise,
     normalise_row,
 )
@@ -536,3 +538,112 @@ def test_a_blank_row_knows_it_is_blank() -> None:
     assert row("", "  ", "\t").is_blank
     assert not row("", "AROMA", "").is_blank
     assert row("a", "b", "c").width == 3
+
+
+# ---------------------------------------------------------------------------
+# A charge date stated once, above the header
+# ---------------------------------------------------------------------------
+
+STATES_ITS_CHARGE_DATE = Template(
+    id="states-charge-date",
+    name="A card statement that prints its charge date in the title block",
+    columns=ColumnMap(purchase_date=0, merchant=1, amount=2),
+    date_format="%d/%m/%Y",
+    expense_is_negative=False,
+    header_row=3,
+    charge_date_line=r"לחיוב ב-(\d{2}/\d{2}/\d{4})",
+)
+
+TITLE_BLOCK = (
+    row("פירוט עסקאות לכרטיס ויזה המסתיים ב-0000", source_row=1),
+    row("", source_row=2),
+    row("עסקאות לחיוב ב-02/01/2027: 5,276.53 ₪", source_row=3),
+    row("תאריך עסקה", "שם בית עסק", "סכום חיוב", source_row=4),
+)
+
+
+def test_the_charge_date_is_read_out_of_the_sentence_that_states_it() -> None:
+    assert find_stated_charge_date(TITLE_BLOCK, STATES_ITS_CHARGE_DATE) == date(2027, 1, 2)
+
+
+def test_a_template_that_names_no_such_sentence_looks_for_none() -> None:
+    """The control. Same rows, a template without the field: nothing is
+    found, and no amount of date-shaped text in a title block changes that."""
+    assert find_stated_charge_date(TITLE_BLOCK, CARD) is None
+
+
+def test_only_the_rows_above_the_header_are_searched() -> None:
+    """A data row holds a date on every statement ever written. If the
+    search ran past the header, the first transaction of a file would be
+    read as the whole file's charge date - and it would look right.
+    """
+    rows = (
+        *TITLE_BLOCK[:2],
+        row("", source_row=3),  # the sentence is gone from the title block
+        row("תאריך עסקה", "שם בית עסק", "סכום חיוב", source_row=4),
+        row("20/12/2026", "לחיוב ב-31/12/2026", "64.20", source_row=5),
+    )
+    assert find_stated_charge_date(rows, STATES_ITS_CHARGE_DATE) is None
+
+
+def test_a_sentence_that_is_there_but_unreadable_stops_the_import() -> None:
+    """Not a fallback to the billing day. A pattern that matched means the
+    template believes this file states its charge date, and a date it cannot
+    parse means the template is wrong about this file - which is worth
+    saying rather than papering over with a plausible substitute.
+    """
+    template = replace(STATES_ITS_CHARGE_DATE, charge_date_format="%Y-%m-%d")
+    with pytest.raises(NormalisationError, match="02/01/2027"):
+        find_stated_charge_date(TITLE_BLOCK, template)
+
+
+def test_a_stated_date_overrules_the_billing_day() -> None:
+    purchase = row("20/12/2026", "מכולת הפינה", "64.20", source_row=5)
+    stated = normalise_row(
+        purchase,
+        STATES_ITS_CHARGE_DATE,
+        account_id=1,
+        charge_day=10,
+        stated_charge_date=date(2027, 1, 2),
+    )
+    derived = normalise_row(purchase, STATES_ITS_CHARGE_DATE, account_id=1, charge_day=10)
+
+    assert stated.charge_date == date(2027, 1, 2)
+    assert derived.charge_date == date(2027, 1, 10)
+    assert not stated.dates_are_same_source, "the file said it, so it was not inferred"
+    assert derived.dates_are_same_source
+
+
+def test_a_charge_date_column_still_beats_a_stated_date() -> None:
+    """Per row is more specific than once per file. A statement carrying
+    both would be unusual, but the order has to be decided rather than
+    discovered.
+    """
+    transaction = normalise_row(
+        row("20/11/2026", "01/12/26", "מכולת הפינה", "64.20"),
+        TWO_DATES,
+        account_id=1,
+        stated_charge_date=date(2027, 1, 2),
+    )
+    assert transaction.charge_date == date(2026, 12, 1)
+
+
+def test_the_sentence_is_found_through_bidi_marks_and_hard_spaces() -> None:
+    """Written as escapes, because these characters are invisible.
+
+    A right-to-left sentence with a Latin-digit date in it is where a
+    program that wrote the file puts a right-to-left mark: around the
+    number, so that it reads the right way round. A no-break space turns up
+    for the same reason. Neither is visible to the person who wrote the
+    pattern, so the row is normalised before it is searched - and a pattern
+    that only ever matched clean text would be a pattern that works on the
+    fixture and not on the file.
+    """
+    rlm = "\u200f"
+    nbsp = "\u00a0"
+    rows = (
+        *TITLE_BLOCK[:2],
+        row(f"עסקאות{nbsp}לחיוב ב-{rlm}02/01/2027: 5,276.53 ₪", source_row=3),
+        TITLE_BLOCK[3],
+    )
+    assert find_stated_charge_date(rows, STATES_ITS_CHARGE_DATE) == date(2027, 1, 2)

@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QMetaMethod, QObject, Signal
-from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
+from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QWidget
 
 from fintrack.core.models import Account, AccountKind
 from fintrack.services.session import LockReason, Session
@@ -475,3 +475,149 @@ def test_saving_a_view_keeps_the_filters(
     assert isinstance(page, TransactionsView)
     page.save_view_button.click()
     assert [view.name for view in page.saved_views()] == ["This month"]
+
+
+# ---------------------------------------------------------------------------
+# Every screen fits in the window it is drawn in
+# ---------------------------------------------------------------------------
+
+PAGE_AREA = 768 - 150
+"""What a 1366x768 laptop leaves a screen after the window's furniture.
+
+`docs/DESIGN.md` names that resolution as the floor this application
+supports. 150px for the title bar, the heading row and the status bar
+is generous to the screen under test, so anything failing here fails
+harder in the real window.
+"""
+
+
+def scrollable(root: QWidget) -> bool:
+    """Whether this screen can show more than fits.
+
+    `QScrollArea` specifically. `QAbstractScrollArea` is the base of
+    `QListView`, and a `QComboBox` keeps its popup as one - the first
+    version of this check used the base class and passed every screen,
+    including the broken ones.
+    """
+    if isinstance(root, QScrollArea):
+        return True
+    return any(
+        isinstance(child, QScrollArea) and not child.isWindow()
+        for child in root.findChildren(QWidget)
+    )
+
+
+@pytest.mark.parametrize("screen", list(Screen), ids=lambda s: s.value)
+def test_every_mounted_screen_fits_or_scrolls(opened: ApplicationWindow, screen: Screen) -> None:
+    """The nine real screens, over a real database.
+
+    The first version of this test lived in `test_accessibility.py`
+    and ran against the screens that file can build cheaply - which
+    does not include the Overview. So it passed while the Overview,
+    the first screen anybody sees, was squashing every tile on it:
+    the headings sliced through the middle, the figures missing
+    altogether, the charts flattened to a line. Asking the assembled
+    window is the only way to see all nine.
+    """
+    opened.navigator.go_to(screen)
+    QApplication.processEvents()
+    page = opened.page(screen)
+    assert page is not None
+    page.resize(1100, PAGE_AREA)
+    floor = page.minimumSizeHint().height()
+    assert floor <= PAGE_AREA or scrollable(page), (
+        f"{screen.value} cannot be drawn in less than {floor}px, has {PAGE_AREA}px, "
+        f"and cannot scroll - everything on it will be squashed by {floor - PAGE_AREA}px"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adding an account after the first run
+# ---------------------------------------------------------------------------
+
+
+def test_an_account_can_be_added_after_onboarding(
+    opened: ApplicationWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Accounts could be added in the wizard and nowhere else.
+
+    Skip that step, or open a second card a year later, and there was
+    no way to add one ever again - on a screen whose own empty state
+    said "No accounts yet. Add one."
+    """
+    from PySide6.QtWidgets import QDialog
+
+    from fintrack.ui.views.dialogs.account_editor import AccountDialog
+
+    def fill_and_accept(self: AccountDialog) -> int:
+        self.page.rows[0].name.setText("Second card")
+        return int(QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(AccountDialog, "exec", fill_and_accept)
+    before = len(opened.session.repositories.accounts.list_all())
+    assert opened.add_account() == 1
+    after = opened.session.repositories.accounts.list_all()
+    assert len(after) == before + 1
+    assert "Second card" in [account.name for account in after]
+
+
+def test_a_cancelled_account_dialog_writes_nothing(
+    opened: ApplicationWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The control. A dialog that wrote on Cancel would pass the test
+    above just as well."""
+    from PySide6.QtWidgets import QDialog
+
+    from fintrack.ui.views.dialogs.account_editor import AccountDialog
+
+    def fill_and_refuse(self: AccountDialog) -> int:
+        self.page.rows[0].name.setText("Never saved")
+        return int(QDialog.DialogCode.Rejected)
+
+    monkeypatch.setattr(AccountDialog, "exec", fill_and_refuse)
+    before = len(opened.session.repositories.accounts.list_all())
+    assert opened.add_account() == 0
+    assert len(opened.session.repositories.accounts.list_all()) == before
+
+
+def test_importing_with_no_accounts_offers_to_make_one(
+    ui: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dead end: "Add an account before importing" and nothing else.
+
+    It told somebody to do a thing without saying where, and there was
+    nowhere - nothing outside the onboarding wizard could add an
+    account. The message is a question now, and answering it works.
+    """
+    from PySide6.QtWidgets import QMessageBox
+
+    from fintrack.services.session import Session
+    from fintrack.storage.db import Database
+
+    path = tmp_path / "Empty.fintrack"
+    database, _ = Database.create(path, PASSPHRASE, params=FAST)
+    database.close()
+
+    asked: list[str] = []
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QMessageBox.question",
+        lambda parent, title, text, buttons: (
+            asked.append(text),
+            QMessageBox.StandardButton.No,
+        )[1],
+    )
+
+    session = Session()
+    window = ApplicationWindow(
+        session, path_store=Remembered(path), create_params=FAST, today=TODAY
+    )
+    try:
+        session.unlock(path, PASSPHRASE)
+        window.on_unlocked()
+        assert window.import_statements() == 0
+        assert asked, "importing with no accounts asked nothing"
+        assert asked[0].endswith("?"), f"still a dead end rather than an offer: {asked[0]!r}"
+    finally:
+        window.close()
+        window.deleteLater()
+        session.lock(LockReason.SHUTDOWN)

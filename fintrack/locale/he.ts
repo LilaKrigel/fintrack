@@ -664,6 +664,74 @@
         <translation>לא ניתן היה לכתוב את הדוח.</translation>
     </message>
     <message>
+        <source>A card, a current account, a savings account - whatever the statement comes from.</source>
+        <translation>כרטיס, חשבון עובר ושב, חשבון חיסכון - כל מקור שממנו מגיע דף החשבון.</translation>
+    </message>
+    <message>
+        <source>Add an account</source>
+        <translation>הוספת חשבון</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>נוסף</translation>
+    </message>
+    <message>
+        <source>Every transaction has to belong to an account, and there are none yet. Add one now?</source>
+        <translation>כל עסקה חייבת להשתייך לחשבון, ועדיין אין אף אחד. להוסיף חשבון עכשיו?</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>סקירה</translation>
+    </message>
+    <message>
+        <source>Accounts</source>
+        <translation>חשבונות</translation>
+    </message>
+    <message>
+        <source>Alerts</source>
+        <translation>התראות</translation>
+    </message>
+    <message>
+        <source>Budget</source>
+        <translation>תקציב</translation>
+    </message>
+    <message>
+        <source>Calendar</source>
+        <translation>לוח שנה</translation>
+    </message>
+    <message>
+        <source>When I bought it</source>
+        <translation>לפי מועד הרכישה</translation>
+    </message>
+    <message>
+        <source>When it leaves my account</source>
+        <translation>לפי מועד החיוב</translation>
+    </message>
+    <message>
+        <source>Which date to show each item on</source>
+        <translation>לפי איזה תאריך להציג כל פריט</translation>
+    </message>
+    <message>
+        <source>Balance at the end of the month</source>
+        <translation>היתרה בסוף החודש</translation>
+    </message>
+    <message>
+        <source>Spent this month</source>
+        <translation>סך ההוצאות החודש</translation>
+    </message>
+    <message>
+        <source>What you bought this month</source>
+        <translation>מה קנית החודש</translation>
+    </message>
+    <message>
+        <source>Nothing was bought in this month.</source>
+        <translation>לא נרכש דבר בחודש הזה.</translation>
+    </message>
+    <message>
+        <source>{} accounts</source>
+        <translation>{} חשבונות</translation>
+    </message>
+    <message>
         <source>Import</source>
         <translation>ייבוא</translation>
     </message>
@@ -1262,10 +1330,6 @@
     <message>
         <source>Create a FinTrack database</source>
         <translation>יצירת מסד נתונים של FinTrack</translation>
-    </message>
-    <message>
-        <source>Add an account before importing: every row has to belong to one.</source>
-        <translation>הוסיפו חשבון לפני הייבוא: כל שורה חייבת להשתייך לחשבון.</translation>
     </message>
     <message>
         <source>The database could not be created.</source>

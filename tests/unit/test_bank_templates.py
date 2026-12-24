@@ -11,13 +11,19 @@ sniffing picks the reader, the registry picks the template, and the result is
 compared against what a person reading the file would write down. Nothing is
 stubbed, because the thing being tested is precisely that those steps agree.
 
-**The layouts are modelled, not measured.** They come from public
+**Most layouts are modelled, not measured.** They come from public
 descriptions of these exports rather than from files in hand, and the real
 thing will correct them. What the test guarantees today is that the chain
 holds together and that a change to any link is caught; what it cannot
 guarantee is that Leumi's November export looks like `leumi_current.xls`.
 That distinction is recorded in docs/BUILD_PLAN.md too, so it does not get
 lost in a passing test run.
+
+`cal-card-xlsx` is the first one measured from a real export, and its
+fixture is the only one here whose *shape* came from a file somebody
+actually downloaded - typed date cells, newlines inside the header cells,
+three rows above the header and a footer sentence below the data. The data
+in it is invented like all the rest.
 """
 
 from __future__ import annotations
@@ -32,13 +38,18 @@ import pytest
 
 from fintrack.core.money import Money
 from fintrack.ingest.banks import TEMPLATE_DIR, shipped_templates, template_ids
-from fintrack.ingest.normalize import normalise
+from fintrack.ingest.normalize import find_stated_charge_date, normalise
 from fintrack.ingest.readers.base import find_header, select_data_rows
 from fintrack.ingest.readers.csv_reader import read_csv
 from fintrack.ingest.readers.html_xls import read_html_xls
 from fintrack.ingest.readers.xlsx import read_xlsx
 from fintrack.ingest.sniff import FileFormat, sniff
-from fintrack.ingest.templates import FileFingerprint, Template, TemplateError
+from fintrack.ingest.templates import (
+    FileFingerprint,
+    SignConvention,
+    Template,
+    TemplateError,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "statements"
 
@@ -60,6 +71,9 @@ class Expected:
     charge_day: int | None = None
     charge_dates: tuple[date, ...] | None = None
     original: tuple[tuple[str, str], ...] | None = None
+    charge_date_is_stated: bool = False
+    """The file prints its charge date above the header instead of carrying
+    a column of them. Cal does; nobody else here does."""
 
 
 SPENDING = (
@@ -69,6 +83,11 @@ SPENDING = (
     (date(2026, 11, 6), "פז יעלים 442", "-310.55"),
 )
 SALARY = (date(2026, 11, 8), "משכורת", "12500.00")
+
+REFUND = (date(2026, 11, 7), "זיכוי - רמי לוי שיווק השקמה", "38.60")
+"""A return: money coming back. Positive once imported, whichever way
+round the file that carried it writes its purchases - which is the whole
+reason the three fixtures below exist."""
 
 BANK_ROWS = (*SPENDING, SALARY)
 
@@ -87,6 +106,15 @@ CASES = (
     ),
     Expected("cal_card.csv", "cal-card", FileFormat.CSV, SPENDING),
     Expected(
+        "cal_card_xlsx.xlsx",
+        "cal-card-xlsx",
+        FileFormat.XLSX,
+        SPENDING,
+        charge_day=10,
+        charge_dates=(date(2026, 12, 2),) * 4,
+        charge_date_is_stated=True,
+    ),
+    Expected(
         "max_card.xlsx",
         "max-card",
         FileFormat.XLSX,
@@ -94,6 +122,29 @@ CASES = (
         original=(("", ""), ("", ""), ("", ""), ("19.99", "USD")),
     ),
     Expected("amex_card.csv", "amex-card", FileFormat.CSV, SPENDING),
+    # The three below exist for the conventions issuers disagree about
+    # rather than for the institutions themselves. See the table in
+    # `fintrack/ingest/banks/__init__.py`.
+    Expected(
+        "fibi_current.csv",
+        "fibi-current",
+        FileFormat.CSV,
+        (*SPENDING, REFUND, SALARY),
+    ),
+    Expected(
+        "onezero_current.csv",
+        "onezero-current",
+        FileFormat.CSV,
+        (*SPENDING, REFUND, SALARY),
+    ),
+    Expected(
+        "diners_card.xlsx",
+        "diners-card",
+        FileFormat.XLSX,
+        (*SPENDING, REFUND),
+        charge_day=10,
+        charge_dates=(date(2026, 11, 10),) * 5,
+    ),
 )
 
 
@@ -143,22 +194,74 @@ def test_a_fixture_imports_to_exactly_its_expected_rows(case: Expected) -> None:
 
 @pytest.mark.parametrize("case", CASES, ids=ids)
 def test_the_charge_date_is_right_for_the_kind_of_account(case: Expected) -> None:
-    """A bank file carries its own value date; a card file carries none, and
-    the account's billing day supplies it. Both end up with two dates, and
-    `dates_are_same_source` records which happened."""
+    """Three sources, and `dates_are_same_source` says which was used.
+
+    A bank file carries its own value date in a column. Cal's Excel export
+    carries none, but prints the date once above the header. Everything else
+    carries none and says nothing, so the account's billing day supplies it
+    and the flag goes up to say the date is inferred.
+    """
     template = shipped_templates().get(case.template_id)
     rows, _ = read_fixture(case.fixture, template)
     result = normalise(
-        select_data_rows(rows, template), template, account_id=1, charge_day=case.charge_day
+        select_data_rows(rows, template),
+        template,
+        account_id=1,
+        charge_day=case.charge_day,
+        stated_charge_date=find_stated_charge_date(rows, template),
     )
 
     if case.charge_dates is not None:
         assert [t.charge_date for t in result.transactions] == list(case.charge_dates)
-        assert all(t.dates_are_same_source for t in result.transactions)
+        assert all(
+            t.dates_are_same_source is not case.charge_date_is_stated for t in result.transactions
+        )
     elif template.columns.charge_date is not None:
         assert all(not t.dates_are_same_source for t in result.transactions)
     else:
         assert all(t.dates_are_same_source for t in result.transactions)
+
+
+def test_a_stated_charge_date_beats_the_billing_day() -> None:
+    """The reason this feature exists, as a difference rather than a value.
+
+    The Cal fixture is read twice against the same account: once as the
+    application reads it, and once with the stated line withheld. Cal's
+    statement says 2 December; a billing day of the 10th says 10 November.
+    Without the line the import is a month out, and nothing in the file is
+    wrong - the model is.
+    """
+    template = shipped_templates().get("cal-card-xlsx")
+    rows, _ = read_fixture("cal_card_xlsx.xlsx", template)
+    data = select_data_rows(rows, template)
+
+    stated = normalise(
+        data,
+        template,
+        account_id=1,
+        charge_day=10,
+        stated_charge_date=find_stated_charge_date(rows, template),
+    )
+    derived = normalise(data, template, account_id=1, charge_day=10)
+
+    assert {t.charge_date for t in stated.transactions} == {date(2026, 12, 2)}
+    assert {t.charge_date for t in derived.transactions} == {date(2026, 11, 10)}
+    assert not any(t.dates_are_same_source for t in stated.transactions)
+    assert all(t.dates_are_same_source for t in derived.transactions)
+
+
+def test_only_the_cal_export_states_its_charge_date() -> None:
+    """A count, so that adding the field to another template is a decision
+    somebody makes rather than something that happens. Every other fixture
+    here must give nothing, including the ones whose title block is full of
+    dates."""
+    stating = []
+    for case in CASES:
+        template = shipped_templates().get(case.template_id)
+        rows, _ = read_fixture(case.fixture, template)
+        if find_stated_charge_date(rows, template) is not None:
+            stating.append(case.template_id)
+    assert stating == ["cal-card-xlsx"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=ids)
@@ -200,8 +303,9 @@ def test_a_foreign_purchase_keeps_both_figures() -> None:
 
 
 def test_every_institution_in_the_plan_has_a_template() -> None:
-    """The eight the build plan names. A test that only checked "some
-    templates load" would pass with one."""
+    """The ones the build plan names, plus the three added for the
+    conventions. A test that only checked "some templates load" would
+    pass with one."""
     expected = {
         "leumi-current",
         "hapoalim-current",
@@ -209,8 +313,12 @@ def test_every_institution_in_the_plan_has_a_template() -> None:
         "mizrahi-current",
         "isracard-card",
         "cal-card",
+        "cal-card-xlsx",
         "max-card",
         "amex-card",
+        "fibi-current",
+        "onezero-current",
+        "diners-card",
     }
     assert set(template_ids()) == expected
 
@@ -226,12 +334,141 @@ def test_a_shipped_template_round_trips_through_its_own_file(path: Path) -> None
 
 @pytest.mark.parametrize("path", sorted(TEMPLATE_DIR.glob("*.json")), ids=lambda p: p.stem)
 def test_a_shipped_template_says_where_its_layout_came_from(path: Path) -> None:
-    """These layouts are modelled rather than measured, and the file has to
-    say so. Anyone reading a template should know how much to trust it."""
+    """Modelled from a public description, or measured from a real export -
+    every template has to say which, because the two deserve very different
+    amounts of trust. All but one of these are modelled; `cal-card-xlsx`
+    is the one taken from a file in hand, and saying so is the whole
+    point of the word."""
     loaded = Template.from_file(path)
     assert loaded.notes is not None
-    assert "modelled" in loaded.notes
+    assert "modelled" in loaded.notes or "Measured" in loaded.notes
     assert loaded.institution
+
+
+# ---------------------------------------------------------------------------
+# The conventions issuers disagree about
+# ---------------------------------------------------------------------------
+
+
+def test_a_card_writes_a_purchase_positive_and_an_account_writes_it_negative() -> None:
+    """The difference that imports cleanly and is wrong.
+
+    A card statement is a bill - it lists what you owe, so a purchase is
+    `100`. A bank export is a ledger - money out is already gone, so the
+    same purchase is `-100`. Reading one with the other's convention
+    inverts every amount in the file while every total still adds up,
+    and nothing downstream can tell. So the rule is pinned here rather
+    than left to whoever writes the next template.
+    """
+    cards, accounts = [], []
+    for template in shipped_templates():
+        if template.sign is not SignConvention.SIGNED:
+            continue
+        # By "card" anywhere in the id, not by the suffix: `cal-card-xlsx`
+        # ends in the file format, and classing it as a bank account is
+        # how this test first failed on a template that was correct.
+        (cards if "card" in template.id else accounts).append(
+            (template.id, template.expense_is_negative)
+        )
+
+    assert cards and accounts, "both kinds have to be present for this to mean anything"
+    assert all(not negative for _, negative in cards), f"a card writing spending negative: {cards}"
+    assert all(negative for _, negative in accounts), f"an account writing it positive: {accounts}"
+
+
+def test_all_three_sign_conventions_are_shipped_and_exercised() -> None:
+    """`SignConvention` has three members and the parser has three
+    branches. Two of them were covered by a shipped template and a
+    fixture; `type_column` was covered by a unit test of the parser and
+    nothing else, which is the kind of gap a real file finds first.
+    """
+    shipped = {template.sign for template in shipped_templates()}
+    assert shipped == set(SignConvention)
+
+    tested = {
+        shipped_templates().get(case.template_id).sign  # type: ignore[union-attr]
+        for case in CASES
+    }
+    assert tested == set(SignConvention)
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if REFUND in c.rows], ids=ids)
+def test_a_refund_comes_back_positive_whichever_way_the_file_writes_it(
+    case: Expected,
+) -> None:
+    """The row whose sign is not the file's usual sign.
+
+    `diners_card.xlsx` writes its purchases positive and its refund
+    negative. `onezero_current.csv` writes purchases negative and the
+    refund positive. `fibi_current.csv` writes neither - it says זכות in
+    a column. Three conventions, and the ledger has to end up with the
+    same row.
+    """
+    template = shipped_templates().get(case.template_id)
+    assert template is not None
+    rows, _ = read_fixture(case.fixture, template)
+    result = normalise(
+        select_data_rows(rows, template),
+        template,
+        account_id=1,
+        account_ref="probe",
+        charge_day=case.charge_day,
+        stated_charge_date=find_stated_charge_date(rows, template),
+    )
+    refunds = [t for t in result.transactions if t.merchant_raw == REFUND[1]]
+    assert len(refunds) == 1, f"{case.fixture} should carry exactly one refund"
+    assert refunds[0].purchase_date == REFUND[0]
+    assert refunds[0].amount == Money.parse(REFUND[2])
+    assert refunds[0].amount.is_positive
+
+
+def test_an_instalment_keeps_the_note_that_says_it_is_one() -> None:
+    """The amount on an instalment row is that month's share, not the
+    whole purchase - Isracard's own help says so. Nothing here does
+    arithmetic about that, and nothing should: the note is the only
+    honest record that the row is part of something larger, so losing it
+    would lose the fact entirely.
+    """
+    template = shipped_templates().get("diners-card")
+    assert template is not None
+    rows, _ = read_fixture("diners_card.xlsx", template)
+    result = normalise(
+        select_data_rows(rows, template),
+        template,
+        account_id=1,
+        account_ref="probe",
+        charge_day=10,
+    )
+    notes = [t.note for t in result.transactions if t.note]
+    assert notes == ["תשלום 2 מתוך 12"]
+
+
+def test_a_two_digit_year_lands_in_this_century() -> None:
+    """`%d/%m/%y`. Python reads 69-99 as 1969-1999 and 00-68 as 2000-2068,
+    which is right for a statement and worth one test, because a
+    statement misread as 1926 sorts to the top of every screen and looks
+    like data corruption rather than a date format."""
+    template = shipped_templates().get("diners-card")
+    assert template is not None
+    assert template.date_format == "%d/%m/%y"
+    rows, _ = read_fixture("diners_card.xlsx", template)
+    result = normalise(
+        select_data_rows(rows, template),
+        template,
+        account_id=1,
+        account_ref="probe",
+        charge_day=10,
+    )
+    assert {t.purchase_date.year for t in result.transactions} == {2026}
+
+
+def test_exactly_one_shipped_template_was_measured_from_a_real_file() -> None:
+    """A count, not a search. If a second template is ever measured this
+    fails and somebody updates the sentence in `banks/__init__.py` that
+    still says all of them are modelled - which is the thing that would
+    otherwise quietly stop being true."""
+    measured = [t.id for t in shipped_templates() if t.notes and "Measured" in t.notes]
+    assert measured == ["cal-card-xlsx"]
 
 
 def test_no_two_templates_claim_the_same_file() -> None:

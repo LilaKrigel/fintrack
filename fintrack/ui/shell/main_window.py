@@ -28,8 +28,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from PySide6.QtCore import QByteArray, QSettings, Qt, Signal
-from PySide6.QtGui import QKeySequence, QResizeEvent, QShortcut
+from PySide6.QtCore import QByteArray, QSettings, QSize, Qt, Signal
+from PySide6.QtGui import QKeySequence, QResizeEvent, QScreen, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -102,6 +102,30 @@ def layout_for(width: int) -> Layout:
         sidebar_collapsed=width <= tokens.SIDEBAR_COLLAPSE_BELOW,
         detail_overlays=width < tokens.DETAIL_OVERLAY_BELOW,
     )
+
+
+def opening_size(screen: QScreen | None) -> QSize:
+    """How big the window opens when there is nothing to put it back to.
+
+    It used to open at `MIN_WINDOW_WIDTH` x `MIN_WINDOW_HEIGHT`, which is a
+    reasonable-looking line of code and was the worst possible choice: the
+    minimum width is also the width at which the sidebar collapses, so the
+    very first window anybody saw had nine unlabelled glyphs down its side
+    and no way to know what they were short of hovering each one. A default
+    is what the application looks like, and the smallest thing it is allowed
+    to be is not that.
+
+    Clamped to whatever screen it is opening on, with room left for a task
+    bar, so the preferred size is a preference rather than a demand. A
+    1366x768 laptop gets a window that fits its screen; the clamp can never
+    go below the minimum, because `setMinimumSize` has already run.
+    """
+    width, height = tokens.DEFAULT_WINDOW_WIDTH, tokens.DEFAULT_WINDOW_HEIGHT
+    if screen is not None:
+        available = screen.availableGeometry()
+        width = min(width, available.width())
+        height = min(height, available.height())
+    return QSize(width, height)
 
 
 # ---------------------------------------------------------------------------
@@ -487,7 +511,7 @@ class MainWindow(QMainWindow):
         if saved:
             self.restoreGeometry(QByteArray(saved))
         else:
-            self.resize(tokens.MIN_WINDOW_WIDTH, tokens.MIN_WINDOW_HEIGHT)
+            self.resize(opening_size(self.screen()))
 
     def closeEvent(self, event: object) -> None:
         self.save_geometry()
@@ -503,4 +527,5 @@ __all__ = [
     "NoGeometry",
     "SettingsGeometry",
     "layout_for",
+    "opening_size",
 ]

@@ -23,6 +23,7 @@ import hashlib
 import threading
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ import pytest
 
 from fintrack.core.models import Account, AccountKind
 from fintrack.core.money import Money
+from fintrack.ingest.banks import shipped_templates
 from fintrack.ingest.dedup import Verdict
 from fintrack.ingest.pipeline import (
     STAGE_DEDUP,
@@ -38,6 +40,7 @@ from fintrack.ingest.pipeline import (
     CommitError,
     ImportCancelledError,
     NoTemplateError,
+    PipelineError,
     UnsupportedFormatError,
 )
 from fintrack.ingest.sniff import FileFormat
@@ -86,6 +89,12 @@ DECOY_TEMPLATE = Template(
     header_signature=("תאריך", "בית עסק", "סכום", "יתרה"),
     institution="Test Bank",
 )
+
+CAL_XLSX_FIXTURE = (
+    Path(__file__).resolve().parents[1] / "fixtures" / "statements" / "cal_card_xlsx.xlsx"
+)
+"""Cal's Excel download, with typed date cells. The one fixture whose shape
+came from a real export rather than from a public description of one."""
 
 PDF_FIXTURE = (
     Path(__file__).resolve().parents[1] / "fixtures" / "statements" / ("pdf_unruled_two_pages.pdf")
@@ -483,6 +492,117 @@ def test_a_pdf_statement_imports_like_any_other_file(
     # The statement opens at 20,000 and closes at 29,933.15; the difference
     # is what the month did, and it is what the ledger has to come to.
     assert repos.transactions.total() == Money.parse("9933.15")
+
+
+def test_a_workbook_of_typed_dates_imports_when_the_template_is_matched(
+    repos: Repositories, card: Account
+) -> None:
+    """The ordering bug this test exists for.
+
+    A spreadsheet cell formatted as a date arrives as a `datetime`, and a
+    reader renders it in the format the template expects so that a typed
+    cell and a text cell take one path through normalisation. But the
+    pipeline has to read the file *before* it can match a template - the
+    header is what matching needs - so on that first read there is no
+    format to render against and every date comes back as ISO. Normalising
+    those against the matched template's `%d/%m/%Y` called all of them
+    unreadable, and a real Cal export imported as nineteen unreadable rows
+    and nothing else.
+
+    Passing a template by hand hid it completely, which is why every test
+    that did so passed. This one matches, like the application does.
+    """
+    assert card.id is not None
+    service = ImportService(repos, shipped_templates())
+
+    preview = service.preview(CAL_XLSX_FIXTURE, account_id=card.id)
+
+    assert preview.template.id == "cal-card-xlsx"
+    assert preview.match is not None and preview.match.score == 1.0
+    assert preview.problems == (), f"unreadable: {[str(x) for x in preview.problems]}"
+    assert [t.purchase_date for t in preview.to_import] == [
+        date(2026, 11, 3),
+        date(2026, 11, 4),
+        date(2026, 11, 5),
+        date(2026, 11, 6),
+    ]
+    assert preview.to_import[0].amount == Money.parse("-14.00")
+
+
+def test_that_file_read_with_a_template_in_hand_always_worked(
+    repos: Repositories, card: Account
+) -> None:
+    """The control. Same file, same template, handed in rather than matched
+    - which is the path the mapping wizard takes, and the path that never
+    showed the bug. If this ever fails the fault is in the reader or the
+    template, not in the pipeline's ordering."""
+    assert card.id is not None
+    service = ImportService(repos, shipped_templates())
+    template = shipped_templates().get("cal-card-xlsx")
+
+    preview = service.preview(CAL_XLSX_FIXTURE, account_id=card.id, template=template)
+
+    assert preview.problems == ()
+    assert len(preview.to_import) == 4
+
+
+def test_the_footer_sentence_under_a_statement_is_not_a_transaction(
+    repos: Repositories, card: Account
+) -> None:
+    """Cal prints a line of advice below the last row. It fills one cell of
+    a seven-column row, so nothing about its shape says it is not a
+    transaction - a row with a blank date is exactly what an unreadable row
+    looks like. The template drops it by marker, before normalisation ever
+    sees it, which is why `rows_read` is four and not six.
+    """
+    assert card.id is not None
+    service = ImportService(repos, shipped_templates())
+
+    preview = service.preview(CAL_XLSX_FIXTURE, account_id=card.id)
+
+    assert preview.rows_read == 4
+    assert preview.problems == ()
+    assert all("אפשר למצוא" not in t.merchant_raw for t in preview.to_import)
+
+
+def test_the_date_a_statement_prints_above_its_header_is_the_one_used(
+    repos: Repositories, card: Account
+) -> None:
+    """Cal gives no charge-date column and states the date once in prose:
+    `עסקאות לחיוב ב-02/12/2026`, three rows up. That sentence beats the
+    account's billing day, which here says the 10th of November - a month
+    out, and wrong in a way nothing in the file could have told the user.
+
+    `dates_are_same_source` stays down, because the file did say when the
+    money moves. It is only up when the date was inferred.
+    """
+    assert card.id is not None
+    service = ImportService(repos, shipped_templates())
+
+    preview = service.preview(CAL_XLSX_FIXTURE, account_id=card.id)
+
+    assert card.charge_day == 10, "the account disagrees with the file, which is the point"
+    assert {t.charge_date for t in preview.to_import} == {date(2026, 12, 2)}
+    assert not any(t.dates_are_same_source for t in preview.to_import)
+
+
+def test_a_charge_date_line_that_will_not_parse_refuses_the_import(
+    repos: Repositories, card: Account
+) -> None:
+    """The loud half of the same feature.
+
+    If the pattern finds a date and the template's format cannot read it,
+    the template is wrong about this file. Falling back to the billing day
+    would give every row a plausible date that is not the one the statement
+    printed - the exact silent wrongness the line was read to avoid - so the
+    import stops and says what it found.
+    """
+    assert card.id is not None
+    service = ImportService(repos, shipped_templates())
+    wrong = replace(shipped_templates().get("cal-card-xlsx"), charge_date_format="%Y-%m-%d")
+
+    with pytest.raises(PipelineError, match="02/12/2026"):
+        service.preview(CAL_XLSX_FIXTURE, account_id=card.id, template=wrong)
 
 
 def test_a_file_that_is_not_a_statement_says_what_it_is(

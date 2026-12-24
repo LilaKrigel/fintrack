@@ -45,6 +45,8 @@ from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import EMPTY_GLYPH, Drillable, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyLabel
 
+ADD_AN_ACCOUNT: Final = "Add an account"
+
 NEVER_CHECKED: Final = "never checked"
 BALANCES: Final = "balances"
 OFF_BY: Final = "off by"
@@ -306,6 +308,10 @@ class AccountsView(QWidget):
 
     drill_through = Signal(object)
     reconcile_requested = Signal(object)
+    add_requested = Signal()
+    """Somebody wants a new account. The shell owns the dialog and the
+    write; this screen only asks, because it has no service and no
+    business deciding what a new account is."""
 
     def __init__(
         self,
@@ -323,6 +329,18 @@ class AccountsView(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.M)
 
+        # Accounts could be added in the onboarding wizard and nowhere
+        # else, so anybody who skipped that step, or opened a second
+        # card later, had no way to add one ever again - on the screen
+        # whose own empty state told them to.
+        head = QHBoxLayout()
+        head.addStretch(1)
+        self.add_button = QPushButton(tr(ADD_AN_ACCOUNT))
+        self.add_button.setProperty("variant", "primary")
+        self.add_button.clicked.connect(self.add_requested.emit)
+        head.addWidget(self.add_button)
+        column.addLayout(head)
+
         self.cards_layout = QVBoxLayout()
         self.cards_layout.setSpacing(tokens.Space.S)
         column.addLayout(self.cards_layout, 1)
@@ -330,7 +348,9 @@ class AccountsView(QWidget):
         self.empty = EmptyState(
             EMPTY_GLYPH,
             tr("No accounts yet. Add one, and import a statement into it."),
+            action=tr(ADD_AN_ACCOUNT),
         )
+        self.empty.triggered.connect(self.add_requested.emit)
         self.empty.setVisible(False)
         column.addWidget(self.empty)
 

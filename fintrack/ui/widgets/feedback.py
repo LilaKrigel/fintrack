@@ -211,6 +211,18 @@ class EmptyState(QWidget):
     def sentence(self) -> str:
         return self._sentence.text()
 
+    def set_sentence(self, sentence: str) -> None:
+        """Say something else here.
+
+        The accessible name goes with it. They were set together at
+        construction and a setter that moved only one of them would
+        leave a screen reader saying what the screen used to say.
+        """
+        if not sentence.strip():
+            raise ValueError("an empty state with no sentence is a blank screen")
+        self._sentence.setText(sentence)
+        self.setAccessibleName(sentence)
+
     @property
     def button(self) -> QPushButton | None:
         return self._button

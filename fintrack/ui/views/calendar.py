@@ -20,10 +20,26 @@ says the balance goes negative, and the `critical` token colours it -
 docs/DESIGN.md section 6, and `critical` is one of the two status colours
 that does not clear contrast on the light surface by itself.
 
-**The running balance is cash, on the charge date.** A card purchase is
-not cash leaving an account; the monthly debit that is cash leaving is a
-row S30 has not created yet, so a card's charge day is not on this grid.
-That is recorded as an open gap rather than faked.
+**Two calendars, and a switch between them.** "When it leaves my
+account" is a cash-flow calendar: the accounts that hold cash, each row
+on the day the money goes, under a balance carried forward. "When I
+bought it" is a spending calendar: every account including cards, each
+row on the day of the purchase, each day showing its own total and no
+balance carried between days.
+
+The second one exists because the first was useless to the person it was
+built for. Their only account is a credit card, so the cash calendar had
+nothing to draw - correctly, because a card purchase is not cash leaving
+an account - and a screen that is right and blank still does not answer
+the question somebody opened it with. The monthly debit that *is* cash
+leaving is a row S30 has not created yet, which is why the cash basis
+cannot show a card's charge day either. That remains an open gap rather
+than something faked.
+
+**The balance is only drawn on the basis that has one.** On the spending
+basis a day shows what was spent that day, not a running total, and no
+day is flagged as going negative. Carrying a balance across purchase
+dates would be arithmetic about money that has not moved.
 """
 
 from __future__ import annotations
@@ -33,6 +49,7 @@ from typing import Final
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -44,11 +61,14 @@ from PySide6.QtWidgets import (
 
 from fintrack.core.dates import Period, add_months
 from fintrack.core.money import Money
-from fintrack.storage.repositories import Repositories
+from fintrack.storage.repositories import DateBasis, Repositories
 from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.views.figures import (
+    CASH_BASIS,
+    SPENDING_BASIS,
     Day,
+    DayItem,
     Drill,
     calendar_days,
     human_day,
@@ -56,10 +76,20 @@ from fintrack.ui.views.figures import (
     weeks_of,
 )
 from fintrack.ui.views.overview import Drillable, clear_layout
-from fintrack.ui.widgets import EmptyState, MoneyLabel
+from fintrack.ui.widgets import Eliding, EmptyState, MoneyLabel
+from fintrack.ui.widgets.scroller import scrolling
 
 THIS_MONTH: Final = "What is due this month"
+THIS_MONTH_SPENT: Final = "What you bought this month"
 NOTHING_DUE: Final = "Nothing is dated in this month."
+NOTHING_BOUGHT: Final = "Nothing was bought in this month."
+
+WHEN_BOUGHT: Final = "When I bought it"
+WHEN_CHARGED: Final = "When it leaves my account"
+BASIS_CHOICE: Final = "Which date to show each item on"
+
+CLOSING_BALANCE: Final = "Balance at the end of the month"
+MONTH_TOTAL: Final = "Spent this month"
 GOES_NEGATIVE: Final = "goes negative"
 PREVIOUS: Final = "Previous month"
 NEXT: Final = "Next month"
@@ -101,16 +131,35 @@ class DayCell(Drillable):
         head.addWidget(self.flag)
         box.addLayout(head)
 
-        self.balance = MoneyLabel(day.closing, show_direction=False)
+        # On the cash basis this is the balance after the day. On the
+        # spending basis there is no balance to show - nothing has left
+        # an account yet - so it is what was spent, and a day with
+        # nothing on it shows nothing rather than a row of zeroes down
+        # the month.
+        self.balance = MoneyLabel(
+            day.closing if day.tracks_balance else day.movement, show_direction=False
+        )
         self.balance.setProperty("role", "caption")
         if day.goes_negative:
             self.balance.setProperty("state", "critical")
+        self.balance.setVisible(day.tracks_balance or day.has_items)
         box.addWidget(self.balance)
 
         for item in day.items[:ITEMS_PER_CELL]:
-            line = QLabel(f"{item.name} {item.amount.format()}")
-            line.setProperty("role", "caption")
-            box.addWidget(line)
+            # Two widgets in a row, not one string.
+            #
+            # This was `QLabel(f"{name} {amount.format()}")`, and it was
+            # wrong twice over. A bare label does not isolate the amount,
+            # so in a right-to-left cell the minus sign floated to the
+            # far side and a purchase read as `312.40-`. And a label
+            # given less width than its text does not elide, it cuts -
+            # on the visual left in Hebrew, which is where the number
+            # is. Long merchant names lost their amounts entirely.
+            #
+            # `MoneyLabel` carries the isolation and keeps its own
+            # width; `Eliding` gives way instead, because of the two the
+            # amount is the one that must survive.
+            box.addLayout(self._item_row(item))
         extra = len(day.items) - ITEMS_PER_CELL
         if extra > 0:
             more = QLabel(tr(MORE_ITEMS).format(count=extra))
@@ -132,11 +181,29 @@ class DayCell(Drillable):
         """Marked as a day the balance goes negative."""
         return bool(self.flag.text())
 
+    def _item_row(self, item: DayItem) -> QHBoxLayout:
+        """One line in a cell: what it was, and what it cost."""
+        line = QHBoxLayout()
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(tokens.Space.XS)
+
+        name = Eliding(item.name)
+        name.setProperty("role", "caption")
+        line.addWidget(name, 1)
+
+        amount = MoneyLabel(item.amount, show_direction=False)
+        amount.setProperty("role", "caption")
+        line.addWidget(amount, 0)
+        return line
+
     def _spoken(self, *, is_today: bool) -> str:
         parts = [human_day(self._day.on)]
         if is_today:
             parts.append(tr(TODAY).lower())
-        parts.append(f"balance {self._day.closing.format()}")
+        if self._day.tracks_balance:
+            parts.append(f"balance {self._day.closing.format()}")
+        elif self._day.has_items:
+            parts.append(f"spent {self._day.movement.format()}")
         if self._day.goes_negative:
             parts.append(tr(GOES_NEGATIVE))
         if self._day.items:
@@ -157,6 +224,7 @@ class CalendarView(QWidget):
         *,
         today: date | None = None,
         month: date | None = None,
+        basis: DateBasis = SPENDING_BASIS,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -164,6 +232,7 @@ class CalendarView(QWidget):
         self._today = today if today is not None else date.today()
         start = month if month is not None else self._today
         self._period = Period.containing(start, "month")
+        self._basis: DateBasis = basis
         self._days: list[Day] = []
 
         column = QVBoxLayout(self)
@@ -202,6 +271,34 @@ class CalendarView(QWidget):
         line.addWidget(self.next)
         line.addStretch(1)
 
+        # Two checkable buttons in an exclusive group rather than a combo
+        # box. There are two choices, both worth reading at a glance, and
+        # a combo box hides the one you are not on behind a click.
+        self.basis_choice = QButtonGroup(self)
+        self.basis_choice.setExclusive(True)
+        # `tr` on the constants here rather than on `label` below: the
+        # audit in `test_rtl.py` reads the call site, and a constant that
+        # reaches `tr` through a loop variable is one it cannot follow -
+        # which is the same blind spot S54 found with table constants.
+        for index, (label, which) in enumerate(
+            ((tr(WHEN_BOUGHT), SPENDING_BASIS), (tr(WHEN_CHARGED), CASH_BASIS))
+        ):
+            button = QPushButton(label)
+            button.setCheckable(True)
+            button.setProperty("variant", "quiet")
+            button.setChecked(which == self._basis)
+            self.basis_choice.addButton(button, index)
+            line.addWidget(button)
+        self.basis_choice.idClicked.connect(
+            lambda index: self.set_basis(SPENDING_BASIS if index == 0 else CASH_BASIS)
+        )
+        line.addSpacing(tokens.Space.M)
+
+        # What the figure beside the month is changes with the basis, so
+        # it is named rather than left as a bare number to be guessed at.
+        self.closing_name = QLabel()
+        self.closing_name.setProperty("role", "caption")
+        line.addWidget(self.closing_name)
         self.closing = MoneyLabel(Money.zero(), show_direction=False)
         line.addWidget(self.closing)
         return line
@@ -220,20 +317,33 @@ class CalendarView(QWidget):
         return card
 
     def _build_sidebar(self) -> QWidget:
+        """The month's items, in a panel that scrolls.
+
+        A busy month is a long list - a single Israeli card statement is
+        twenty rows debited on one day - and this panel is as tall as the
+        grid beside it and no taller. Without somewhere to scroll, Qt
+        shares the height out among the rows and takes each one below its
+        own minimum rather than clipping the column: nineteen rows in a
+        panel with room for twelve became nineteen empty rounded
+        rectangles, every label squeezed to nothing. That is what a
+        screenshot of the running application showed, and it is the same
+        failure the Overview and the Settings screen had.
+        """
         card = QFrame()
         card.setProperty("role", "card")
         box = QVBoxLayout(card)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(tokens.Space.S)
 
-        title = QLabel(tr(THIS_MONTH))
-        title.setProperty("role", "h2")
-        box.addWidget(title)
+        self.sidebar_title = QLabel()
+        self.sidebar_title.setProperty("role", "h2")
+        box.addWidget(self.sidebar_title)
 
-        self.sidebar_rows = QVBoxLayout()
+        listed = QWidget()
+        self.sidebar_rows = QVBoxLayout(listed)
+        self.sidebar_rows.setContentsMargins(0, 0, 0, 0)
         self.sidebar_rows.setSpacing(tokens.Space.XS)
-        box.addLayout(self.sidebar_rows)
-        box.addStretch(1)
+        box.addWidget(scrolling(listed, name=tr(THIS_MONTH)), 1)
 
         self.sidebar_empty = EmptyState(EMPTY_GLYPH, tr(NOTHING_DUE))
         box.addWidget(self.sidebar_empty)
@@ -242,11 +352,40 @@ class CalendarView(QWidget):
     # -- filling it in -----------------------------------------------------
 
     def refresh(self) -> None:
-        self._days = calendar_days(self._repos, self._period)
+        self._days = calendar_days(self._repos, self._period, basis=self._basis)
         self.title.setText(str(self._period))
-        self.closing.set_amount(self._days[-1].closing if self._days else Money.zero())
+
+        if self._basis == CASH_BASIS:
+            # The balance after the last day of the month.
+            figure = self._days[-1].closing if self._days else Money.zero()
+            self.closing_name.setText(tr(CLOSING_BALANCE))
+            self.sidebar_title.setText(tr(THIS_MONTH))
+            self.sidebar_empty.set_sentence(tr(NOTHING_DUE))
+        else:
+            # Not the last day's closing: on this basis no balance is
+            # carried, so the month's figure is the sum of its days.
+            figure = sum((day.movement for day in self._days), Money.zero())
+            self.closing_name.setText(tr(MONTH_TOTAL))
+            self.sidebar_title.setText(tr(THIS_MONTH_SPENT))
+            self.sidebar_empty.set_sentence(tr(NOTHING_BOUGHT))
+        self.closing.set_amount(figure)
+
         self._fill_grid()
         self._fill_sidebar()
+
+    @property
+    def basis(self) -> DateBasis:
+        """Which date each item is placed on."""
+        return self._basis
+
+    def set_basis(self, basis: DateBasis) -> None:
+        """Switch between the spending calendar and the cash calendar."""
+        if basis == self._basis:
+            return
+        self._basis = basis
+        for index, button in enumerate(self.basis_choice.buttons()):
+            button.setChecked((basis == SPENDING_BASIS) == (index == 0))
+        self.refresh()
 
     def _fill_grid(self) -> None:
         for index in reversed(range(self.grid.count())):
@@ -282,13 +421,17 @@ class CalendarView(QWidget):
                 when = QLabel(human_day(day.on))
                 when.setProperty("role", "caption")
                 line.addWidget(when)
-                name = QLabel(item.name)
+                name = Eliding(item.name)
                 name.setProperty("role", "body")
                 line.addWidget(name, 1)
                 line.addWidget(MoneyLabel(item.amount))
                 row.activated.connect(self.drill_through.emit)
                 self.sidebar_rows.addWidget(row)
                 self.items.append(row)
+        # After the rows, every time: `clear_layout` takes the previous
+        # one out with them. Without it a short list is stretched down
+        # the panel instead of sitting at the top of it.
+        self.sidebar_rows.addStretch(1)
         self.sidebar_empty.setVisible(not self.items)
 
     # -- moving about ------------------------------------------------------

@@ -56,6 +56,15 @@ from fintrack.storage.audit import AuditLog
 
 DateBasis = Literal["charge", "purchase"]
 
+NOTHING: Final = "0 = 1"
+"""A WHERE clause that matches no row.
+
+What "I want rows from these accounts, and the list of accounts is empty"
+has to compile to. SQLite has no `IN ()`, and leaving the clause out
+altogether is how an empty selection came to mean every row in the
+database - see `TransactionFilter`.
+"""
+
 
 class SortBy(StrEnum):
     DATE = "date"
@@ -106,6 +115,21 @@ class TransactionFilter:
     `date_basis` is the setting Israeli users need constantly: "what did I
     spend in November" is answered by purchase date, "what leaves my account in
     November" by charge date, and they are different questions.
+
+    **`None` and `()` are different answers.** On each of the four id
+    fields, `None` means "do not restrict by this" and an empty tuple means
+    "restrict to nothing". They used to be the same thing, because
+    `if self.account_ids:` is false for both - so a caller that worked out
+    *which* accounts it wanted, and found none, was handed every row in the
+    database. `figures.cash_account_ids` returns an empty tuple for a
+    person whose only account is a credit card, and the calendar, the
+    end-of-month projection and the Overview's "coming up" list all passed
+    it straight in: every card purchase was drawn as cash leaving a current
+    account the person does not have.
+
+    The direction of the mistake is what makes it worth this paragraph. An
+    empty selection falling back to "everything" is a filter that shows
+    more than it was asked for, and nothing on screen says so.
     """
 
     account_ids: tuple[int, ...] | None = None
@@ -128,22 +152,39 @@ class TransactionFilter:
         params: list[Any] = []
 
         def in_clause(column: str, values: tuple[int, ...]) -> None:
+            if not values:
+                # `IN ()` is not valid SQL, so an empty selection is said
+                # outright. Returning no clause at all is what used to
+                # happen, and that is the one answer it must not be.
+                clauses.append(NOTHING)
+                return
             clauses.append(f"{column} IN ({','.join('?' * len(values))})")
             params.extend(values)
 
-        if self.account_ids:
+        if self.account_ids is not None:
             in_clause("t.account_id", self.account_ids)
-        if self.category_ids:
+        if self.category_ids is not None:
             in_clause("t.category_id", self.category_ids)
-        if self.merchant_ids:
+        if self.merchant_ids is not None:
             in_clause("t.merchant_id", self.merchant_ids)
-        if self.tag_ids:
-            placeholders = ",".join("?" * len(self.tag_ids))
-            clauses.append(
-                "t.id IN (SELECT transaction_id FROM transaction_tag "
-                f"WHERE tag_id IN ({placeholders}))"
-            )
-            params.extend(self.tag_ids)
+        if self.tag_ids is not None:
+            if not self.tag_ids:
+                # Kept although a mutation cannot tell it from the
+                # `else` below. SQLite permits an empty `IN ()` - most
+                # engines do not - so the subquery would also find
+                # nothing and the answer would come out the same by
+                # accident of one dialect's tolerance. Deleting this
+                # would leave the rule "an empty selection selects
+                # nothing" resting on that tolerance, and would send a
+                # pointless subquery for a result already known.
+                clauses.append(NOTHING)
+            else:
+                placeholders = ",".join("?" * len(self.tag_ids))
+                clauses.append(
+                    "t.id IN (SELECT transaction_id FROM transaction_tag "
+                    f"WHERE tag_id IN ({placeholders}))"
+                )
+                params.extend(self.tag_ids)
 
         if self.period is not None:
             column = "t.charge_date" if self.date_basis == "charge" else "t.purchase_date"

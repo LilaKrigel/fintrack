@@ -16,7 +16,10 @@ rather than relying on this paragraph.
 
 The column layouts are modelled on what these institutions export, from
 public descriptions rather than from files in hand. They are a starting point
-that real exports will correct, and each template says so in its notes.
+that real exports will correct, and each template says so in its notes. One
+exception: `cal_card_xlsx.xlsx` has the shape of a real Cal download, because
+that is the export that corrected it. Its *data* is invented like everything
+else here.
 """
 
 from __future__ import annotations
@@ -35,6 +38,17 @@ PURCHASES = (
 )
 
 INCOME = ("08/11/2026", "משכורת", "12500.00")
+
+
+def stacked(*lines: str) -> str:
+    """A header cell written on two lines, which Cal's export does.
+
+    Spelled as a join rather than as `"\n"` inside the Hebrew, because a
+    string mixing an escape with Hebrew letters is what ruff's ambiguous-
+    character check is for and silencing it five times would be worse than
+    saying what the newline is doing.
+    """
+    return "\n".join(lines)
 
 
 def write(name: str, text: str, encoding: str) -> Path:
@@ -169,6 +183,51 @@ def build_cal() -> Path:
     return write("cal_card.csv", "\n".join(lines) + "\n", "utf-8-sig")
 
 
+def build_cal_xlsx() -> Path:
+    """Cal's Excel download, and the one fixture whose shape was measured.
+
+    Three things in it are here because the real export has them and nothing
+    else in this directory did. The dates are *typed* date cells rather than
+    text, which is what a spreadsheet gives you when the column was formatted
+    as a date - and the reason the pipeline has to read a workbook again once
+    it knows which template it is reading. The header cells carry embedded
+    newlines. And three rows sit above the header, the third of them stating
+    the charge date as prose, which is the only place this file says it.
+
+    The data is invented like every other fixture here; only the shape came
+    from a real file.
+    """
+    from datetime import datetime
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "פירוט עסקאות"
+    sheet.append(["פירוט עסקאות לכרטיס ויזה המסתיים ב-0000"])
+    sheet.append([])
+    sheet.append(["עסקאות לחיוב ב-02/12/2026: 579.85 ₪"])
+    sheet.append(
+        [
+            stacked("תאריך", "עסקה"),
+            "שם בית עסק",
+            stacked("סכום", "עסקה"),
+            stacked("סכום", "חיוב"),
+            stacked("סוג", "עסקה"),
+            "ענף",
+            "הערות",
+        ]
+    )
+    for day, merchant, amount in PURCHASES:
+        when = datetime.strptime(day, "%d/%m/%Y")
+        sheet.append([when, merchant, float(amount), float(amount), "רגילה", "כללי", None])
+    sheet.append([])
+    sheet.append(["את המידע המלא על כל עסקה אפשר למצוא באתר ובאפליקציית כאל."])
+    path = HERE / "cal_card_xlsx.xlsx"
+    book.save(path)
+    return path
+
+
 def build_max() -> Path:
     """An .xlsx with the foreign-currency columns filled on one row."""
     from openpyxl import Workbook
@@ -206,6 +265,139 @@ def build_amex() -> Path:
     return write("amex_card.csv", "\n".join(lines) + "\n", "utf-8")
 
 
+# ---------------------------------------------------------------------------
+# The conventions that differ between issuers
+# ---------------------------------------------------------------------------
+#
+# The nine fixtures above all say the same thing in nine shapes. These three
+# say it in the three ways issuers *disagree* about, which is where an
+# importer actually breaks:
+#
+#   * which sign a purchase carries,
+#   * whether direction is a sign at all or a word in another column,
+#   * and what a row that is not a plain purchase looks like.
+#
+# None of them is a new institution so much as a new convention that needed
+# somewhere to live. See `fintrack/ingest/banks/__init__.py` for the table.
+
+REFUND = ("07/11/2026", "זיכוי - רמי לוי שיווק השקמה", "38.60")
+"""A return. Money going the other way, which on a card statement is the
+one row whose sign is not the file's usual sign - so it is the row that
+tells you whether an importer read the convention or guessed it."""
+
+INSTALMENT_NOTE = "תשלום 2 מתוך 12"
+"""What an issuer writes beside a row paid over months. The amount beside
+it is that month's share, not the whole purchase - Isracard's own help
+says so - which is why it belongs in the note and not in the arithmetic."""
+
+
+def build_fibi() -> Path:
+    """A current account whose direction is a word, not a sign.
+
+    `SignConvention.TYPE_COLUMN`: one unsigned amount column plus a column
+    saying חובה or זכות. The convention has been in `templates.py` since
+    S09 with nothing shipped that uses it, so until now the only thing
+    testing that branch was a unit test of the parser rather than a file.
+
+    **UTF-8 with a byte-order mark, where the real thing is Windows-1255.**
+    The one fixture here that is deliberately not the real bytes. Written
+    as cp1255 first, which is what Israeli bank exports actually use, and
+    changed because double-clicking it opened in Excel as `úàøéê` - Excel
+    guesses the encoding from the system locale and guesses 1252 outside
+    Israel. A fixture nobody can open is a fixture nobody checks, and the
+    cp1255 path is already carried by `discount_current.csv`, so nothing
+    is lost by making this one legible. The encoding and the sign
+    convention are independent; this file is here for the convention.
+    """
+    header = ["תאריך", "תיאור הפעולה", "אסמכתא", "סוג תנועה", "סכום", "יתרה"]
+    lines = [",".join(header)]
+    balance = 20000.0
+    for day, merchant, amount in PURCHASES:
+        balance -= float(amount)
+        lines.append(",".join([day, merchant, "0000", "חובה", amount, f"{balance:.2f}"]))
+    balance += float(REFUND[2])
+    lines.append(",".join([REFUND[0], REFUND[1], "0000", "זכות", REFUND[2], f"{balance:.2f}"]))
+    balance += float(INCOME[2])
+    lines.append(",".join([INCOME[0], INCOME[1], "0000", "זכות", INCOME[2], f"{balance:.2f}"]))
+    return write("fibi_current.csv", "\n".join(lines) + "\n", "utf-8-sig")
+
+
+def build_onezero() -> Path:
+    """English headers, ISO dates, and a purchase written negative.
+
+    The opposite convention to every card file here. A digital bank
+    exports what its ledger holds rather than what a billing statement
+    prints, so money out is already negative and no sign needs flipping -
+    `expense_is_negative` is true, and it is true nowhere else in this
+    directory. A template that assumed the card convention would import
+    this file with every amount upside down, and every figure in the
+    application would still add up. That is the failure this fixture is
+    here to make loud.
+    """
+    header = ["Date", "Description", "Amount", "Currency", "Balance"]
+    lines = [",".join(header)]
+    balance = 20000.0
+    for day, merchant, amount in PURCHASES:
+        iso = "-".join(reversed(day.split("/")))
+        balance -= float(amount)
+        lines.append(",".join([iso, merchant, f"-{amount}", "ILS", f"{balance:.2f}"]))
+    iso = "-".join(reversed(REFUND[0].split("/")))
+    balance += float(REFUND[2])
+    lines.append(",".join([iso, REFUND[1], REFUND[2], "ILS", f"{balance:.2f}"]))
+    iso = "-".join(reversed(INCOME[0].split("/")))
+    balance += float(INCOME[2])
+    lines.append(",".join([iso, INCOME[1], INCOME[2], "ILS", f"{balance:.2f}"]))
+    return write("onezero_current.csv", "\n".join(lines) + "\n", "utf-8-sig")
+
+
+def short_year(day: str) -> str:
+    """03/11/2026 -> 03/11/26. Some exports print the century, some do not."""
+    return day[:6] + day[-2:]
+
+
+def build_diners() -> Path:
+    """A card file with a two-digit year, an instalment and a refund.
+
+    Cal issues Diners in Israel, so the layout is Cal's. What it adds is
+    the two rows a card statement has that a tidy fixture never does: a
+    purchase being paid over twelve months, where the amount shown is one
+    month's share, and a return, where the sign is the other way round
+    from every other row in the file.
+    """
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "פירוט עסקאות"
+    sheet.append(["דיינרס קלאב - פירוט חיובים"])
+    sheet.append(["כרטיס המסתיים ב-0000"])
+    # Deliberately not Cal's wording, cell for cell. The two layouts are
+    # near-identical in the wild, and a signature that is a subset of
+    # another template's makes both score 1.0 on the same file: the margin
+    # rule then refuses to choose and the import fails with "no template
+    # clearly fits". That is what happened to the one measured file in
+    # this project when this template was first written. Two cells of
+    # difference is what keeps them apart.
+    sheet.append(["תאריך רכישה", "שם בית העסק", "סכום עסקה", "סכום חיוב", "סוג עסקה", "הערות"])
+    for index, (day, merchant, amount) in enumerate(PURCHASES):
+        instalment = index == 2
+        sheet.append(
+            [
+                short_year(day),
+                merchant,
+                amount,
+                amount,
+                "תשלומים" if instalment else "רגילה",
+                INSTALMENT_NOTE if instalment else "",
+            ]
+        )
+    sheet.append([short_year(REFUND[0]), REFUND[1], f"-{REFUND[2]}", f"-{REFUND[2]}", "זיכוי", ""])
+    sheet.append(["", "סך חיוב", "", "541.25", "", ""])
+    path = HERE / "diners_card.xlsx"
+    book.save(path)
+    return path
+
+
 BUILDERS = (
     build_leumi,
     build_hapoalim,
@@ -213,8 +405,12 @@ BUILDERS = (
     build_mizrahi,
     build_isracard,
     build_cal,
+    build_cal_xlsx,
     build_max,
     build_amex,
+    build_fibi,
+    build_onezero,
+    build_diners,
 )
 
 

@@ -22,6 +22,7 @@ merged, split across two rows, or absent still has columns in an order.
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -175,6 +176,24 @@ class Template:
     """Only when the charge-date column is written differently from the
     purchase-date column, which does happen."""
 
+    charge_date_line: str | None = None
+    """A regular expression, with exactly one group, that finds the charge
+    date in the block of text above the header.
+
+    A card statement often has no charge-date column at all and states the
+    date once instead, in a sentence: Cal writes
+    `עסקאות לחיוב ב-02/01/2027: 5,276.53 ₪` three rows above its header and
+    never mentions it again. Without this, every row's charge date has to be
+    worked out from the account's billing day - which is a model of a cycle,
+    and models are wrong at the edges: four purchases on a real Cal statement
+    landed a month early that way, while the file had said the answer all
+    along.
+
+    The pattern is matched against the row's cells joined with spaces and
+    passed through `normalise_header`, so it sees lower case, collapsed
+    whitespace and no bidi marks. The group is parsed with
+    `charge_date_format` if there is one and `date_format` otherwise."""
+
     decimal_sep: str = "."
     thousands_sep: str = ","
     sign: SignConvention = SignConvention.SIGNED
@@ -218,6 +237,7 @@ class Template:
             )
         if self.charge_date_format is not None and "%" not in self.charge_date_format:
             raise TemplateError(f"charge_date_format {self.charge_date_format!r} is not a pattern")
+        self._check_charge_date_line()
         if self.decimal_sep == self.thousands_sep:
             raise TemplateError("the decimal and thousands separators must differ")
         if len(self.currency) != 3 or not self.currency.isalpha():
@@ -228,6 +248,27 @@ class Template:
             raise TemplateError("header_row is zero-based and cannot be negative")
 
         self._check_sign_columns()
+
+    def _check_charge_date_line(self) -> None:
+        """One group, and a pattern that compiles.
+
+        Checked here rather than where it is used, because a template with a
+        broken pattern in it is broken whether or not anyone imports a file
+        today, and the error wants to name the template rather than a row.
+        """
+        if self.charge_date_line is None:
+            return
+        try:
+            compiled = re.compile(self.charge_date_line)
+        except re.error as exc:
+            raise TemplateError(
+                f"charge_date_line {self.charge_date_line!r} is not a regular expression: {exc}"
+            ) from exc
+        if compiled.groups != 1:
+            raise TemplateError(
+                f"charge_date_line {self.charge_date_line!r} has {compiled.groups} groups; "
+                "it needs exactly one, around the date itself"
+            )
 
     def _check_sign_columns(self) -> None:
         """A sign convention that names no columns cannot resolve a sign."""
@@ -266,6 +307,7 @@ class Template:
             "columns": {k: v for k, v in self.columns.as_dict().items() if v is not None},
             "date_format": self.date_format,
             "charge_date_format": self.charge_date_format,
+            "charge_date_line": self.charge_date_line,
             "decimal_sep": self.decimal_sep,
             "thousands_sep": self.thousands_sep,
             "sign": str(self.sign),

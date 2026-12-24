@@ -2,11 +2,38 @@
 
 **Invented data only. Never commit a real statement.**
 
-Eight files, one per institution FinTrack ships a template for, each in the
-format that institution actually serves — including two HTML tables named
-`.xls`, Hebrew in Windows-1255, and a byte-order mark where one issuer puts
-one. They are what `tests/unit/test_bank_templates.py` reads. The PDF reader
-has five more of its own, further down.
+Twelve files, one per template FinTrack ships, each in the format that
+institution actually serves — including two HTML tables named `.xls`,
+Hebrew in Windows-1255, and a byte-order mark where one issuer puts one.
+They are what `tests/unit/test_bank_templates.py` reads. The PDF reader has
+five more of its own, further down.
+
+Nine of them say the same four purchases in nine shapes. The last three
+exist for the things issuers *disagree* about, which is where an importer
+actually breaks:
+
+| file                   | the convention it is here for                     |
+|------------------------|---------------------------------------------------|
+| `fibi_current.csv`     | direction is a word (`חובה`/`זכות`) in its own    |
+|                        | column, not a sign — `SignConvention.TYPE_COLUMN`, |
+|                        | which nothing shipped used before                  |
+| `onezero_current.csv`  | a purchase written **−100**. A bank exports a      |
+|                        | ledger, so money out is already negative; a card   |
+|                        | statement is a bill, so the same purchase is       |
+|                        | **+100**. Read one as the other and every amount   |
+|                        | inverts while every total still balances           |
+| `diners_card.xlsx`     | a two-digit year, an instalment (the amount is     |
+|                        | that month's share), a refund (the sign runs the   |
+|                        | other way), and a total row that is not a          |
+|                        | transaction                                        |
+
+`fibi_current.csv` is the one file here that is deliberately *not* the real
+bytes: it is UTF-8 with a byte-order mark where the real export is
+Windows-1255, because double-clicking a cp1255 file opens it in Excel as
+`úàøéê` outside a Hebrew system locale, and a fixture nobody can open is a
+fixture nobody checks. `discount_current.csv` still carries the cp1255 path.
+To read that one, use Excel's **Data → From Text/CSV** and set the origin to
+*Hebrew (Windows) — 1255*.
 
 ## Where they come from
 

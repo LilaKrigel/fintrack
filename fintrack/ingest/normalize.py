@@ -9,9 +9,10 @@ be quietly wrong rather than loudly broken:
 2. **The sign** is resolved to one signed amount. Negative is money leaving
    the account, everywhere past this module - banks express that three
    different ways and none of them survives into the ledger.
-3. **The charge date** is derived from the billing day when the file gives
-   only one date, because an Israeli card purchase and its debit are different
-   events in different months.
+3. **The charge date** comes from the file when the file says it - a column
+   per row, or one sentence above the header - and is derived from the
+   billing day only when it does not, because an Israeli card purchase and
+   its debit are different events in different months.
 4. **A foreign purchase keeps both numbers.** The shekel figure the card
    actually billed is the amount; the original currency and sum are kept
    beside it, because the exchange rate is information the user paid for.
@@ -24,7 +25,8 @@ work at all.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Final
@@ -33,7 +35,7 @@ from fintrack.core.dates import DateError, israeli_billing_cycle, parse_date
 from fintrack.core.identity import identity_hash
 from fintrack.core.models import Transaction
 from fintrack.core.money import Money
-from fintrack.ingest.readers.base import RawRow
+from fintrack.ingest.readers.base import HEADER_SEARCH_DEPTH, RawRow
 from fintrack.ingest.templates import SignConvention, Template, normalise_header
 
 _CURRENCY_SYMBOLS: Final[dict[str, str]] = {
@@ -118,6 +120,48 @@ class NormalisationResult:
 # ---------------------------------------------------------------------------
 
 
+def find_stated_charge_date(rows: Sequence[RawRow], template: Template) -> date | None:
+    """The one charge date a statement prints above its header, if it does.
+
+    Cal's Excel download says `עסקאות לחיוב ב-02/01/2027` in the title block
+    and gives no charge-date column at all. That sentence is the file's own
+    answer to a question this module would otherwise have to model, so it is
+    worth the few lines it takes to read.
+
+    Only the rows above the header are searched. Below it every row holds a
+    date, and a pattern loose enough to find a sentence would find one of
+    those instead; the title block is where a statement talks about itself.
+
+    A pattern that matches but whose date will not parse raises. That is the
+    "template that cannot work at all" case from this module's docstring: the
+    alternative is to fall back to the billing day and give every row of the
+    file a date that is quietly wrong, which is the failure this whole
+    function exists to prevent.
+    """
+    if template.charge_date_line is None:
+        return None
+
+    limit = template.header_row if template.header_row is not None else HEADER_SEARCH_DEPTH
+    pattern = re.compile(template.charge_date_line)
+    fmt = template.charge_date_format or template.date_format
+
+    for row in rows[:limit]:
+        found = pattern.search(normalise_header(" ".join(row.cells)))
+        if found is None:
+            continue
+        text = found.group(1)
+        try:
+            return parse_date(text, fmt)
+        except DateError as exc:
+            raise NormalisationError(
+                f"the statement says it is charged on {text!r}, which is not "
+                f"a date in the format {fmt!r} this template expects",
+                column="charge_date_line",
+                raw=text,
+            ) from exc
+    return None
+
+
 def normalise(
     rows: Iterable[RawRow],
     template: Template,
@@ -126,6 +170,7 @@ def normalise(
     account_ref: str | None = None,
     charge_day: int | None = None,
     cutoff_days: int = 0,
+    stated_charge_date: date | None = None,
     import_id: int | None = None,
 ) -> NormalisationResult:
     """Turn every readable row into a transaction and describe the rest.
@@ -134,6 +179,10 @@ def normalise(
     carrying one date per row produce a correct charge date. Without it, a
     single-date file sets both dates to the one it has, which is honest but
     less useful - and `dates_are_same_source` records that either way.
+
+    `stated_charge_date` is the date the file printed above its header, from
+    `find_stated_charge_date`. It beats the billing day, because a statement
+    saying when it is charged is a fact and a billing cycle is a model.
 
     `account_ref` is what the identity hash is computed against. It defaults
     to the account id, which is right for a single database; passing a stable
@@ -156,6 +205,7 @@ def normalise(
                 account_ref=reference,
                 charge_day=charge_day,
                 cutoff_days=cutoff_days,
+                stated_charge_date=stated_charge_date,
                 import_id=import_id,
             )
         except _SkipRow as skip:
@@ -182,6 +232,7 @@ def normalise_row(
     account_ref: str | None = None,
     charge_day: int | None = None,
     cutoff_days: int = 0,
+    stated_charge_date: date | None = None,
     import_id: int | None = None,
 ) -> Transaction:
     """One row, raising on anything wrong. Convenient in tests; `normalise`
@@ -193,6 +244,7 @@ def normalise_row(
         account_ref=account_ref if account_ref is not None else str(account_id),
         charge_day=charge_day,
         cutoff_days=cutoff_days,
+        stated_charge_date=stated_charge_date,
         import_id=import_id,
     )
     return transaction
@@ -206,6 +258,7 @@ def _normalise_one(
     account_ref: str,
     charge_day: int | None,
     cutoff_days: int,
+    stated_charge_date: date | None,
     import_id: int | None,
 ) -> tuple[Transaction, list[RowProblem]]:
     if row.is_blank:
@@ -223,7 +276,11 @@ def _normalise_one(
         raise NormalisationError("no description", column="merchant")
 
     purchase, charge, same_source = _resolve_dates(
-        row, template, charge_day=charge_day, cutoff_days=cutoff_days
+        row,
+        template,
+        charge_day=charge_day,
+        cutoff_days=cutoff_days,
+        stated_charge_date=stated_charge_date,
     )
     amount = _resolve_amount(row, template)
     original_amount, original_currency, warnings = _resolve_original(row, template, amount)
@@ -264,13 +321,20 @@ def _resolve_dates(
     *,
     charge_day: int | None,
     cutoff_days: int,
+    stated_charge_date: date | None = None,
 ) -> tuple[date, date, bool]:
     """Both dates, and whether the file actually distinguished them.
 
+    Three places a charge date can come from, in this order, and the order is
+    the whole point: the row's own column, the sentence the statement printed
+    above its header, and - only when the file said nothing either way - the
+    account's billing day. A file that states the answer is never overruled
+    by a model of it.
+
     `dates_are_same_source` means the file carried one date, not that the two
-    dates are equal. A card file giving only a purchase date still gets a
-    derived charge date a month later, and the flag records that the second
-    date is inferred rather than stated - which a report needs to know before
+    dates are equal. It is False for both of the first two, because in both
+    the file said when the money moves; it is True only for the derived case,
+    where the second date is inferred - which a report needs to know before
     it claims precision it does not have.
     """
     purchase_text = row.cell(template.columns.purchase_date)
@@ -294,6 +358,9 @@ def _resolve_dates(
             raise NormalisationError(
                 f"unreadable as {fmt}: {exc}", column="charge_date", raw=charge_text
             ) from exc
+
+    if stated_charge_date is not None:
+        return purchase, stated_charge_date, False
 
     if charge_day is not None:
         cycle = israeli_billing_cycle(purchase, charge_day, cutoff_days=cutoff_days)

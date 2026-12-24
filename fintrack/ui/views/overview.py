@@ -68,6 +68,9 @@ from fintrack.ui.views.figures import (
     net_worth_months,
 )
 from fintrack.ui.widgets import EmptyState, MoneyLabel, ProgressMeter, StatTile
+from fintrack.ui.widgets.scroller import scrolling
+
+OVERVIEW_REGION: Final = "Overview"
 
 NEEDS_ATTENTION: Final = "Needs your attention"
 ALL_CLEAR: Final = "Nothing needs your attention."
@@ -305,7 +308,17 @@ class OverviewView(QWidget):
         self._category_drills: list[Drill] = []
         self._hero: Hero | None = None
 
-        column = QVBoxLayout(self)
+        # Three hero tiles, the attention card, two charts side by side
+        # and the net worth chart come to about 860 pixels, and a
+        # 1366x768 laptop has 618 for them. Without the scroll area Qt
+        # divided what there was between them and went below their own
+        # minimums: the tile headings were sliced through the middle,
+        # the figures under them vanished entirely, and both charts
+        # flattened to a line. It looked like a broken renderer rather
+        # than a screen that did not fit. This is the first screen
+        # anybody sees.
+        content = QWidget()
+        column = QVBoxLayout(content)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.M)
 
@@ -322,6 +335,10 @@ class OverviewView(QWidget):
         column.addLayout(middle, 1)
 
         column.addWidget(self._build_net_worth(), 1)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(scrolling(content, name=tr(OVERVIEW_REGION)))
 
         self.refresh()
 

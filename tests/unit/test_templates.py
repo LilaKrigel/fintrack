@@ -521,3 +521,41 @@ def test_the_default_markers_are_not_empty() -> None:
     silent failure for every file that uses one."""
     assert DEFAULT_DEBIT_MARKERS and DEFAULT_CREDIT_MARKERS
     assert not set(DEFAULT_DEBIT_MARKERS) & set(DEFAULT_CREDIT_MARKERS)
+
+
+# ---------------------------------------------------------------------------
+# The charge-date line
+# ---------------------------------------------------------------------------
+
+
+def test_a_charge_date_line_needs_exactly_one_group() -> None:
+    """Zero groups and `group(1)` raises on the first file that matches;
+    two and it is anybody's guess which one is the date. Caught when the
+    template is built, so the error names the template rather than a row of
+    somebody's statement.
+    """
+    with pytest.raises(TemplateError, match="exactly one"):
+        simple_template(charge_date_line=r"charged on \d{2}/\d{2}/\d{4}")
+    with pytest.raises(TemplateError, match="exactly one"):
+        simple_template(charge_date_line=r"(\d{2})/(\d{2})/\d{4}")
+
+
+def test_a_charge_date_line_that_is_not_a_regular_expression_is_refused() -> None:
+    with pytest.raises(TemplateError, match="not a regular expression"):
+        simple_template(charge_date_line=r"charged on (\d{2}")
+
+
+def test_one_group_is_accepted_and_kept() -> None:
+    """The control for the two above, and for the round trip: a pattern is
+    a string in a JSON file, and backslashes are where strings in JSON files
+    go wrong."""
+    template = simple_template(charge_date_line=r"charged on (\d{2}/\d{2}/\d{4})")
+    assert template.charge_date_line == r"charged on (\d{2}/\d{2}/\d{4})"
+    assert Template.from_json(template.to_json()) == template
+
+
+def test_a_template_without_one_says_nothing_about_charge_date_lines() -> None:
+    """Most templates have no such sentence to read, and the field has to
+    stay out of their files rather than appear as a null."""
+    assert simple_template().charge_date_line is None
+    assert "charge_date_line" not in simple_template().to_dict()

@@ -1,0 +1,54 @@
+{
+  "columns": {
+    "amount": 3,
+    "merchant": 1,
+    "note": 5,
+    "original_amount": 2,
+    "purchase_date": 0
+  },
+  "credit_markers": [
+    "זכות",
+    "זיכוי",
+    "הפקדה",
+    "credit",
+    "deposit",
+    "c"
+  ],
+  "currency": "ILS",
+  "date_format": "%d/%m/%y",
+  "debit_markers": [
+    "חובה",
+    "חיוב",
+    "משיכה",
+    "debit",
+    "withdrawal",
+    "d",
+    "w"
+  ],
+  "decimal_sep": ".",
+  "delimiter": ",",
+  "drop_row_markers": [
+    "סה\"כ",
+    "סך חיוב",
+    "סך הכל"
+  ],
+  "expense_is_negative": false,
+  "file_format": "xlsx",
+  "header_row": 2,
+  "header_signature": [
+    "תאריך רכישה",
+    "שם בית העסק",
+    "סכום עסקה",
+    "סכום חיוב",
+    "סוג עסקה",
+    "הערות"
+  ],
+  "id": "diners-card",
+  "institution": "Diners Club Israel",
+  "name": "דיינרס קלאב — פירוט חיובים",
+  "notes": "Issued in Israel by Cal, so the layout is Cal's, but the export prints a two-digit year. Carries the two rows a tidy fixture never has: an instalment, where the amount is that month's share rather than the whole purchase, and a refund, whose sign is the other way round from every other row in the file. Column layout modelled on this institution's export rather than taken from a file in hand. Header matching needs 60% of the signature, so a real export whose wording differs in a cell or two still matches - but the first real file should be used to correct this, and tests/fixtures/statements holds only invented data. Its header deliberately differs from cal-card-xlsx in two cells: a signature that is a subset of another template's scores 1.0 on that template's own file too, and the margin rule then refuses to choose between them.",
+  "sign": "signed",
+  "skip_rows": 0,
+  "skip_trailing_rows": 0,
+  "thousands_sep": ","
+}
