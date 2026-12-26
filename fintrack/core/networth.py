@@ -117,7 +117,23 @@ class Holding:
 
     @property
     def liability_value(self) -> Money:
-        """Positive: what is owed. A card in credit owes nothing."""
+        """What is owed on this account: the balance, sign flipped.
+
+        Positive in the ordinary case, because a card holds what is
+        owed on it as a negative balance.
+
+        **Negative when the card is in credit**, and deliberately so.
+        An earlier version of this line claimed "a card in credit owes
+        nothing" and the code never agreed with it; had the code been
+        changed to match, a card you have overpaid would have dropped
+        off the sheet entirely, taking real money with it. It is owed
+        to you rather than by you, so it belongs on this side with the
+        other sign, and `net_worth` subtracting it adds it back.
+
+        The cost of that choice is a liabilities panel that can show a
+        minus, which reads as a defect to anyone who has not been told
+        this. `ui/help.py` tells them.
+        """
         return -self.balance if self.is_liability else Money.zero()
 
     @property

@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from fintrack.ui.help import EXPLAIN_HINT, WHAT_IS_THIS, HelpDialog
 from fintrack.ui.i18n import tr
 from fintrack.ui.shell.navigation import Navigator, Screen
 from fintrack.ui.shell.sidebar import Sidebar
@@ -278,6 +279,19 @@ class MainWindow(QMainWindow):
         self.title = QLabel()
         self.title.setProperty("role", "h1")
         heading.addWidget(self.title)
+
+        # Beside the title, because the question it answers is "what
+        # am I looking at" and the title is what prompts it. Quiet
+        # rather than primary: it is there for the first week and in
+        # the way for ever after, and a blue button beside every
+        # heading would read as the thing to press.
+        self.info_button = QPushButton(tr(WHAT_IS_THIS))
+        self.info_button.setProperty("variant", "quiet")
+        self.info_button.setAccessibleName(tr(EXPLAIN_HINT))
+        self.info_button.setToolTip(tr(EXPLAIN_HINT))
+        self.info_button.clicked.connect(self.explain_screen)
+        heading.addWidget(self.info_button)
+
         heading.addStretch(1)
 
         self.import_button = QPushButton(tr(IMPORT_STATEMENT))
@@ -383,6 +397,16 @@ class MainWindow(QMainWindow):
 
     def current_screen(self) -> Screen:
         return self.navigator.current
+
+    def explain_screen(self) -> int:
+        """Explain whatever screen is showing.
+
+        Reads `current_screen()` at the moment it opens rather than
+        holding a screen of its own, so the button cannot explain the
+        page somebody was on two screens ago.
+        """
+        dialog = HelpDialog(self.current_screen(), parent=self)
+        return dialog.exec()
 
     def _show_screen(self, screen: Screen) -> None:
         self.screens.setCurrentWidget(self._pages[screen])
