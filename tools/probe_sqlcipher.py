@@ -34,7 +34,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-CANARY = "SUPER-PHARM 042 REHOVOT"
+CANARY = "SUPER-PHARM 042 HAIFA"
 """A distinctive string we write to the database. If this appears in the raw
 file bytes, the database is not encrypted."""
 

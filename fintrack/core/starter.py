@@ -14,7 +14,7 @@ because it is a fact about Israeli spending rather than a fact about
 storage or screens.
 
 **The names are Hebrew because the statements are.** An Israeli card
-export says `שופרסל רחובות`, not `Shufersal`, and a starter set written
+export says `שופרסל חיפה`, not `Shufersal`, and a starter set written
 in English would be a set of English labels over Hebrew rows - two
 vocabularies for one ledger. The interface's own chrome is translated
 through `locale/he.ts`; these are not chrome. A category is the user's
@@ -415,7 +415,7 @@ STARTER_RULES: Final = (
     #
     # Everything above names a particular business. These name a kind
     # of business, and they are the layer that catches the local shop
-    # no shipped list can know: a cafe in Rehovot is not in any chain
+    # no shipped list can know: a cafe in Haifa is not in any chain
     # list, but its name very often contains `קפה`. They sit at the
     # bottom because every one of them is a substring waiting to
     # happen - `מרקט` is inside `סופרמרקט`, `קפה` is inside half the

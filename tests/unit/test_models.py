@@ -41,7 +41,7 @@ def txn(**overrides: object) -> Transaction:
         "purchase_date": date(2026, 11, 20),
         "charge_date": date(2026, 12, 10),
         "amount": Money.parse("-31.25"),
-        "merchant_raw": "SUPER-PHARM 042 REHOVOT",
+        "merchant_raw": "SUPER-PHARM 042 HAIFA",
         "identity_hash": "abc123",
     }
     base.update(overrides)

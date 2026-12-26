@@ -69,7 +69,7 @@ def make_txn(account_id: int, **overrides: object) -> Transaction:
         "purchase_date": date(2026, 11, 20),
         "charge_date": date(2026, 12, 10),
         "amount": Money.parse("-31.25"),
-        "merchant_raw": "SUPER-PHARM 042 REHOVOT",
+        "merchant_raw": "SUPER-PHARM 042 HAIFA",
         "identity_hash": "h1",
         "created_at": datetime(2026, 12, 14, 10, 0),
     }
@@ -159,10 +159,10 @@ def test_merchant_round_trip_and_aliases(repos: Repositories) -> None:
     assert repos.merchants.find_by_key("superpharm") == merchant
     assert repos.merchants.find_by_key("nope") is None
 
-    repos.merchants.add_alias(merchant.id or 0, "SUPER-PHARM 042 REHOVOT")
-    repos.merchants.add_alias(merchant.id or 0, "סופר פארם רחובות")
-    assert repos.merchants.find_by_alias("סופר פארם רחובות") == merchant
-    repos.merchants.add_alias(merchant.id or 0, "SUPER-PHARM 042 REHOVOT")  # no duplicate
+    repos.merchants.add_alias(merchant.id or 0, "SUPER-PHARM 042 HAIFA")
+    repos.merchants.add_alias(merchant.id or 0, "סופר פארם חיפה")
+    assert repos.merchants.find_by_alias("סופר פארם חיפה") == merchant
+    repos.merchants.add_alias(merchant.id or 0, "SUPER-PHARM 042 HAIFA")  # no duplicate
 
 
 def test_tag_round_trip_and_attachment(repos: Repositories, account: Account) -> None:

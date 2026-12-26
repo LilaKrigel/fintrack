@@ -192,7 +192,7 @@ explicitly, and an unfamiliar file asks once rather than assuming.
 
 ### 2. Making sense of transactions
 
-- **Merchant normalisation:** `SUPER-PHARM 042 REHOVOT` and `סופר פארם רחובות` both become
+- **Merchant normalisation:** `SUPER-PHARM 042 HAIFA` and `סופר פארם חיפה` both become
   *Super-Pharm*, so they group, budget and report as one. Branch codes, terminal numbers, city
   names and transliteration differences are stripped by rule, and you can correct any of it.
 - **Categorisation in three layers,** tried in order: your explicit rules (keyword, regex, amount

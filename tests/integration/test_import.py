@@ -303,7 +303,7 @@ def test_a_restated_description_is_held_for_review(
     )
 
     result = service.preview(
-        statement(tmp_path / "b.csv", "04/11/2026,SUPERPHARM REHOVOT,-42.90"),
+        statement(tmp_path / "b.csv", "04/11/2026,SUPERPHARM HAIFA,-42.90"),
         account_id=account.id,
     )
 
@@ -341,12 +341,12 @@ def test_a_row_needing_review_is_not_discarded_either(
         )
     )
     result = service.preview(
-        statement(tmp_path / "b.csv", "04/11/2026,SUPERPHARM REHOVOT,-42.90"),
+        statement(tmp_path / "b.csv", "04/11/2026,SUPERPHARM HAIFA,-42.90"),
         account_id=account.id,
     )
 
     assert [r.verdict for r in result.rows] == [Verdict.NEEDS_REVIEW]
-    assert result.rows[0].transaction.merchant_raw == "SUPERPHARM REHOVOT"
+    assert result.rows[0].transaction.merchant_raw == "SUPERPHARM HAIFA"
 
 
 # ---------------------------------------------------------------------------

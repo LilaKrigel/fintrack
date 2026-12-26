@@ -93,7 +93,7 @@ def _salary_and_rent(repos: Repositories, account_id: int) -> None:
         (date(2026, 12, 2), "שכר דירה", Money.parse("-5400.00")),
         (date(2026, 12, 4), "חברת החשמל", Money.parse("-412.80")),
         (date(2026, 12, 9), "ארנונה", Money.parse("-690.00")),
-        (date(2026, 12, 11), "סופר פארם רחובות", Money.parse("-88.40")),
+        (date(2026, 12, 11), "סופר פארם חיפה", Money.parse("-88.40")),
     ]
     for when, merchant, amount in rows:
         repos.transactions.add(

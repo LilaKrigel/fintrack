@@ -173,13 +173,13 @@ def test_an_overlapping_statement_adds_only_the_new_rows() -> None:
 def test_a_restated_description_goes_to_review_not_silently_in_or_out() -> None:
     """Acceptance case four.
 
-    The bank rewrites `SUPER PHARM 042` as `SUPERPHARM REHOVOT` on the next
+    The bank rewrites `SUPER PHARM 042` as `SUPERPHARM HAIFA` on the next
     statement. The identity hash changes, so the row looks new - but a charge
     for the same amount on the same day is worth a person's attention, and
     neither adding it nor dropping it is defensible without one.
     """
     already = txn(21, "SUPER PHARM 042", "-142.90")
-    restated = txn(21, "SUPERPHARM REHOVOT", "-142.90")
+    restated = txn(21, "SUPERPHARM HAIFA", "-142.90")
 
     result = classify([restated], stored(already))
 
@@ -215,20 +215,20 @@ def test_a_resemblance_already_explained_by_an_exact_match_is_not_flagged() -> N
 
 def test_a_different_amount_on_the_same_day_is_not_a_resemblance() -> None:
     already = txn(21, "SUPER PHARM 042", "-142.90")
-    result = classify([txn(21, "SUPERPHARM REHOVOT", "-142.91")], stored(already))
+    result = classify([txn(21, "SUPERPHARM HAIFA", "-142.91")], stored(already))
     assert verdicts(result) == [Verdict.NEW]
 
 
 def test_the_same_amount_on_a_different_day_is_not_a_resemblance() -> None:
     already = txn(21, "SUPER PHARM 042", "-142.90")
-    result = classify([txn(22, "SUPERPHARM REHOVOT", "-142.90")], stored(already))
+    result = classify([txn(22, "SUPERPHARM HAIFA", "-142.90")], stored(already))
     assert verdicts(result) == [Verdict.NEW]
 
 
 def test_a_resemblance_in_another_account_is_not_a_resemblance() -> None:
     """The same charge on two cards is two charges."""
     already = txn(21, "SUPER PHARM 042", "-142.90", account_id=1)
-    result = classify([txn(21, "SUPERPHARM REHOVOT", "-142.90", account_id=2)], stored(already))
+    result = classify([txn(21, "SUPERPHARM HAIFA", "-142.90", account_id=2)], stored(already))
     assert verdicts(result) == [Verdict.NEW]
 
 
@@ -237,7 +237,7 @@ def test_one_stored_row_is_worth_at_most_one_review() -> None:
     should ask one question, not three."""
     already = txn(21, "SUPER PHARM 042", "-142.90")
     file = [
-        txn(21, "SUPERPHARM REHOVOT", "-142.90", source_row=1),
+        txn(21, "SUPERPHARM HAIFA", "-142.90", source_row=1),
         txn(21, "SHUFERSAL DEAL", "-142.90", source_row=2),
         txn(21, "RAMI LEVY", "-142.90", source_row=3),
     ]
@@ -326,7 +326,7 @@ def test_a_deleted_row_can_be_imported_again() -> None:
 def test_rows_needing_review_are_held_back_not_imported() -> None:
     already = txn(21, "SUPER PHARM 042", "-142.90")
     file = [
-        txn(21, "SUPERPHARM REHOVOT", "-142.90", source_row=1),
+        txn(21, "SUPERPHARM HAIFA", "-142.90", source_row=1),
         txn(25, "RAMI LEVY", "-233.10", source_row=2),
     ]
     result = classify(file, stored(already))
@@ -446,7 +446,7 @@ def test_the_repository_index_gives_the_same_answers(repos: Repositories) -> Non
     assert verdicts(again) == [Verdict.DUPLICATE] * 3
 
     # And a restated description is held for review, not added.
-    restated = [txn(21, "SUPERPHARM REHOVOT", "-142.90", account_id=account.id)]
+    restated = [txn(21, "SUPERPHARM HAIFA", "-142.90", account_id=account.id)]
     review = classify(restated, RepositoryIndex(repos.transactions))
     assert verdicts(review) == [Verdict.NEEDS_REVIEW]
     assert review.rows[0].resembles is not None
@@ -544,7 +544,7 @@ def test_the_window_gives_exactly_the_same_verdicts(repos: Repositories) -> None
 
     incoming = [
         txn(20, "AROMA", "-14.00", account_id=account.id, source_row=1),
-        txn(21, "SUPERPHARM REHOVOT", "-142.90", account_id=account.id, source_row=2),
+        txn(21, "SUPERPHARM HAIFA", "-142.90", account_id=account.id, source_row=2),
         txn(22, "RAMI LEVY", "-212.40", account_id=account.id, source_row=3),
     ]
     per_row = classify(incoming, RepositoryIndex(repos.transactions))

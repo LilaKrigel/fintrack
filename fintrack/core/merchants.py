@@ -1,6 +1,6 @@
 """One merchant out of the many ways a statement writes its name.
 
-`SUPER-PHARM 042 REHOVOT`, `SUPERPHARM TLV`, `סופר פארם רחובות` and
+`SUPER-PHARM 042 HAIFA`, `SUPERPHARM TLV`, `סופר פארם חיפה` and
 `סופרפארם` are one shop, and a report that shows them as four is a report
 nobody can read. This module decides which of them are the same merchant.
 
@@ -498,7 +498,7 @@ class MerchantIndex:
     def teach(self, raw: str, key: str, *, display: str | None = None) -> None:
         """Remember a correction, by the key of the text rather than the text.
 
-        `SUPER-PHARM 042 REHOVOT` teaches `super pharm`, so the next row from
+        `SUPER-PHARM 042 HAIFA` teaches `super pharm`, so the next row from
         branch 51 in another town is covered by the same correction - which
         is the difference between teaching a mapping and recording one row.
         """

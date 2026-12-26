@@ -1166,7 +1166,7 @@ def test_pressing_it_gives_an_empty_ledger_its_categories_and_files_the_rows(
     """
     repos = ledger_of(window, database_path)
     assert repos.categories.list_all() == []
-    for merchant in ("שופרסל דיל רחובות", "סופר פארם הרצל", "ארומה סניף ראשון"):
+    for merchant in ("שופרסל דיל חיפה", "סופר פארם הרצל", "ארומה סניף ראשון"):
         a_card_row(repos, merchant)
 
     window.categorise_everything()
@@ -1178,7 +1178,7 @@ def test_pressing_it_gives_an_empty_ledger_its_categories_and_files_the_rows(
         for row in repos.transactions.page(None, limit=20)
     }
     assert filed == {
-        "שופרסל דיל רחובות": GROCERIES,
+        "שופרסל דיל חיפה": GROCERIES,
         "סופר פארם הרצל": HEALTH,
         "ארומה סניף ראשון": EATING_OUT,
     }
@@ -1193,7 +1193,7 @@ def test_an_automatic_pass_can_be_undone(window: ApplicationWindow, database_pat
     whose rows all went to the same place.
     """
     repos = ledger_of(window, database_path)
-    for merchant in ("שופרסל דיל רחובות", "ארומה סניף ראשון", "פנגו חניה"):
+    for merchant in ("שופרסל דיל חיפה", "ארומה סניף ראשון", "פנגו חניה"):
         a_card_row(repos, merchant)
 
     window.categorise_everything()
@@ -1220,7 +1220,7 @@ def test_an_import_categorises_the_rows_it_just_wrote(
 
     class _Writing(_FakeWizard):
         def exec(self) -> int:  # type: ignore[override]
-            for merchant in ("שופרסל דיל רחובות", "ארומה סניף ראשון"):
+            for merchant in ("שופרסל דיל חיפה", "ארומה סניף ראשון"):
                 a_card_row(repos, merchant)
             self.finished_importing.emit(
                 SimpleNamespace(imported=2, duplicates=0, unreadable=0, held_back=0, batches=())
@@ -1236,7 +1236,7 @@ def test_an_import_categorises_the_rows_it_just_wrote(
         row.merchant_raw: names.get(row.category_id)
         for row in repos.transactions.page(None, limit=20)
     }
-    assert filed == {"שופרסל דיל רחובות": GROCERIES, "ארומה סניף ראשון": EATING_OUT}
+    assert filed == {"שופרסל דיל חיפה": GROCERIES, "ארומה סניף ראשון": EATING_OUT}
 
 
 def test_unlocking_files_whatever_was_left_unfiled(
@@ -1252,7 +1252,7 @@ def test_unlocking_files_whatever_was_left_unfiled(
     """
     repos = ledger_of(window, database_path)
     seed_starter_data(repos)
-    a_card_row(repos, "שופרסל דיל רחובות")
+    a_card_row(repos, "שופרסל דיל חיפה")
 
     window.on_unlocked()
 
@@ -1271,7 +1271,7 @@ def test_unlocking_a_ledger_that_was_never_seeded_writes_nothing(
     asked for something - an import, or the button.
     """
     repos = ledger_of(window, database_path)
-    a_card_row(repos, "שופרסל דיל רחובות")
+    a_card_row(repos, "שופרסל דיל חיפה")
 
     window.on_unlocked()
 
@@ -1313,7 +1313,7 @@ def test_a_bulk_action_actually_says_what_it_did(
     rows changed.
     """
     repos = ledger_of(window, database_path)
-    a_card_row(repos, "שופרסל דיל רחובות")
+    a_card_row(repos, "שופרסל דיל חיפה")
     row = repos.transactions.page(None, limit=1)[0]
     assert row.id is not None
 

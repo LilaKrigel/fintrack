@@ -1878,7 +1878,7 @@ def test_a_long_name_in_the_month_panel_gives_way_to_its_amount(
             bank,
             day=5,
             amount="-1234.56",
-            merchant="Supermarket Branch Number Seventeen Rehovot South",
+            merchant="Supermarket Branch Number Seventeen Haifa South",
         )
     )
     screen = CalendarView(repos, today=TODAY)

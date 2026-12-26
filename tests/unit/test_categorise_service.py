@@ -316,7 +316,7 @@ def test_seeding_leaves_an_edited_rule_set_alone(repos: Repositories) -> None:
 def test_a_row_reaches_the_category_its_merchant_means(repos: Repositories, card: Account) -> None:
     """The join, end to end, on the Hebrew a statement actually carries."""
     seed_starter_data(repos)
-    a_row(repos, card, "שופרסל דיל רחובות", "-335.38")
+    a_row(repos, card, "שופרסל דיל חיפה", "-335.38")
     a_row(repos, card, "ארומה סניף ראשון", "-69.00")
     a_row(repos, card, "טלזר 019 שירותי תקשורת", "-25.90")
 
@@ -324,7 +324,7 @@ def test_a_row_reaches_the_category_its_merchant_means(repos: Repositories, card
 
     assert result.filed == 3
     assert named(repos) == {
-        "שופרסל דיל רחובות": GROCERIES,
+        "שופרסל דיל חיפה": GROCERIES,
         "ארומה סניף ראשון": EATING_OUT,
         "טלזר 019 שירותי תקשורת": TELECOM,
     }
@@ -339,11 +339,11 @@ def test_a_pharmacy_is_not_filed_as_a_supermarket(repos: Repositories, card: Acc
     the wrong way round to catch.
     """
     seed_starter_data(repos)
-    a_row(repos, card, "סופר פארם הרצל רחובות", "-55.90")
+    a_row(repos, card, "סופר פארם הרצל חיפה", "-55.90")
 
     categorise_unfiled(repos)
 
-    assert named(repos) == {"סופר פארם הרצל רחובות": HEALTH}
+    assert named(repos) == {"סופר פארם הרצל חיפה": HEALTH}
 
 
 def test_a_merchant_nothing_recognises_is_left_alone(repos: Repositories, card: Account) -> None:
@@ -375,7 +375,7 @@ def test_a_row_the_user_filed_is_never_refiled(repos: Repositories, card: Accoun
     a_row(
         repos,
         card,
-        "שופרסל דיל רחובות",
+        "שופרסל דיל חיפה",
         category_id=wrong_on_purpose.id,
         source=CategorySource.USER,
     )
@@ -383,14 +383,14 @@ def test_a_row_the_user_filed_is_never_refiled(repos: Repositories, card: Accoun
     result = categorise_unfiled(repos)
 
     assert result.considered == 0
-    assert named(repos) == {"שופרסל דיל רחובות": EATING_OUT}
+    assert named(repos) == {"שופרסל דיל חיפה": EATING_OUT}
 
 
 def test_an_automatic_decision_says_it_was_automatic(repos: Repositories, card: Account) -> None:
     """docs/DESIGN.md section 1: every automatic decision is visible.
     A later reader has to be able to tell a guess from a choice."""
     seed_starter_data(repos)
-    a_row(repos, card, "שופרסל דיל רחובות")
+    a_row(repos, card, "שופרסל דיל חיפה")
 
     categorise_unfiled(repos)
 
@@ -405,7 +405,7 @@ def test_a_pass_is_undoable_in_batches_not_row_by_row(repos: Repositories, card:
     undo, not a thousand."""
     seed_starter_data(repos)
     for _ in range(4):
-        a_row(repos, card, "שופרסל דיל רחובות")
+        a_row(repos, card, "שופרסל דיל חיפה")
     for _ in range(3):
         a_row(repos, card, "ארומה סניף ראשון")
 

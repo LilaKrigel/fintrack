@@ -29,7 +29,7 @@ from fintrack.storage.migrations import (
 
 FAST = KdfParams(time_cost=1, memory_cost=8, parallelism=1)
 PASSPHRASE = "a passphrase for the tests"
-CANARY = "SUPER-PHARM 042 REHOVOT"
+CANARY = "SUPER-PHARM 042 HAIFA"
 
 
 @pytest.fixture

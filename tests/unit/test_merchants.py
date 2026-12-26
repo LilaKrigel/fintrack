@@ -62,11 +62,11 @@ the text somebody would type."""
 
 GROUPS: dict[str, tuple[str, ...]] = {
     "superpharm": (
-        "SUPER-PHARM 042 REHOVOT",
+        "SUPER-PHARM 042 HAIFA",
         "SUPERPHARM TLV",
         "Super-Pharm Branch 51",
         "SUPER PHARM  HOLON",
-        "סופר פארם רחובות",
+        "סופר פארם חיפה",
         "סופרפארם",
         f"{RLM}סופר פארם{RLM}",
     ),
@@ -181,8 +181,8 @@ def test_every_spelling_of_a_chain_resolves_to_it(chain: Chain) -> None:
 
 def test_a_chain_is_found_across_scripts_through_the_table_not_the_letters() -> None:
     index = MerchantIndex()
-    latin = index.resolve("SUPER-PHARM 042 REHOVOT")
-    hebrew = index.resolve("סופר פארם רחובות")
+    latin = index.resolve("SUPER-PHARM 042 HAIFA")
+    hebrew = index.resolve("סופר פארם חיפה")
     assert latin.key == hebrew.key == "superpharm"
     assert latin.source is hebrew.source is Source.CHAIN
 

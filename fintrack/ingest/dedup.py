@@ -113,7 +113,7 @@ class ExistingIndex(Protocol):
         """Stored rows with the same account, day and amount.
 
         This is how a restated description is caught. If a bank rewrites
-        `SUPER PHARM 042` as `SUPERPHARM REHOVOT` on a later statement, the
+        `SUPER PHARM 042` as `SUPERPHARM HAIFA` on a later statement, the
         identity hash changes and the row looks new - but a charge for exactly
         the same amount on exactly the same day is worth a second look.
         """
