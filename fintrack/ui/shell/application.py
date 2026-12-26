@@ -46,7 +46,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from fintrack.core.models import Account, Split, Transaction
+from fintrack.core.dates import month_start
+from fintrack.core.models import Account, Budget, BudgetPeriod, Split, Transaction
+from fintrack.core.money import Money
 from fintrack.services.alert_service import AlertService
 from fintrack.services.categorise_service import (
     FilingResult,
@@ -69,7 +71,7 @@ from fintrack.storage.exporter import (
     write_table_csv,
     write_xlsx,
 )
-from fintrack.storage.repositories import TransactionFilter
+from fintrack.storage.repositories import RepositoryError, TransactionFilter
 from fintrack.storage.secrets import NoSecrets, SecretStore
 from fintrack.ui.i18n import tr
 from fintrack.ui.shell.assembly import attention_from, last_import_at, sweep_for
@@ -483,6 +485,7 @@ class ApplicationWindow(MainWindow):
         alerts.acted.connect(self.act_on_alert)
         accounts.reconcile_requested.connect(self.reconcile_account)
         accounts.add_requested.connect(self.add_account)
+        budget.budget_set.connect(self.set_budget)
         transactions.categorise_requested.connect(self.categorise)
         transactions.tag_requested.connect(self.tag)
         transactions.split_requested.connect(self.split)
@@ -667,6 +670,51 @@ class ApplicationWindow(MainWindow):
         """
         for batch_id in reversed(list(batch_ids)):
             service.undo(batch_id)
+        self.refresh_screens()
+
+    def set_budget(self, category_id: int, amount: object) -> None:
+        """Write one category's budget for the month on screen.
+
+        **This is the write that was missing.** `BudgetRepository.add`
+        existed, `figures.budget_rows` read it back, and the screen drew
+        the result - but nothing in the application ever called `add`,
+        so the only budgets that could appear were ones a test or an
+        imported backup had put there. Typing in the field moved a
+        number on screen and nothing else, and it was gone on the next
+        refresh.
+
+        `INSERT OR REPLACE` against the table's
+        `UNIQUE (category_id, period_type, period_start)` means editing
+        the same category twice updates one row rather than growing a
+        pile of them.
+
+        A negative budget is refused by `Budget.__post_init__`; rather
+        than show a dialog for a typo, the row is left as it was and the
+        screen refreshed, which puts the old figure back in the field.
+        """
+        if self.session.is_locked or not isinstance(amount, Money):
+            return
+        repos = self.session.repositories
+        start = month_start(date.today() if self._today is None else self._today)
+        existing = {
+            budget.category_id: budget
+            for budget in repos.budgets.for_period(BudgetPeriod.MONTH, start)
+        }
+        try:
+            repos.budgets.add(
+                Budget(
+                    category_id=category_id,
+                    period=BudgetPeriod.MONTH,
+                    period_start=start,
+                    amount=amount,
+                    # Kept, because rollover is set elsewhere and writing
+                    # a budget is not a statement about it.
+                    rollover=category_id in existing and existing[category_id].rollover,
+                )
+            )
+        except (ValueError, RepositoryError):
+            self.refresh_screens()
+            return
         self.refresh_screens()
 
     def tag(self, ids: object) -> None:

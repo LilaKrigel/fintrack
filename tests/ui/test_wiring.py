@@ -723,3 +723,83 @@ def test_importing_with_no_accounts_offers_to_make_one(
         window.close()
         window.deleteLater()
         session.lock(LockReason.SHUTDOWN)
+
+
+# ---------------------------------------------------------------------------
+# Setting a budget, which nothing used to write
+# ---------------------------------------------------------------------------
+
+
+def test_setting_a_budget_reaches_the_database(opened: ApplicationWindow) -> None:
+    """`BudgetRepository.add` existed and nothing in the application called it.
+
+    `figures.budget_rows` read budgets back and the screen drew them, so
+    the only budgets that could ever appear were ones a test or an
+    imported backup had written. Typing in the field moved a number on
+    screen and was gone at the next refresh.
+    """
+    from fintrack.core.models import BudgetPeriod, Category, CategoryKind
+    from fintrack.core.money import Money
+
+    repos = opened.session.repositories
+    groceries = repos.categories.add(Category(name="Groceries", kind=CategoryKind.EXPENSE))
+    assert groceries.id is not None
+
+    opened.set_budget(groceries.id, Money.parse("1200"))
+
+    held = repos.budgets.for_period(BudgetPeriod.MONTH, date(TODAY.year, TODAY.month, 1))
+    assert [(b.category_id, b.amount) for b in held] == [(groceries.id, Money.parse("1200"))]
+
+
+def test_setting_the_same_budget_twice_updates_one_row(opened: ApplicationWindow) -> None:
+    """The table's UNIQUE constraint is what makes INSERT OR REPLACE an update."""
+    from fintrack.core.models import BudgetPeriod, Category, CategoryKind
+    from fintrack.core.money import Money
+
+    repos = opened.session.repositories
+    rent = repos.categories.add(Category(name="Rent", kind=CategoryKind.EXPENSE))
+    assert rent.id is not None
+
+    opened.set_budget(rent.id, Money.parse("4000"))
+    opened.set_budget(rent.id, Money.parse("4500"))
+
+    held = repos.budgets.for_period(BudgetPeriod.MONTH, date(TODAY.year, TODAY.month, 1))
+    assert len(held) == 1
+    assert held[0].amount == Money.parse("4500")
+
+
+def test_a_negative_budget_is_refused_without_a_crash(opened: ApplicationWindow) -> None:
+    """`Budget.__post_init__` raises; the screen must survive a typo."""
+    from fintrack.core.models import BudgetPeriod, Category, CategoryKind
+    from fintrack.core.money import Money
+
+    repos = opened.session.repositories
+    fun = repos.categories.add(Category(name="Fun", kind=CategoryKind.EXPENSE))
+    assert fun.id is not None
+
+    opened.set_budget(fun.id, Money.parse("-50"))
+
+    assert repos.budgets.for_period(BudgetPeriod.MONTH, date(TODAY.year, TODAY.month, 1)) == []
+
+
+def test_the_budget_screen_is_connected_to_that_write(opened: ApplicationWindow) -> None:
+    """The signal, not just the method: a handler nothing emits into is
+    the exact shape of defect this file exists to catch.
+
+    Driven through the screen's own signal and checked in the database,
+    rather than by replacing `set_budget` on the window - the connection
+    was made to the bound method when the screen was built, so a stub
+    put on the instance afterwards is never what Qt calls.
+    """
+    from fintrack.core.models import BudgetPeriod, Category, CategoryKind
+    from fintrack.core.money import Money
+
+    repos = opened.session.repositories
+    travel = repos.categories.add(Category(name="Travel", kind=CategoryKind.EXPENSE))
+    assert travel.id is not None
+
+    screen = opened.page(Screen.BUDGET)
+    screen.budget_set.emit(travel.id, Money.parse("250"))
+
+    held = repos.budgets.for_period(BudgetPeriod.MONTH, date(TODAY.year, TODAY.month, 1))
+    assert [(b.category_id, b.amount) for b in held] == [(travel.id, Money.parse("250"))]

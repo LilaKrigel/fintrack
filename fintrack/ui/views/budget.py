@@ -57,7 +57,7 @@ from fintrack.ui.theme import tokens
 from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyField, MoneyLabel, ProgressMeter
 
-NO_BUDGETS: Final = "No budgets yet. Set one on a category and it will be here."
+NO_BUDGETS: Final = "Nothing to budget yet. A category appears here once you have spending in it."
 GOALS: Final = "Sinking funds and goals"
 GOALS_LATER: Final = "Sinking funds and goals arrive with the goals engine."
 
@@ -136,14 +136,23 @@ class _BudgetRow(Drillable):
         self.carried.setProperty("role", "caption")
         line.addWidget(self.carried, 1)
 
-        self.field: MoneyField | None = None
-        if envelope:
-            self.field = MoneyField(value=row.budgeted)
-            self.field.setAccessibleName(tr("assign to {}").format(row.name))
-            self.field.value_changed.connect(self._value_changed)
-            line.addWidget(self.field, 1)
-        else:
-            line.addWidget(MoneyLabel(row.budgeted), 1)
+        # Typeable in both modes, and this is the second attempt. The
+        # field used to appear only in envelope mode, which is not the
+        # mode the screen opens in - so the first thing anybody saw was
+        # a column of budgets they could not set, under an empty state
+        # reading "Set one on a category and it will be here" with
+        # nothing on the screen that could. The modes differ in what
+        # they add up to, not in whether a number can be typed: caps
+        # sets a ceiling per category, envelope additionally insists the
+        # assignments reach the income.
+        self.field = MoneyField(value=row.budgeted)
+        self.field.setAccessibleName(
+            tr("assign to {}").format(row.name)
+            if envelope
+            else tr("budget for {}").format(row.name)
+        )
+        self.field.value_changed.connect(self._value_changed)
+        line.addWidget(self.field, 1)
 
         self.setAccessibleName(
             tr("{}: {} of {}, {}").format(
@@ -221,6 +230,15 @@ class BudgetView(QWidget):
     drill_through = Signal(object)
     mode_changed = Signal(object)
     assignment_changed = Signal(object)
+    budget_set = Signal(int, object)
+    """A category id and the `Money` budgeted for it, for the shell to write.
+
+    Separate from `assignment_changed`, which carries the whole
+    `Assignment` for the strip to redraw. A screen does not write to the
+    database in this codebase - the dialogs decide and the caller
+    writes - and the caller needs the one row that changed, not a
+    recomputed total it would have to diff.
+    """
 
     def __init__(
         self,
@@ -336,10 +354,17 @@ class BudgetView(QWidget):
         return self._assignment
 
     def _assign(self, category_id: int, amount: Money) -> None:
-        """One envelope changed, so the unassigned remainder moves with it."""
+        """One budget changed, so the unassigned remainder moves with it.
+
+        Emits twice on purpose: `assignment_changed` is what the strip
+        and the tests read, `budget_set` is what the shell writes. The
+        strip is redrawn whichever mode this is, because switching to
+        envelope mode must not find a stale total waiting.
+        """
         self._assignment = self._assignment.with_assignment(category_id, amount)
         self.strip.show_assignment(self._assignment)
         self.assignment_changed.emit(self._assignment)
+        self.budget_set.emit(category_id, amount)
 
     # -- what a test reads -------------------------------------------------
 

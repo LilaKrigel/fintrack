@@ -116,6 +116,10 @@
         <translation>יובא מתוך</translation>
     </message>
     <message>
+        <source>Nothing to budget yet. A category appears here once you have spending in it.</source>
+        <translation>אין עדיין מה לתקצב. קטגוריה מופיעה כאן ברגע שיש בה הוצאה.</translation>
+    </message>
+    <message>
         <source>The export could not be written.</source>
         <translation>לא ניתן היה לכתוב את הייצוא.</translation>
     </message>
@@ -134,6 +138,10 @@
     <message>
         <source>This writes your whole ledger as plain, unencrypted JSON. Anyone who opens the file can read every transaction in it. Write it anyway?</source>
         <translation>פעולה זו כותבת את כל הפנקס כ-JSON פשוט ולא מוצפן. כל מי שיפתח את הקובץ יוכל לקרוא כל תנועה שבו. לכתוב בכל זאת?</translation>
+    </message>
+    <message>
+        <source>budget for {}</source>
+        <translation>תקציב עבור {}</translation>
     </message>
     <message>
         <source>{} characters or more is a good target. Longer beats cleverer.</source>
@@ -510,10 +518,6 @@
     <message>
         <source>No accounts yet. Add one, or import a statement, and this fills in.</source>
         <translation>עדיין אין חשבונות. הוסיפו אחד או ייבאו דף חשבון, וזה יתמלא.</translation>
-    </message>
-    <message>
-        <source>No budgets yet. Set one on a category and it will be here.</source>
-        <translation>עדיין אין תקציבים. הגדירו תקציב לקטגוריה והוא יופיע כאן.</translation>
     </message>
     <message>
         <source>No category matches. Try another word.</source>

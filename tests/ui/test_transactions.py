@@ -1433,6 +1433,61 @@ def test_clicking_inside_a_selection_means_the_whole_selection(
     assert len(asked[0]) == 3
 
 
+def test_clicking_the_tags_cell_asks_for_the_tag_picker(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """The Tags column had the defect the Category column used to have.
+
+    `tag_requested` existed and the shell already opened the picker on
+    it, but the only thing that emitted it was the `T` shortcut, so the
+    column naming the thing you want to change did not respond to being
+    clicked.
+    """
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.tag_requested.connect(asked.append)
+
+    click_cell(view, 0, Column.TAGS)
+
+    assert asked == [(view.id_at(0),)]
+
+
+def test_clicking_a_tags_cell_inside_a_selection_means_the_selection(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """Tagging a dozen rows at once is the reason the picker takes many."""
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.tag_requested.connect(asked.append)
+    view.select_rows([0, 1, 2])
+
+    click_cell(view, 1, Column.TAGS)
+
+    assert asked == [view.selected_ids()]
+    assert len(asked[0]) == 3
+
+
+def test_the_two_columns_do_not_ask_for_each_other(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """One handler serves both, so crossing the wires is the way it breaks."""
+    view.show()
+    ui.processEvents()
+    categorise: list[Any] = []
+    tag: list[Any] = []
+    view.categorise_requested.connect(categorise.append)
+    view.tag_requested.connect(tag.append)
+
+    click_cell(view, 0, Column.CATEGORY)
+    assert categorise and not tag
+
+    categorise.clear()
+    click_cell(view, 0, Column.TAGS)
+    assert tag and not categorise
+
+
 def test_clicking_outside_a_selection_means_the_row_pressed(
     view: TransactionsView, ui: QApplication
 ) -> None:

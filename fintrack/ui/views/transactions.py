@@ -467,7 +467,7 @@ class TransactionsView(QWidget):
         return value if isinstance(value, int) else None
 
     def _cell_clicked(self, index: object) -> None:
-        """A click in the Category column asks for the picker.
+        """A click in the Category or Tags column asks for its picker.
 
         **The column that says what is wrong is the one to press.** Every
         way of re-filing a row went through something that does not name
@@ -482,6 +482,14 @@ class TransactionsView(QWidget):
         is unambiguous - nothing else is reachable by clicking it - so
         there is nothing for the second click to disambiguate.
 
+        **Tags work the same way, for the same reason.** The tag picker
+        was reachable by pressing `T` on a selected row and in no other
+        way, so the Tags column had the same defect the Category column
+        had: a cell naming the thing you want to change that does not
+        respond to being changed. One handler rather than two, because
+        the rule is about the pair of them - the column decides which
+        picker, and everything else about the click is identical.
+
         **What it applies to.** The selection, when the clicked row is part
         of it: somebody who has selected a dozen rows and clicks one of
         their category cells means the dozen, and filing only the one they
@@ -490,13 +498,19 @@ class TransactionsView(QWidget):
         """
         column = getattr(index, "column", None)
         row = getattr(index, "row", None)
-        if column is None or row is None or int(column()) != int(Column.CATEGORY):
+        if column is None or row is None:
+            return
+        wanted = {
+            int(Column.CATEGORY): self.categorise_requested,
+            int(Column.TAGS): self.tag_requested,
+        }.get(int(column()))
+        if wanted is None:
             return
         clicked = self.id_at(int(row()))
         if clicked is None:
             return
         chosen = self.selected_ids()
-        self.categorise_requested.emit(chosen if clicked in chosen else (clicked,))
+        wanted.emit(chosen if clicked in chosen else (clicked,))
 
     def select_rows(self, rows: Sequence[int]) -> None:
         """Select by position, for the keyboard and for tests."""

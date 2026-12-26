@@ -1346,9 +1346,18 @@ def test_the_carried_amount_is_shown_beside_the_cap_not_inside_it(
 
 
 def test_the_budget_screen_starts_in_caps_mode(budget_view: BudgetView) -> None:
+    """Caps, and the strip that belongs to envelope mode stays away.
+
+    The amount is typeable here too, which this used to assert the
+    opposite of. Caps is the mode the screen opens in, so a read-only
+    budget column meant the default view of the screen offered no way
+    to set a budget at all - under an empty state telling the reader to
+    set one. The modes differ in what they add up to, not in whether a
+    number can be typed.
+    """
     assert budget_view.mode is budget_module.Mode.CAPS
     assert not budget_view.strip.isVisibleTo(budget_view)
-    assert budget_view.rows[0].field is None
+    assert budget_view.rows[0].field is not None
 
 
 def test_envelope_mode_shows_the_strip_and_the_fields(budget_view: BudgetView) -> None:
