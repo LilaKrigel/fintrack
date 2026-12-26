@@ -30,8 +30,8 @@ transactions on display behind the lock plane.
 
 from __future__ import annotations
 
-import csv
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from datetime import date
 from pathlib import Path
 from typing import Any, Final
@@ -48,11 +48,27 @@ from PySide6.QtWidgets import (
 
 from fintrack.core.models import Account, Split, Transaction
 from fintrack.services.alert_service import AlertService
+from fintrack.services.categorise_service import (
+    FilingResult,
+    categorise_unfiled,
+    seed_starter_data,
+)
 from fintrack.services.import_service import ImportService
 from fintrack.services.report_service import ReportService
 from fintrack.services.session import LockReason, Session
 from fintrack.services.transactions import TransactionService
+from fintrack.services.transfer_service import link_transfers, unlink
 from fintrack.storage import backup
+from fintrack.storage.exporter import (
+    ExportError,
+    dump,
+    read_json,
+    restore_into,
+    write_json,
+    write_pdf,
+    write_table_csv,
+    write_xlsx,
+)
 from fintrack.storage.repositories import TransactionFilter
 from fintrack.storage.secrets import NoSecrets, SecretStore
 from fintrack.ui.i18n import tr
@@ -113,6 +129,9 @@ ACCOUNT_ADDED: Final = "Added"
 SOME_ACCOUNTS: Final = "{} accounts"
 
 SPLIT_ONE_AT_A_TIME: Final = "Choose one transaction to split. A split divides one amount."
+FILED_SOME: Final = "{filed} categorised, {left} still need you"
+FILED_ALL: Final = "{filed} categorised"
+FILED_NONE: Final = "Nothing left to categorise automatically"
 BACKUP_FAILED: Final = "The backup could not be written."
 BACKED_UP: Final = "Backed up to"
 EXPORT_TITLE: Final = "Export the report"
@@ -120,11 +139,44 @@ EXPORT_IS_PLAIN: Final = (
     "An exported file is not encrypted. Anybody who opens it can read it. Export anyway?"
 )
 EXPORT_FAILED: Final = "The report could not be written."
+PDF_DROPS_HEBREW: Final = (
+    "A PDF cannot show Hebrew: the fonts every reader is guaranteed to have "
+    "cannot encode it, so Hebrew names will appear as question marks. "
+    "CSV and XLSX keep them. Write the PDF anyway?"
+)
+"""Said before the file is written rather than discovered after.
+
+`write_pdf` records this limit in its own docstring, which is the right
+place for a reader of the code and no place at all for somebody
+exporting a year of Israeli merchant names."""
+
+REPORT_FILTERS: Final = "CSV (*.csv);;Excel (*.xlsx);;PDF (*.pdf)"
+REPORT_WRITERS: Final[dict[str, Callable[..., Path]]] = {
+    ".csv": write_table_csv,
+    ".xlsx": write_xlsx,
+    ".pdf": write_pdf,
+}
+"""Chosen by the extension the person typed or picked, falling back to
+CSV - the format that keeps Hebrew and that every tool opens."""
 EXPORTED: Final = "Exported to"
 REMEMBERING_TURNED_OFF: Final = (
     "The password changed, so this computer no longer opens it without asking."
 )
 CREATE_FAILED: Final = "The database could not be created."
+EVERYTHING_FILTER: Final = "JSON (*.json)"
+EVERYTHING_WARNING: Final = (
+    "This writes your whole ledger as plain, unencrypted JSON. Anyone who "
+    "opens the file can read every transaction in it. Write it anyway?"
+)
+EVERYTHING_EXPORTED: Final = "Everything exported to"
+EVERYTHING_FAILED: Final = "The export could not be written."
+RESTORE_WARNING: Final = (
+    "This adds everything in the file to the ledger you have open. It does "
+    "not replace it, and rows that are already here will be here twice. "
+    "Import anyway?"
+)
+RESTORED: Final = "Imported from"
+RESTORE_FAILED: Final = "The file could not be imported."
 
 
 class ApplicationWindow(MainWindow):
@@ -195,6 +247,7 @@ class ApplicationWindow(MainWindow):
         QShortcut(QKeySequence("Ctrl+L"), self, self.lock)
         QShortcut(QKeySequence("Ctrl+I"), self, self.import_statements)
         self.import_requested.connect(self.import_statements)
+        self.auto_categorise_requested.connect(self.categorise_everything)
 
         self._show_gate()
 
@@ -306,6 +359,15 @@ class ApplicationWindow(MainWindow):
         self.status.set_locked(locked=False)
         self.status.set_last_import(last_import_at(self.session.repositories))
         self.auto_lock.start()
+        # Whatever was left unfiled last time, filed now, without being
+        # asked. It seeds nothing: a ledger with no rules yet has never
+        # been categorised and opening it is not the moment to start
+        # writing categories into somebody's database. It is the moment
+        # to finish a job that was already begun.
+        if self.session.repositories.rules.list_all():
+            filed = self._categorise_pass(quiet=True)
+            if filed is not None and filed.filed:
+                self.refresh_screens()
 
     def _write_down(self, path: Path | None) -> None:
         """Record which database this was, so the next run offers it.
@@ -406,6 +468,8 @@ class ApplicationWindow(MainWindow):
         )
         settings.setting_changed.connect(self.apply_setting)
         settings.backup_requested.connect(self.back_up_now)
+        settings.everything_export_requested.connect(self.export_everything)
+        settings.everything_import_requested.connect(self.import_everything)
 
         # Every one of these was a control that did nothing. The signals
         # existed, the screens emitted them, the dialogs and panels on
@@ -513,6 +577,13 @@ class ApplicationWindow(MainWindow):
         if not chosen:
             return
         repos = self.session.repositories
+        # A ledger starts with no categories and nothing else in the
+        # application makes one, so this dialog used to open on an empty
+        # list - a picker with nothing to pick. Seeding here rather than
+        # on unlock keeps it a thing the user asked for by opening the
+        # dialog, instead of a write that happens to their database
+        # because they opened the program.
+        seed_starter_data(repos)
         picker = CategoryPicker(
             repos.categories.list_all(), selection=chosen, repos=repos, parent=self
         )
@@ -525,6 +596,77 @@ class ApplicationWindow(MainWindow):
             list(getattr(choice, "ids", ())), getattr(choice, "category_id", None)
         )
         self._say_what_happened(result)
+        self.refresh_screens()
+
+    def categorise_everything(self) -> None:
+        """Seed the categories if there are none, then file what can be filed.
+
+        **The link that was missing.** S20 built a rules engine and S21
+        a categoriser over it, and the build plan recorded the same gap
+        under both: nothing calls this yet. This is the call. Until it
+        existed, every imported row read "Uncategorised" for good and
+        the Budget and Reports screens had nothing to group by.
+
+        This is the button's handler, and the one that always says what
+        happened - including when the answer is "nothing", which is the
+        only honest reply to somebody who just pressed a button.
+        """
+        self._categorise_pass(quiet=False)
+        if self._mounted:
+            self.refresh_screens()
+
+    def _categorise_pass(self, *, quiet: bool) -> FilingResult | None:
+        """One automatic pass: seed if needed, file what can be filed.
+
+        **Three callers, one of which is a button.** The other two are
+        the import, which runs it on the rows it has just written, and
+        the unlock, which runs it on whatever was left unfiled last
+        time. Categorising is not a thing the user should have to
+        remember to do; the button is for running it again, not for
+        making it happen at all.
+
+        `quiet` is about silence, never about secrecy. A pass that
+        files nothing says so when a person asked for it and keeps
+        still when it ran by itself on an unlock - but a pass that
+        files something always shows its count and its Undo, whoever
+        started it. Rows the user filed by hand are not touched, every
+        decision records the layer that made it, and the whole pass is
+        in the audit log.
+        """
+        if self.session.is_locked:
+            return None
+        repos = self.session.repositories
+        seed_starter_data(repos)
+        result = categorise_unfiled(repos)
+
+        if result.filed:
+            sentence = tr(FILED_ALL) if not result.left_alone else tr(FILED_SOME)
+            service = TransactionService(repos)
+            batches = result.batch_ids
+            self.show_toast(
+                sentence.format(filed=result.filed, left=result.left_alone),
+                undo=lambda: self._undo_batches(service, batches),
+            )
+        elif not quiet:
+            self.show_toast(tr(FILED_NONE))
+
+        # No refresh here. Every caller either refreshes already - the
+        # import does, for rows this pass had nothing to do with - or
+        # knows better than this function whether anything is on screen
+        # to refresh. Doing it here as well rebuilt nine screens twice
+        # for one import, which a test caught by counting.
+        return result
+
+    def _undo_batches(self, service: TransactionService, batch_ids: Sequence[str]) -> None:
+        """Put a whole automatic pass back.
+
+        One pass writes one batch per category, so undoing it is several
+        batches rather than one. They go back in reverse order for the
+        same reason any stack does - it costs nothing and it is the only
+        order that is right if they ever stop being independent.
+        """
+        for batch_id in reversed(list(batch_ids)):
+            service.undo(batch_id)
         self.refresh_screens()
 
     def tag(self, ids: object) -> None:
@@ -573,14 +715,26 @@ class ApplicationWindow(MainWindow):
         audit cannot see, because the button *is* connected. Only
         asking who listens to the signal finds it.
 
-        `utf-8-sig` because the first thing anybody does with an
-        exported CSV is open it in Excel, and Excel reads a file
-        without the mark as Windows-1255 and turns every Hebrew
-        merchant name into mojibake.
+        **It writes through `storage/exporter.py` now, and it did not
+        before.** That module was built with CSV, XLSX and PDF writers
+        and 939 lines of tests, and nothing in the application ever
+        imported it: this method held its own four-line `csv.writer`
+        instead, so the README's "CSV, XLSX and PDF" was true of the
+        code and false of the product. The writers were not missing,
+        they were unreachable - the same defect as the rules engine
+        and the categoriser before them.
+
+        The format follows the extension the person picks in the save
+        dialog, because that is the control they are already using to
+        say where it goes. PDF is offered last and deliberately: the
+        base-14 fonts a reader is guaranteed to have cannot encode
+        Hebrew, so an Israeli merchant name comes out as question
+        marks. `write_pdf` says so in its own docstring; the warning
+        here is for the person about to do it.
         """
         if not isinstance(rows, (list, tuple)):
             return None
-        table = [list(row) for row in rows if isinstance(row, (list, tuple))]
+        table = [[str(cell) for cell in row] for row in rows if isinstance(row, (list, tuple))]
         if not table:
             return None
         if bool(self.settings.get(WARN_PLAINTEXT)):
@@ -594,15 +748,24 @@ class ApplicationWindow(MainWindow):
                 return None
         start = self.session.path.parent if self.session.path is not None else Path.home()
         where, _ = QFileDialog.getSaveFileName(
-            self, tr(EXPORT_TITLE), str(start / "report.csv"), "CSV (*.csv)"
+            self, tr(EXPORT_TITLE), str(start / "report.csv"), REPORT_FILTERS
         )
         if not where:
             return None
         path = Path(where)
+        writer = REPORT_WRITERS.get(path.suffix.lower(), write_table_csv)
+        if writer is write_pdf:
+            answer = QMessageBox.question(
+                self,
+                "FinTrack",
+                tr(PDF_DROPS_HEBREW),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return None
         try:
-            with path.open("w", encoding="utf-8-sig", newline="") as handle:
-                csv.writer(handle, lineterminator="\r\n").writerows(table)
-        except OSError as error:
+            writer(path, table)
+        except (OSError, ExportError) as error:
             QMessageBox.warning(self, "FinTrack", f"{tr(EXPORT_FAILED)} {error}")
             return None
         self.show_toast(f"{tr(EXPORTED)} {path.name}")
@@ -645,6 +808,75 @@ class ApplicationWindow(MainWindow):
             return
         self.show_toast(f"{tr(BACKED_UP)} {written.name}")
 
+    def export_everything(self) -> None:
+        """Write the whole ledger as plain JSON, after saying what that means.
+
+        `storage/exporter.py` has been able to do this since S50 and nothing
+        ever called it, so the README's "if this project is abandoned
+        tomorrow, nothing is trapped" was a promise the application could not
+        keep. A backup is not the same promise: it is the encrypted file, and
+        it opens with this program and no other.
+        """
+        if self.session.is_locked:
+            return
+        answer = QMessageBox.question(
+            self,
+            "FinTrack",
+            tr(EVERYTHING_WARNING),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer is not QMessageBox.StandardButton.Yes:
+            return
+        name, _ = QFileDialog.getSaveFileName(
+            self, tr("Export everything"), "fintrack-export.json", EVERYTHING_FILTER
+        )
+        if not name:
+            return
+        path = Path(name)
+        if not path.suffix:
+            path = path.with_suffix(".json")
+        try:
+            written = write_json(path, dump(self.session.repositories))
+        except (OSError, ExportError) as error:
+            QMessageBox.warning(self, "FinTrack", f"{tr(EVERYTHING_FAILED)} {error}")
+            return
+        self.show_toast(f"{tr(EVERYTHING_EXPORTED)} {written.name}")
+
+    def import_everything(self) -> None:
+        """Read a JSON export into the open ledger, additively.
+
+        **It adds; it does not replace.** `restore_into` writes rows into
+        whatever is already there, so importing the same file twice gives two
+        copies - unlike a statement import, which de-duplicates. That is the
+        honest behaviour for a restore into a ledger somebody has been using,
+        and it is the thing they have to be told before and not after.
+        """
+        if self.session.is_locked:
+            return
+        name, _ = QFileDialog.getOpenFileName(
+            self, tr("Import a JSON export"), "", EVERYTHING_FILTER
+        )
+        if not name:
+            return
+        answer = QMessageBox.question(
+            self,
+            "FinTrack",
+            tr(RESTORE_WARNING),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer is not QMessageBox.StandardButton.Yes:
+            return
+        try:
+            counts = restore_into(self.session.repositories, read_json(Path(name)))
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "FinTrack", f"{tr(RESTORE_FAILED)} {error}")
+            return
+        written = counts.get("transactions", 0)
+        self.show_toast(f"{tr(RESTORED)} {Path(name).name}: {written}")
+        self.refresh_screens()
+
     def _rows(self, ids: object) -> list[Transaction]:
         """The chosen transactions, or none if the session is locked."""
         if self.session.is_locked or not isinstance(ids, (list, tuple, set)):
@@ -666,7 +898,14 @@ class ApplicationWindow(MainWindow):
         and delete and there was no receiver, so a person pressing
         Delete on forty rows got no confirmation that anything had
         happened."""
-        message = getattr(result, "message", None)
+        # `message` is a method on `BulkResult`, not an attribute. This
+        # read it with `getattr` and checked `isinstance(..., str)`,
+        # which a bound method is not - so the guard was always false
+        # and the toast this function exists to show never appeared.
+        # The docstring above describes a fix that stopped one layer
+        # short of working.
+        speak = getattr(result, "message", None)
+        message = speak() if callable(speak) else speak
         if isinstance(message, str) and message:
             self.show_toast(message)
 
@@ -754,9 +993,51 @@ class ApplicationWindow(MainWindow):
         rows = written[0] if written else 0
         if rows:
             self.status.set_last_import(last_import_at(repos))
+            # The rows exist; categorising them is not a second errand
+            # for the user to remember. This is the one caller that
+            # seeds, because an import is the first moment a ledger
+            # certainly wants categories - there is now something to
+            # put in them.
+            self._categorise_pass(quiet=True)
+            self._link_transfers()
             if self._mounted:
                 self.refresh_screens()
         return rows
+
+    def _link_transfers(self) -> None:
+        """Pair the movements between the user's own accounts.
+
+        Run here rather than inside the import because a transfer's two legs
+        usually arrive in two different files: the debit in the bank
+        statement, the credit in the savings export. Matching the ledger
+        after each import is what finds the pair whenever the second half
+        turns up.
+
+        Quiet when it finds nothing, which is every import for a household
+        with one account. It says so only when it has done something, and it
+        says how many it would not do on its own - those stay exactly as
+        they were until somebody says.
+        """
+        if self.session.is_locked:
+            return
+        # An import that worked must not report failure because the pass that
+        # runs after it did not: the rows are written either way, and the
+        # transfers can be found again on the next one.
+        with suppress(Exception):
+            repos = self.session.repositories
+            result = link_transfers(repos)
+            if result.changed_anything:
+                ids = result.linked_ids
+                self.show_toast(
+                    result.summary(),
+                    undo=lambda: self._undo_transfers(ids),
+                )
+
+    def _undo_transfers(self, transfer_ids: tuple[int, ...]) -> None:
+        if self.session.is_locked:
+            return
+        unlink(self.session.repositories, transfer_ids)
+        self.refresh_screens()
 
     # -- shutting down ------------------------------------------------------
 

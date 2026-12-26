@@ -389,16 +389,20 @@ NOT_PROSE: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "views/alerts.py": frozenset({"STATES"}),
-    # A file extension and a settings-file heading. Translating
-    # either would be a dialog that matches no files and a
-    # preferences file whose keys move when the language does.
-    "shell/application.py": frozenset({"SUFFIX"}),
+    # A file extension, a settings-file heading, and the glob patterns
+    # a file dialog filters on. Translating any of them would be a
+    # dialog that matches no files and a preferences file whose keys
+    # move when the language does. `REPORT_WRITERS` is keyed by
+    # extension too, which is why it is here rather than its values.
+    "shell/application.py": frozenset(
+        {"SUFFIX", "REPORT_FILTERS", "REPORT_WRITERS", "EVERYTHING_FILTER"}
+    ),
     "shell/preferences.py": frozenset({"PREFIX"}),
     # The two `View` members' values. Lowercase identifiers that the
     # segmented control keys on and a saved preference is written as -
     # the words a person reads are separate literals beside them.
     "views/reports.py": frozenset({"CHART", "TABLE"}),
-    "views/figures.py": frozenset({"SEVERITIES", "CASH_BASIS", "SPENDING_BASIS"}),
+    "figures.py": frozenset({"SEVERITIES", "CASH_BASIS", "SPENDING_BASIS"}),
     "theme/tokens.py": frozenset({"GENERIC_FALLBACK", "FONT_STACKS", "LIGHT", "DARK", "STATUS"}),
     "wizards/import_wizard.py": frozenset({"DATE_FORMATS", "STATEMENT_SUFFIXES"}),
     "charts/palette.py": frozenset({"TOO_MANY"}),

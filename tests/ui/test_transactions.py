@@ -94,7 +94,7 @@ above that, because this runs on CI machines of unknown mood and the thing
 being caught is a model that loads the table, not a slow afternoon."""
 
 FILTER_BUDGET_MS = 200.0
-"""docs/BUILD_PLAN.md: filtering returns in under 200 ms."""
+"""S44's target: filtering returns in under 200 ms."""
 
 
 # ---------------------------------------------------------------------------
@@ -1326,7 +1326,7 @@ def test_a_screenful_arrives_inside_a_frame(big: Repositories) -> None:
 @pytest.mark.slow
 @pytest.mark.performance
 def test_filtering_returns_inside_the_budget(big: Repositories) -> None:
-    """docs/BUILD_PLAN.md: filtering returns in under 200 ms."""
+    """S44's target: filtering returns in under 200 ms."""
     model = TransactionModel(big)
     narrowed = TransactionFilter(search="Shop 42")
 
@@ -1365,3 +1365,110 @@ def test_sorting_by_merchant_is_the_slow_one_and_this_is_the_number(
     taken = fastest(sort_and_read, repeats=2)
 
     assert taken < 2000.0, f"sorting by merchant took {taken:.0f} ms"
+
+
+# ---------------------------------------------------------------------------
+# Clicking the word that says what is wrong
+# ---------------------------------------------------------------------------
+
+
+def click_cell(view: TransactionsView, row: int, column: Column) -> None:
+    """Emit `clicked` the way a mouse press on that cell would.
+
+    Sent through the proxy's index rather than the model's, because the
+    view is what emits `clicked` and the view's indexes are the sorted
+    ones - a handler that forgot to map through the proxy would pass
+    this test if it were given a source index.
+    """
+    view.table.clicked.emit(view.table.proxy().index(row, int(column)))
+
+
+def test_clicking_the_category_cell_asks_for_the_picker(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """Every way of re-filing a row went through something that does not
+    name a category: select and press `C`, or open the detail pane. The
+    word `Uncategorised` sat in its own column saying there was a job to
+    do, and was the one thing that did not respond to being clicked."""
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.categorise_requested.connect(asked.append)
+
+    click_cell(view, 0, Column.CATEGORY)
+
+    assert asked == [(view.id_at(0),)]
+
+
+def test_clicking_any_other_cell_does_not(view: TransactionsView, ui: QApplication) -> None:
+    """The control. A click in the table is how rows are selected, and a
+    picker that opened on every one of them would make the screen
+    unusable rather than more usable."""
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.categorise_requested.connect(asked.append)
+
+    for column in (Column.PURCHASED, Column.MERCHANT, Column.AMOUNT, Column.ACCOUNT):
+        click_cell(view, 0, column)
+
+    assert asked == []
+
+
+def test_clicking_inside_a_selection_means_the_whole_selection(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """Somebody who has selected a dozen rows and clicks one of their
+    category cells means the dozen. Filing only the row they pressed
+    would throw the selection away without saying so."""
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.categorise_requested.connect(asked.append)
+    view.select_rows([0, 1, 2])
+
+    click_cell(view, 1, Column.CATEGORY)
+
+    assert asked == [view.selected_ids()]
+    assert len(asked[0]) == 3
+
+
+def test_clicking_outside_a_selection_means_the_row_pressed(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """The other half of the same rule, and the one a mouse actually
+    produces: Qt changes the selection to the clicked row before the
+    `clicked` signal, so the two branches agree in practice. The test
+    asserts the branch rather than the coincidence."""
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.categorise_requested.connect(asked.append)
+    view.select_rows([0, 1])
+
+    click_cell(view, 4, Column.CATEGORY)
+
+    assert asked == [(view.id_at(4),)]
+    assert view.id_at(4) not in view.selected_ids()
+
+
+def test_clicking_a_row_that_is_not_there_asks_for_nothing(
+    view: TransactionsView, ui: QApplication
+) -> None:
+    """The guard that an off-the-end index hits, which is reachable.
+
+    Found by writing the previous test against a row index the fixture
+    does not have: `id_at` returned `None`, the handler declined, and
+    the test failed with `[] == [(None,)]` - which is the handler being
+    right and the test being wrong. A picker opened on `None` would
+    have filed nothing and said it had.
+    """
+    view.show()
+    ui.processEvents()
+    asked: list[Any] = []
+    view.categorise_requested.connect(asked.append)
+
+    click_cell(view, 99, Column.CATEGORY)
+
+    assert view.id_at(99) is None
+    assert asked == []

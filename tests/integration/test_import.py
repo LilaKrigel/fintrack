@@ -409,7 +409,7 @@ def test_a_card_file_with_one_date_gets_a_charge_date(
     10 December - a different month from the one it was spent in, which is the
     single most confusing thing about an Israeli card. The cycle model behind
     this is still an assumption to check against a real Isracard or Cal
-    statement; see the note in docs/BUILD_PLAN.md.
+    statement; see the note in the build log.
     """
     assert card.id is not None
     path = statement(tmp_path / "card.csv", "20/11/2026,קפה לנדוור,14.00", header=CARD_HEADER)
@@ -887,3 +887,195 @@ def test_a_five_thousand_row_preview_is_fast(
 
     assert len(result.new) == 5000
     assert elapsed < 3.0, f"a 5,000-row preview took {elapsed:.2f}s against a 3s budget"
+
+
+def test_an_import_survives_a_failing_statistics_refresh(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    """The rows are in; a failure afterwards must not say otherwise.
+
+    `commit` refreshes the query planner's statistics on the line after
+    the write, and that call used to run bare. A database that had just
+    accepted the rows and written its audit entry could still raise on
+    the way out - locked by another connection, or a full disk - and
+    the exception came out of `commit`. The wizard reads that as "the
+    import failed" and says so, while the statement is in the ledger.
+    The obvious response to being told an import failed is to import
+    the file again, so the false failure was a route to the one thing
+    the whole deduplication design exists to prevent.
+    """
+    assert account.id is not None
+    path = statement(tmp_path / "nov.csv", "03/11/2026,קפה לנדוור,-14.00")
+    preview = service.preview(path, account_id=account.id)
+
+    def explode() -> None:
+        raise RuntimeError("database is locked")
+
+    repos.database.analyse = explode  # type: ignore[method-assign]
+
+    batch = service.commit(preview)
+
+    assert batch.id is not None
+    assert repos.transactions.count() == 1
+
+
+def test_the_statistics_refresh_is_still_attempted(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    """The control. Swallowing the error must not become skipping the call.
+
+    A stale plan is what S56 measured at 250 ms against a 300 ms target,
+    so the refresh earns its place; it just may not fail the import.
+    """
+    assert account.id is not None
+    path = statement(tmp_path / "nov.csv", "03/11/2026,קפה לנדוור,-14.00")
+    preview = service.preview(path, account_id=account.id)
+    called: list[bool] = []
+    repos.database.analyse = lambda: called.append(True)  # type: ignore[method-assign]
+
+    service.commit(preview)
+
+    assert called == [True]
+
+
+# ---------------------------------------------------------------------------
+# Files another application wrote
+# ---------------------------------------------------------------------------
+#
+# `ingest/foreign/` could read OFX and QIF from the day it was written and
+# nothing ever handed it a file: every path into the program went through a
+# column-mapping template, and neither format has columns. README promises
+# both directions - "if this project is abandoned tomorrow, nothing is
+# trapped" is half a promise if nothing can get in - so these are about the
+# join rather than about the parsers, which have their own tests.
+
+OFX_FILE = """OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+ENCODING:UTF-8
+
+<OFX>
+<BANKMSGSRSV1><STMTTRNRS><STMTRS>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20260302120000[2:GMT]
+<TRNAMT>-820.40
+<FITID>2026030201
+<NAME>SHUFERSAL DEAL
+<MEMO>weekly shop
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20260305
+<TRNAMT>9500.00
+<FITID>2026030501
+<NAME>SALARY
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1>
+</OFX>
+"""
+
+QIF_FILE = """!Type:Bank
+D03/15/2026
+T-820.40
+PSHUFERSAL DEAL
+Mweekly shop
+LFood:Groceries
+^
+D03/05/2026
+T9500.00
+PSALARY
+LIncome:Salary
+^
+"""
+
+
+def test_an_ofx_file_imports(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    path = tmp_path / "download.ofx"
+    path.write_text(OFX_FILE, encoding="utf-8")
+    assert account.id is not None
+
+    preview = service.preview(path, account_id=account.id)
+
+    assert len(preview.new) == 2
+    assert preview.template.id == "foreign-ofx"
+    service.commit(preview)
+    assert repos.transactions.count() == 2
+
+
+def test_a_qif_file_imports(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    path = tmp_path / "old-app.qif"
+    path.write_text(QIF_FILE, encoding="utf-8")
+    assert account.id is not None
+
+    preview = service.preview(path, account_id=account.id)
+
+    assert len(preview.new) == 2
+    assert preview.template.id == "foreign-qif"
+    service.commit(preview)
+    assert repos.transactions.count() == 2
+
+
+def test_a_foreign_import_writes_nothing_until_it_is_committed(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    path = tmp_path / "download.ofx"
+    path.write_text(OFX_FILE, encoding="utf-8")
+    assert account.id is not None
+
+    service.preview(path, account_id=account.id)
+
+    assert repos.transactions.count() == 0
+
+
+def test_the_same_foreign_file_twice_adds_nothing(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    """The reason the foreign path computes this program's identity hash
+    rather than trusting the file's own `FITID`: somebody migrating tries
+    one month first, and the second run must recognise it."""
+    path = tmp_path / "download.ofx"
+    path.write_text(OFX_FILE, encoding="utf-8")
+    assert account.id is not None
+
+    service.commit(service.preview(path, account_id=account.id))
+    again = service.preview(path, account_id=account.id)
+
+    assert len(again.new) == 0
+    assert len(again.duplicates) == 2
+
+
+def test_a_qif_import_can_be_undone(
+    service: ImportService, repos: Repositories, account: Account, tmp_path: Path
+) -> None:
+    path = tmp_path / "old-app.qif"
+    path.write_text(QIF_FILE, encoding="utf-8")
+    assert account.id is not None
+
+    batch = service.commit(service.preview(path, account_id=account.id))
+    assert batch.id is not None
+    service.undo(batch.id)
+
+    assert repos.transactions.count() == 0
+
+
+def test_a_template_the_user_built_still_wins_over_the_extension(
+    service: ImportService, account: Account, tmp_path: Path
+) -> None:
+    """Somebody whose own software writes a private `.qif` dialect has said
+    what the file is. Being overruled by its name is worse than not reading
+    it: the mapping they built would never be used."""
+    path = tmp_path / "actually-a-csv.qif"
+    path.write_text(f"{BANK_HEADER}\n01/03/2026,שופרסל,-820.40\n", encoding="utf-8")
+    assert account.id is not None
+
+    preview = service.preview(path, account_id=account.id, template=BANK_TEMPLATE)
+
+    assert preview.template.id == "test-bank"
+    assert len(preview.new) == 1

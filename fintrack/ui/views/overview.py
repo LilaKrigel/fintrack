@@ -52,10 +52,7 @@ from fintrack.core.money import Money
 from fintrack.storage.repositories import Repositories
 from fintrack.ui.charts.data import ChartData, Series
 from fintrack.ui.charts.forms import AreaChart, BarChart
-from fintrack.ui.i18n import tr
-from fintrack.ui.theme import tokens
-from fintrack.ui.theme.tokens import Mode
-from fintrack.ui.views.figures import (
+from fintrack.ui.figures import (
     Attention,
     Drill,
     Hero,
@@ -67,6 +64,9 @@ from fintrack.ui.views.figures import (
     human_day,
     net_worth_months,
 )
+from fintrack.ui.i18n import tr
+from fintrack.ui.theme import tokens
+from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.widgets import EmptyState, MoneyLabel, ProgressMeter, StatTile
 from fintrack.ui.widgets.scroller import scrolling
 

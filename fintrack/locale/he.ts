@@ -14,7 +14,7 @@
   the suite.
 
   The wording has not been reviewed by a native speaker. See the S53
-  note in docs/BUILD_PLAN.md.
+  note in the build log.
 -->
 <TS version="2.1" language="he_IL" sourcelanguage="en">
 <context>
@@ -26,6 +26,14 @@
     <message>
         <source>+{count} more</source>
         <translation>+עוד {count}</translation>
+    </message>
+    <message>
+        <source>A PDF cannot show Hebrew: the fonts every reader is guaranteed to have cannot encode it, so Hebrew names will appear as question marks. CSV and XLSX keep them. Write the PDF anyway?</source>
+        <translation>קובץ PDF אינו יכול להציג עברית: הגופנים שכל קורא מובטח שיהיו לו אינם מסוגלים לקודד אותה, ולכן שמות בעברית יופיעו כסימני שאלה. CSV ו-XLSX שומרים עליהם. לכתוב בכל זאת קובץ PDF?</translation>
+    </message>
+    <message>
+        <source>A backup only opens with this application. An export is plain JSON that anything can read - which also means anyone who finds the file can read it, so keep it somewhere you would keep a bank statement.</source>
+        <translation>גיבוי נפתח רק באמצעות יישום זה. ייצוא הוא JSON פשוט שכל תוכנה יכולה לקרוא - ומשמעות הדבר שגם כל מי שימצא את הקובץ יוכל לקרוא אותו, לכן שמרו אותו במקום שבו הייתם שומרים דף חשבון בנק.</translation>
     </message>
     <message>
         <source>A purchase is written as a negative number</source>
@@ -86,6 +94,46 @@
     <message>
         <source>Assigned</source>
         <translation>הוקצה</translation>
+    </message>
+    <message>
+        <source>Everything exported to</source>
+        <translation>הכול יוצא אל</translation>
+    </message>
+    <message>
+        <source>Export everything</source>
+        <translation>ייצוא הכול</translation>
+    </message>
+    <message>
+        <source>Export everything to JSON</source>
+        <translation>ייצוא הכול ל-JSON</translation>
+    </message>
+    <message>
+        <source>Import a JSON export</source>
+        <translation>ייבוא קובץ JSON מיוצא</translation>
+    </message>
+    <message>
+        <source>Imported from</source>
+        <translation>יובא מתוך</translation>
+    </message>
+    <message>
+        <source>The export could not be written.</source>
+        <translation>לא ניתן היה לכתוב את הייצוא.</translation>
+    </message>
+    <message>
+        <source>The file could not be imported.</source>
+        <translation>לא ניתן היה לייבא את הקובץ.</translation>
+    </message>
+    <message>
+        <source>The month</source>
+        <translation>החודש</translation>
+    </message>
+    <message>
+        <source>This adds everything in the file to the ledger you have open. It does not replace it, and rows that are already here will be here twice. Import anyway?</source>
+        <translation>פעולה זו מוסיפה את כל מה שבקובץ לפנקס הפתוח. היא אינה מחליפה אותו, ושורות שכבר נמצאות כאן יופיעו פעמיים. לייבא בכל זאת?</translation>
+    </message>
+    <message>
+        <source>This writes your whole ledger as plain, unencrypted JSON. Anyone who opens the file can read every transaction in it. Write it anyway?</source>
+        <translation>פעולה זו כותבת את כל הפנקס כ-JSON פשוט ולא מוצפן. כל מי שיפתח את הקובץ יוכל לקרוא כל תנועה שבו. לכתוב בכל זאת?</translation>
     </message>
     <message>
         <source>{} characters or more is a good target. Longer beats cleverer.</source>
@@ -682,6 +730,34 @@
     <message>
         <source>Overview</source>
         <translation>סקירה</translation>
+    </message>
+    <message>
+        <source>Categorise</source>
+        <translation>סיווג</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>חזרה</translation>
+    </message>
+    <message>
+        <source>Back to the screen you came from (Alt+Left)</source>
+        <translation>חזרה למסך שממנו הגעת (Alt+Left)</translation>
+    </message>
+    <message>
+        <source>Sort the uncategorised transactions into categories</source>
+        <translation>שיוך העסקאות שטרם סווגו לקטגוריות</translation>
+    </message>
+    <message>
+        <source>{filed} categorised, {left} still need you</source>
+        <translation>סווגו {filed}, נותרו {left} לטיפולך</translation>
+    </message>
+    <message>
+        <source>{filed} categorised</source>
+        <translation>סווגו {filed}</translation>
+    </message>
+    <message>
+        <source>Nothing left to categorise automatically</source>
+        <translation>אין עוד מה לסווג אוטומטית</translation>
     </message>
     <message>
         <source>Accounts</source>

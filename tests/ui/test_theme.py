@@ -902,3 +902,58 @@ def test_a_sidebar_that_is_gone_does_not_repaint_itself(
     del bar
     clean_app.processEvents()  # the delete and the queued repaint race here
     clean_app.processEvents()
+
+
+# ---------------------------------------------------------------------------
+# A role nothing styles
+# ---------------------------------------------------------------------------
+
+UI_SOURCE = Path(__file__).resolve().parents[2] / "fintrack" / "ui"
+
+ASKS_FOR_A_ROLE = re.compile(r'"role",\s*"([a-z_0-9]+)"')
+
+INERT_ROLES = frozenset({"heading", "row", "title"})
+"""**Known defect: roles asked for that the stylesheet does not style.**
+
+Twelve call sites across `accounts.py`, `alerts.py`, `networth.py`,
+`reports.py`, `settings.py` and `wizards/onboarding.py` set one of
+these, and `qss.py` has no rule for any of them - so a widget that
+asked to be a heading is drawn as body text and nothing says so.
+`setProperty` cannot fail: an unknown role is not an error, it is a
+silent no-op, which is why this went unnoticed through every theme
+test in this file.
+
+Pinned rather than fixed. Styling them changes the look of six screens
+at once and each wants a decision about which row of the type scale it
+belongs on, which is a design question and not a bug fix. Listing them
+here means a *new* one fails this test, and means fixing one of these
+fails it too - at which point the name comes off this list.
+"""
+
+
+def test_every_role_a_widget_asks_for_is_one_the_stylesheet_styles(
+    clean_app: QApplication,
+) -> None:
+    """`setProperty("role", ...)` is unchecked, so a typo is invisible.
+
+    This is the trap the `money_label` role would have fallen into. The
+    token for it had existed since the type scale was written and
+    nothing was wired to it; adding `setProperty("role", "money_label")`
+    without the matching rule in `qss.py` would have left the calendar's
+    day totals looking exactly as they did before, with a test asserting
+    the property and passing.
+    """
+    ThemeManager(clean_app, Mode.LIGHT)
+    sheet = clean_app.styleSheet()
+    assert sheet, "no stylesheet to audit"
+
+    asked: set[str] = set()
+    for source in UI_SOURCE.rglob("*.py"):
+        asked.update(ASKS_FOR_A_ROLE.findall(source.read_text(encoding="utf-8")))
+    assert len(asked) > 5, "the scan found almost no roles - has the spelling changed?"
+
+    unstyled = {role for role in asked if f'role="{role}"' not in sheet}
+    assert unstyled == INERT_ROLES, (
+        f"roles asked for but not styled: {sorted(unstyled)}; "
+        f"expected the known set {sorted(INERT_ROLES)}"
+    )

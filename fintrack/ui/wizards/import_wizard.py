@@ -98,10 +98,27 @@ spreadsheet opens instantly."""
 PARSED_PREVIEW_ROWS: Final = 3
 """docs/DESIGN.md section 8: a live preview of three parsed rows."""
 
-STATEMENT_SUFFIXES: Final = (".csv", ".txt", ".tsv", ".xls", ".xlsx", ".htm", ".html", ".pdf")
+STATEMENT_SUFFIXES: Final = (
+    ".csv",
+    ".txt",
+    ".tsv",
+    ".xls",
+    ".xlsx",
+    ".htm",
+    ".html",
+    ".pdf",
+    ".ofx",
+    ".qfx",
+    ".qif",
+)
 """What a statement might be called. Used only to decide what to pick up out
 of a folder - a file named explicitly is tried whatever it is called, because
-sniffing reads the bytes and the name is not evidence."""
+sniffing reads the bytes and the name is not evidence.
+
+The last three are the exception to that last sentence, and the pipeline says
+why: OFX and QIF are plain text that sniffing calls CSV, so for those the name
+is the evidence. They are here so that somebody pointing the wizard at the
+folder their old application exported into sees the files."""
 
 DETECT: Final = "Detect automatically"
 

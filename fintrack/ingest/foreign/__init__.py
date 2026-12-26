@@ -31,6 +31,7 @@ from __future__ import annotations
 from fintrack.ingest.foreign.base import (
     ForeignError,
     ForeignRow,
+    Reading,
     Source,
     categories_in,
     to_transactions,
@@ -47,6 +48,7 @@ __all__ = [
     "COLUMN_ALIASES",
     "ForeignError",
     "ForeignRow",
+    "Reading",
     "Source",
     "categories_in",
     "read_generic_csv",

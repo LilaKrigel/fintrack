@@ -323,7 +323,7 @@ def test_a_tag_report_from_the_database_sees_no_tags_yet(
     load tags - it says so, and loading them would be a query per row -
     so a tag report over service-fetched rows is all `untagged`. The
     screen is right; the pipeline below it is not finished, and the gap
-    is recorded against S07 in docs/BUILD_PLAN.md."""
+    is recorded against S07 in the build log."""
     view = ReportsView(service, today=TODAY)
     view.grouping.setCurrentIndex(_index_of(view, GroupBy.TAG))
     view.dates.set_custom(date(2026, 3, 1), date(2026, 4, 30))
@@ -706,6 +706,63 @@ def test_the_instalment_line_cannot_be_drilled(
     assert len(plain) == 1
     assert not isinstance(plain[0], SheetRow)
     assert not isinstance(plain[0], Drillable)
+
+
+def test_a_payments_deal_in_the_ledger_reaches_the_sheet_on_its_own(
+    ui: QApplication, repos: Repositories, bank: Account, card: Account
+) -> None:
+    """Nothing in the application ever passed `plans`, so a household
+    paying for a sofa over four months saw no debt at all - the screen
+    defaulted to an empty sequence and every test filled it in by hand.
+    The charges are in the ledger; the sheet reads them."""
+    for index in range(2):
+        repos.transactions.add(
+            a_row(
+                card,
+                day=10,
+                month=2 + index,
+                amount="-500.00",
+                merchant=f"\u05e1\u05e4\u05d4 \u05ea\u05e9\u05dc\u05d5\u05dd {index + 1} \u05de\u05ea\u05d5\u05da 4",
+            )
+        )
+
+    view = NetWorthView(repos, today=TODAY)
+    sheet = view.sheet
+
+    assert sheet is not None
+    assert sheet.installments == M("1000")
+
+
+def test_plans_passed_in_still_win(
+    ui: QApplication, repos: Repositories, bank: Account, card: Account
+) -> None:
+    """A test that wants one sofa and nothing else says so, and the
+    ledger is not consulted."""
+    repos.transactions.add(
+        a_row(
+            card,
+            day=10,
+            month=2,
+            amount="-99.00",
+            merchant="\u05ea\u05e9\u05dc\u05d5\u05dd 1 \u05de\u05ea\u05d5\u05da 3",
+        )
+    )
+
+    view = NetWorthView(repos, today=TODAY, plans=[_a_sofa(card)])
+    sheet = view.sheet
+
+    assert sheet is not None
+    assert sheet.installments == M("1000")
+
+
+def test_a_ledger_with_no_deals_owes_nothing(
+    ui: QApplication, repos: Repositories, bank: Account, card: Account, ledger: None
+) -> None:
+    view = NetWorthView(repos, today=TODAY)
+    sheet = view.sheet
+
+    assert sheet is not None
+    assert sheet.installments == M("0")
 
 
 def _plain_rows(view: NetWorthView) -> list[PlainRow]:

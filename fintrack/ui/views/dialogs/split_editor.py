@@ -1,6 +1,6 @@
 """Dividing one transaction across categories, with the remainder in sight.
 
-docs/BUILD_PLAN.md S45: "the split editor with live remainder", and "a split
+S45 asks for "the split editor with live remainder", and "a split
 cannot be saved unbalanced". That guarantee is made twice on purpose. The
 Save button is disabled while anything is unplaced, which is what a person
 meets; `save()` raises `SplitError` whatever the button looks like, which is

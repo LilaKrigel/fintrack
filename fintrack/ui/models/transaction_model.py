@@ -125,10 +125,6 @@ class Row:
     def transaction_id(self) -> int | None:
         return self.transaction.id
 
-    @property
-    def is_categorised(self) -> bool:
-        return self.transaction.category_id is not None
-
 
 class TransactionModel(QAbstractTableModel):
     """The ledger, one page at a time."""

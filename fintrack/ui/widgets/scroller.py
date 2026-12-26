@@ -34,7 +34,7 @@ from PySide6.QtWidgets import QFrame, QScrollArea, QWidget
 __all__ = ["scrolling"]
 
 
-def scrolling(content: QWidget, *, name: str) -> QScrollArea:
+def scrolling(content: QWidget, *, name: str, sideways: bool = False) -> QScrollArea:
     """`content`, in a scroll area that looks like no scroll area.
 
     The area takes ownership of `content`, so the caller hands over a
@@ -49,6 +49,15 @@ def scrolling(content: QWidget, *, name: str) -> QScrollArea:
     added without a name. The stop is worth keeping: a region that
     scrolls should be reachable from the keyboard on its own, not only
     by tabbing to something inside it and hoping the view follows.
+
+    `sideways` lets the content keep a width the viewport cannot give
+    it. Off by default, and deliberately: a panel of rows that scrolls
+    horizontally is a panel whose text has stopped wrapping, which is
+    nearly always a layout mistake rather than an intention. The one
+    place it is an intention is the calendar grid, where seven columns
+    each have to be wide enough for a whole amount - an amount may be
+    absent, but it may never be partial, and a cut number still looks
+    like data.
     """
     area = QScrollArea()
     area.setAccessibleName(name)
@@ -57,7 +66,9 @@ def scrolling(content: QWidget, *, name: str) -> QScrollArea:
     # the top-left corner of the viewport rather than filling it.
     area.setWidgetResizable(True)
     area.setFrameShape(QFrame.Shape.NoFrame)
-    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setHorizontalScrollBarPolicy(
+        Qt.ScrollBarPolicy.ScrollBarAsNeeded if sideways else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    )
     area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     # The viewport is a plain child widget and would otherwise take the
     # default window colour, which is not the colour of the page it is

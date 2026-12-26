@@ -18,6 +18,7 @@ someone has to remember.
 from __future__ import annotations
 
 import threading
+from contextlib import suppress
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -93,7 +94,7 @@ class ImportService:
             progress=progress,
             cancel=cancel,
         )
-        return replace(result, file_seen_before=self._repos.imports.has_file_hash(result.file_hash))
+        return replace(result, file_seen_before=self.already_imported(result.file_hash))
 
     # -- step two ----------------------------------------------------------
 
@@ -111,9 +112,26 @@ class ImportService:
         import is the one moment the table changes shape enough for
         them to matter, and a plan chosen from stale statistics is how
         a report that was fast in January becomes slow in June.
+
+        **The refresh cannot fail the import, and it used to be able
+        to.** `analyse()` ran bare on the line after the commit, so a
+        database that had just accepted three hundred rows and written
+        its audit entry could still raise on the way out - the file
+        locked by another connection, the disk full after the write -
+        and the caller would see an exception from `commit`. The
+        wizard reads that as "the import failed" and says so, while
+        the rows are in the ledger: the worst possible answer, because
+        the obvious response is to import the file again.
+
+        So the statistics are best-effort. They are an optimisation
+        and nothing reads them for correctness; a stale plan makes a
+        report slow, and a false failure here makes a person duplicate
+        their statement. `ANALYZE` is cheap to retry and the next
+        import runs it again anyway.
         """
         batch = pipeline_commit(preview, self._repos, source=source, now=now, progress=progress)
-        self._repos.database.analyse()
+        with suppress(Exception):
+            self._repos.database.analyse()
         return batch
 
     def undo(self, batch_id: int) -> int:

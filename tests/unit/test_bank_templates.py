@@ -16,7 +16,7 @@ descriptions of these exports rather than from files in hand, and the real
 thing will correct them. What the test guarantees today is that the chain
 holds together and that a change to any link is caught; what it cannot
 guarantee is that Leumi's November export looks like `leumi_current.xls`.
-That distinction is recorded in docs/BUILD_PLAN.md too, so it does not get
+That distinction is recorded in the build log too, so it does not get
 lost in a passing test run.
 
 `cal-card-xlsx` is the first one measured from a real export, and its
@@ -42,6 +42,7 @@ from fintrack.ingest.normalize import find_stated_charge_date, normalise
 from fintrack.ingest.readers.base import find_header, select_data_rows
 from fintrack.ingest.readers.csv_reader import read_csv
 from fintrack.ingest.readers.html_xls import read_html_xls
+from fintrack.ingest.readers.xls import read_xls
 from fintrack.ingest.readers.xlsx import read_xlsx
 from fintrack.ingest.sniff import FileFormat, sniff
 from fintrack.ingest.templates import (
@@ -56,6 +57,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "statements"
 READERS = {
     FileFormat.CSV: read_csv,
     FileFormat.XLSX: read_xlsx,
+    FileFormat.XLS: read_xls,
     FileFormat.HTML: read_html_xls,
 }
 
@@ -126,9 +128,9 @@ CASES = (
     # rather than for the institutions themselves. See the table in
     # `fintrack/ingest/banks/__init__.py`.
     Expected(
-        "fibi_current.csv",
+        "fibi_current.xls",
         "fibi-current",
-        FileFormat.CSV,
+        FileFormat.XLS,
         (*SPENDING, REFUND, SALARY),
     ),
     Expected(
@@ -376,20 +378,34 @@ def test_a_card_writes_a_purchase_positive_and_an_account_writes_it_negative() -
     assert all(negative for _, negative in accounts), f"an account writing it positive: {accounts}"
 
 
-def test_all_three_sign_conventions_are_shipped_and_exercised() -> None:
-    """`SignConvention` has three members and the parser has three
-    branches. Two of them were covered by a shipped template and a
-    fixture; `type_column` was covered by a unit test of the parser and
-    nothing else, which is the kind of gap a real file finds first.
+def test_the_sign_conventions_that_ship_are_the_ones_a_file_exercises() -> None:
+    """**This test used to assert all three, and a real file took one away.**
+
+    `SignConvention` has three members and the parser has three
+    branches. `fibi-current` was the only template claiming
+    `type_column` - one unsigned amount column beside a column of words
+    saying חובה or זכות - and that claim was guesswork. The institution's
+    real export has a debit column and a credit column, so the template
+    was corrected and the convention lost its only shipped user.
+
+    The honest assertion is therefore this one, and it is a tripwire
+    rather than a celebration: `type_column` is implemented and covered
+    by a unit test of the parser, and no file in this repository
+    exercises it. Whoever ships a template that does will have to come
+    here and say so deliberately, which is the point.
     """
     shipped = {template.sign for template in shipped_templates()}
-    assert shipped == set(SignConvention)
+    assert shipped == {SignConvention.SIGNED, SignConvention.DEBIT_CREDIT}
+    assert SignConvention.TYPE_COLUMN not in shipped, (
+        "a template now uses type_column - add its fixture to CASES and "
+        "assert the convention here rather than deleting this line"
+    )
 
     tested = {
         shipped_templates().get(case.template_id).sign  # type: ignore[union-attr]
         for case in CASES
     }
-    assert tested == set(SignConvention)
+    assert tested == shipped, "a shipped convention that no fixture reads"
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if REFUND in c.rows], ids=ids)
@@ -400,9 +416,9 @@ def test_a_refund_comes_back_positive_whichever_way_the_file_writes_it(
 
     `diners_card.xlsx` writes its purchases positive and its refund
     negative. `onezero_current.csv` writes purchases negative and the
-    refund positive. `fibi_current.csv` writes neither - it says זכות in
-    a column. Three conventions, and the ledger has to end up with the
-    same row.
+    refund positive. `fibi_current.xls` writes neither - it has a debit
+    column and a credit column, and which one is filled is the answer.
+    Three conventions, and the ledger has to end up with the same row.
     """
     template = shipped_templates().get(case.template_id)
     assert template is not None

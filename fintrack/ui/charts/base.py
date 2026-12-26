@@ -1,6 +1,6 @@
 """The panel every chart is: a title, a canvas, the same numbers as a table.
 
-docs/BUILD_PLAN.md S46 asks for an API that makes a wrong chart impossible
+S46 asks for an API that makes a wrong chart impossible
 rather than a style guide that asks nicely. Three rules are enforced here,
 in the one place every form passes through:
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import QLabel, QLineEdit, QSizePolicy, QWidget
 
 from fintrack.core.money import Money, MoneyError
@@ -151,6 +151,35 @@ class MoneyLabel(QLabel):
         style = self.style()
         style.unpolish(self)
         style.polish(self)
+        self._claim_its_width()
+
+    def changeEvent(self, event: QEvent) -> None:
+        """The type scale is a setting, so the width is not fixed once."""
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._claim_its_width()
+
+    def _claim_its_width(self) -> None:
+        """Refuse to be drawn narrower than the number in this label.
+
+        A `Minimum` size policy says the hint *is* the minimum, and for
+        most of this application that was enough. It was not enough in a
+        crowded row: a header carrying two arrows, a month, two buttons
+        and a named amount handed this label 139 pixels of the 140 it
+        asked for, and one pixel is the difference between `+₪5,908.80`
+        and `+₪5,908.8` - which reads as a real amount and is not one.
+
+        So the minimum is set outright rather than implied. Every place
+        that has run into this - a day cell, a balance-sheet row, this
+        header - fixed it locally by letting the text beside the figure
+        elide, and each of those is right and none of them is the rule.
+        The rule is that an amount is the incompressible thing on its
+        row, and it belongs here, once, where every amount in the
+        program inherits it. What gives way instead is whatever is
+        elastic beside it; where nothing is, the layout grows and its
+        container scrolls.
+        """
+        self.setMinimumWidth(self.sizeHint().width())
 
 
 class MoneyField(QLineEdit):

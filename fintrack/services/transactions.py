@@ -1,6 +1,6 @@
 """Changing many transactions at once, so that one click can be taken back.
 
-docs/BUILD_PLAN.md lists three files for S44 and all three are in `ui/`. This
+S44 lists three files and all three are in `ui/`. This
 is a fourth, and it exists because docs/DESIGN.md section 2 says `ui/` holds
 no business logic: "every bulk action is undoable" is not a property of a
 table widget, it is a rule about how writes are recorded, and a `QWidget` that
@@ -42,7 +42,7 @@ from enum import StrEnum
 from typing import Any, Final
 
 from fintrack.core.models import CategorySource, Split, Tag
-from fintrack.storage.audit import AuditSource, UndoError, new_batch_id
+from fintrack.storage.audit import AuditSource, new_batch_id
 from fintrack.storage.repositories import Repositories
 
 ENTITY: Final = "txn"
@@ -242,14 +242,6 @@ class TransactionService:
             undone = self._repos.audit.undo_batch(batch_id)
         self._put_back(batch)
         return undone if batch.in_audit_log else len(batch.restorations)
-
-    def can_undo(self, batch_id: str) -> bool:
-        if batch_id in self._batches:
-            return True
-        try:
-            return bool(self._repos.audit.entries(batch_id=batch_id, include_undone=False))
-        except UndoError:  # pragma: no cover - entries does not raise today
-            return False
 
     def _put_back(self, batch: _Batch) -> None:
         for item in batch.restorations:

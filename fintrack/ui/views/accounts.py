@@ -39,9 +39,9 @@ from fintrack.core.models import Account, BalanceAssertion
 from fintrack.core.money import Money
 from fintrack.core.reconcile import Cause, Reconciliation, reconcile_series
 from fintrack.storage.repositories import Repositories, TransactionFilter
+from fintrack.ui.figures import Drill
 from fintrack.ui.i18n import names, tr
 from fintrack.ui.theme import tokens
-from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import EMPTY_GLYPH, Drillable, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyLabel
 

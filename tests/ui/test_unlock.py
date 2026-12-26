@@ -722,7 +722,7 @@ def test_the_card_really_is_a_card(ui: QApplication, session: Session, database_
     names QFrame and because an unstyled QWidget does not draw a background
     from a stylesheet at all. Four widgets elsewhere in `ui/` set that
     property on a `QWidget` and have never had a surface under them - see
-    docs/BUILD_PLAN.md. This is the test that would have said so.
+    the build log. This is the test that would have said so.
     """
     view = make_view(session, database_path)
     view.resize(900, 600)

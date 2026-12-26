@@ -217,6 +217,36 @@ def test_an_amount_knows_what_it_is_worth_as_well_as_what_it_says(ui: QApplicati
     assert label.text() == ""
 
 
+def test_an_amount_refuses_to_be_drawn_narrower_than_itself(ui: QApplication) -> None:
+    """The rule, in the one place every amount inherits it.
+
+    A `Minimum` size policy was not enough in a crowded row: a header
+    handed one of these 139 pixels of the 140 it asked for, and one
+    pixel is the difference between an amount and a different amount.
+    """
+    label = MoneyLabel(Money.parse("-5908.80"))
+    assert label.minimumWidth() == label.sizeHint().width()
+    assert label.minimumWidth() > 0
+
+
+def test_the_width_it_claims_follows_the_number_in_it(ui: QApplication) -> None:
+    """A fixed minimum would be wrong the moment the amount changed."""
+    label = MoneyLabel(Money.parse("-1.00"))
+    narrow = label.minimumWidth()
+
+    label.set_amount(Money.parse("-123456.78"))
+
+    assert label.minimumWidth() > narrow
+    assert label.minimumWidth() == label.sizeHint().width()
+
+
+def test_an_empty_amount_claims_nothing(ui: QApplication) -> None:
+    """A row with no figure in it should not reserve room for one."""
+    label = MoneyLabel(Money.parse("-123456.78"))
+    label.set_amount(None)
+    assert label.minimumWidth() == label.sizeHint().width()
+
+
 def test_as_of_is_a_tooltip_rather_than_more_text(ui: QApplication) -> None:
     """Every balance is as of some moment, and a table that said so in every
     row would be unreadable."""

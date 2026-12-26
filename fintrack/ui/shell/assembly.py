@@ -16,7 +16,7 @@ either could be checked.
 
 **It lives beside the shell rather than in `services/` because of the
 layering rule.** `budget_rows` and the other repository-to-core helpers are
-already in `ui/views/figures.py`, and a service may not import from `ui`.
+already in `ui/figures.py`, and a service may not import from `ui`.
 Putting a second assembler underneath them would mean two places that turn
 a database into figures, which is worse than one in a slightly odd spot.
 """
@@ -34,7 +34,7 @@ from fintrack.core.models import Transaction
 from fintrack.core.reconcile import Reconciliation, reconcile_series
 from fintrack.core.recurring import Found, find_recurring
 from fintrack.storage.repositories import Repositories, TransactionFilter
-from fintrack.ui.views.figures import SEVERITIES, Attention, budget_rows
+from fintrack.ui.figures import SEVERITIES, Attention, budget_rows
 
 LOOKBACK_DAYS: Final = 180
 """How far back a sweep reads the ledger.

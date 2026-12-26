@@ -39,9 +39,11 @@ by row rather than a sum.
 *Whether direction is a sign at all.* Some exports have no signs. Two
 columns, חובה and זכות, and whichever is filled decides
 (`debit_credit`); or one unsigned column plus a word
-(`type_column` - `fibi-current` is the one shipped template that uses
-it). All three conventions turn up in Israeli statements, sometimes from
-one bank in two different exports.
+(`type_column` - implemented, unit-tested, and used by no shipped
+template: `fibi-current` claimed it until a real export of that bank
+showed two amount columns instead, and inventing another claimant would
+repeat the mistake). All three conventions turn up in Israeli
+statements, sometimes from one bank in two different exports.
 
 *Which amount is the amount.* `סכום עסקה` is what the thing cost, in
 whatever currency it was bought in. `סכום חיוב` is what the card is
@@ -68,11 +70,12 @@ often as in UTF-8, and Excel writes a byte-order mark.
 
 The fixtures in tests/fixtures/statements hold invented data only. No real
 statement belongs in this repository, and `test_bank_templates.py` checks
-that mechanically rather than trusting anyone's memory. Three of them -
-`fibi_current.csv`, `onezero_current.csv`, `diners_card.xlsx` - exist for
-the conventions above rather than for the institutions: the third sign
-convention, the inverted sign, a two-digit year, an instalment and a
-refund.
+that mechanically rather than trusting anyone's memory. Two of them -
+`onezero_current.csv` and `diners_card.xlsx` - exist for the conventions
+above rather than for the institutions: the inverted sign, a two-digit
+year, an instalment and a refund. Two others - `cal_card_xlsx.xlsx` and
+`fibi_current.xls` - have the shape of a real download, because a real
+download is what corrected them; their data is invented like the rest.
 """
 
 from __future__ import annotations

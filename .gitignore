@@ -39,3 +39,6 @@ my_data/
 .idea/
 Thumbs.db
 desktop.ini
+
+# The build plan is the builders's working document, not the product.
+docs/BUILD_PLAN.md

@@ -438,7 +438,7 @@ def test_rows_the_template_dropped_are_in_the_table_too(
     comes from - but `select_data_rows` runs first in the pipeline and
     removes those rows before the preview is assembled, so today the field
     always arrives empty. The gap is in `ingest`, and is recorded in
-    docs/BUILD_PLAN.md; this screen handles the field it is given.
+    the build log; this screen handles the field it is given.
     """
     real = preview_of(service, three_rows(tmp_path / "march.csv"), account)
     with_dropped = replace(

@@ -28,7 +28,7 @@ code path that can disagree with the first about what is hidden.
 memory.** `transaction` and `account` have tables; alert state does
 not, so a dismissal currently lasts as long as the window is open. The
 protocol is what a durable store will have to satisfy, and the gap is
-recorded against S03 and S07 in docs/BUILD_PLAN.md rather than papered
+recorded against S03 and S07 in the build log rather than papered
 over with a half-table here.
 """
 

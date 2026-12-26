@@ -8,7 +8,7 @@ it as a single loan at a blended rate gives an answer that is roughly
 right every month and wrong by tens of thousands over the term.
 
 **This is the most intricate arithmetic in the application and the
-likeliest place for a silent error**, which is why docs/BUILD_PLAN.md
+likeliest place for a silent error**, which is why the build notes
 says the package is not accepted until a schedule has been checked
 against a real lender statement. That check has not been done. What
 has been done is the next best thing available without one: the

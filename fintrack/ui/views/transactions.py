@@ -56,7 +56,6 @@ from PySide6.QtWidgets import (
 )
 
 from fintrack.core.dates import Period
-from fintrack.core.models import CategorySource
 from fintrack.services.transactions import BulkResult, TransactionService
 from fintrack.storage.db import DatabaseError
 from fintrack.storage.repositories import Repositories, SortBy, TransactionFilter
@@ -196,6 +195,7 @@ class TransactionsView(QWidget):
         self._tame_sorting()
         self.table.selectionModel().selectionChanged.connect(self._selection_changed)
         self.table.doubleClicked.connect(lambda _: self._open_detail())
+        self.table.clicked.connect(self._cell_clicked)
         body.addWidget(self.table, stretch=1)
 
         # `EmptyState` has taken an action button since it was written
@@ -457,13 +457,46 @@ class TransactionsView(QWidget):
         """The transaction ids selected, in the order the table shows them."""
         model = self.table.selectionModel()
         rows = sorted({index.row() for index in model.selectedIndexes()})
-        found = []
-        for row in rows:
-            source = self.table.source_index(self.table.proxy().index(row, 0))
-            value = self.model.data(source, ID_ROLE)
-            if isinstance(value, int):
-                found.append(value)
+        found = [found_id for row in rows if (found_id := self.id_at(row)) is not None]
         return tuple(found)
+
+    def id_at(self, row: int) -> int | None:
+        """The transaction id at a position in the table as it is sorted."""
+        source = self.table.source_index(self.table.proxy().index(row, 0))
+        value = self.model.data(source, ID_ROLE)
+        return value if isinstance(value, int) else None
+
+    def _cell_clicked(self, index: object) -> None:
+        """A click in the Category column asks for the picker.
+
+        **The column that says what is wrong is the one to press.** Every
+        way of re-filing a row went through something that does not name
+        a category: select the row and press `C`, or open the detail pane
+        and find a button there. The word `Uncategorised` sat in its own
+        column on eighteen rows, which is the application telling somebody
+        eighteen times that there is a job to do, and the one thing it did
+        not respond to was being clicked.
+
+        One click, not two: the double click belongs to the detail pane and
+        taking it here would be taking it from there. A click on this cell
+        is unambiguous - nothing else is reachable by clicking it - so
+        there is nothing for the second click to disambiguate.
+
+        **What it applies to.** The selection, when the clicked row is part
+        of it: somebody who has selected a dozen rows and clicks one of
+        their category cells means the dozen, and filing only the one they
+        pressed would silently throw the selection away. Otherwise the row
+        pressed, which Qt has just made the selection anyway.
+        """
+        column = getattr(index, "column", None)
+        row = getattr(index, "row", None)
+        if column is None or row is None or int(column()) != int(Column.CATEGORY):
+            return
+        clicked = self.id_at(int(row()))
+        if clicked is None:
+            return
+        chosen = self.selected_ids()
+        self.categorise_requested.emit(chosen if clicked in chosen else (clicked,))
 
     def select_rows(self, rows: Sequence[int]) -> None:
         """Select by position, for the keyboard and for tests."""
@@ -515,25 +548,14 @@ class TransactionsView(QWidget):
 
     # -- the bulk actions --------------------------------------------------
 
-    def categorise_selection(
-        self,
-        category_id: int | None,
-        *,
-        source: CategorySource = CategorySource.USER,
-        confidence: int | None = None,
-    ) -> BulkResult:
-        """Called by S45's category picker, and by the tests."""
-        return self._after(
-            self._service.categorise(
-                self.selected_ids(), category_id, source=source, confidence=confidence
-            )
-        )
-
-    def tag_selection(self, name: str) -> BulkResult:
-        return self._after(self._service.tag(self.selected_ids(), name))
-
-    def untag_selection(self, name: str) -> BulkResult:
-        return self._after(self._service.untag(self.selected_ids(), name))
+    # Categorising, tagging and untagging a selection used to live here too,
+    # as three methods that called the service and were called by nothing.
+    # The docstring on the first of them said "called by S45's category
+    # picker", and it was not: the picker emits `categorise_requested` and
+    # the shell does the work, because the shell is what owns the toast, the
+    # refresh and the undo. Three unreachable copies of that path were three
+    # places for it to drift. Deleting is the fix. `delete_selection` stays
+    # because the Delete key really does call it.
 
     def delete_selection(self) -> BulkResult | None:
         """No confirmation. docs/DESIGN.md section 9 prefers an Undo toast,

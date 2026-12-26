@@ -831,3 +831,71 @@ def test_the_sidebar_tells_the_stylesheet_which_way_it_runs(
     window.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
     ui.processEvents()
     assert window.sidebar.property("dir") == "ltr"
+
+
+# ---------------------------------------------------------------------------
+# The way out of a drill-through
+# ---------------------------------------------------------------------------
+
+
+def test_the_window_offers_no_way_back_from_where_you_started(window: MainWindow) -> None:
+    """Hidden rather than disabled, and the control for the next test.
+
+    A button that is permanently grey teaches people to stop reading the
+    row it sits in, and on the screen the application opens on there is
+    genuinely nowhere to go back to.
+    """
+    assert not window.back_button.isVisibleTo(window)
+    assert not window.navigator.can_go_back
+
+
+def test_the_window_offers_a_way_back_once_there_is_one(
+    window: MainWindow, ui: QApplication
+) -> None:
+    """`Navigator` has had `back()` and `can_go_back` since S42, with a
+    test exercising both, and nothing on screen called either: the
+    history was kept and could not be walked."""
+    window.navigator.go_to(Screen.CALENDAR)
+    ui.processEvents()
+
+    assert window.back_button.isVisibleTo(window)
+
+
+def test_going_back_returns_to_the_screen_you_drilled_from(
+    window: MainWindow, ui: QApplication
+) -> None:
+    """Why a drill-through needed it.
+
+    Five screens send you to Transactions with a filter on it and they
+    all land on the same table, where nothing says which of them you
+    came from. The sidebar is a way to a screen, not a way back.
+    """
+    window.navigator.go_to(Screen.CALENDAR)
+    window.navigator.go_to(Screen.TRANSACTIONS)
+    ui.processEvents()
+
+    window.back_button.click()
+    ui.processEvents()
+
+    assert window.current_screen() is Screen.CALENDAR
+    # Still offered, because there is still somewhere behind: the
+    # history unwinds a step at a time rather than emptying. This
+    # assertion was the other way round when written, which is the
+    # mistake the button is there to prevent people making by hand.
+    assert window.back_button.isVisibleTo(window)
+
+    window.back_button.click()
+    ui.processEvents()
+
+    assert window.current_screen() is Screen.OVERVIEW
+    assert not window.back_button.isVisibleTo(window)
+
+
+def test_the_way_back_is_also_a_keystroke(window: MainWindow, ui: QApplication) -> None:
+    window.navigator.go_to(Screen.REPORTS)
+    ui.processEvents()
+
+    assert window.go_back()
+
+    assert window.current_screen() is Screen.OVERVIEW
+    assert not window.go_back()

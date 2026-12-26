@@ -436,6 +436,108 @@ def test_an_export_can_be_refused_before_it_is_written(
     assert not target.exists()
 
 
+def test_exporting_everything_writes_json(
+    opened: ApplicationWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """README says "if this project is abandoned tomorrow, nothing is
+    trapped". `storage/exporter.py` could write the whole ledger as JSON
+    from the day it was written and no button called it, so the promise
+    was one the application could not keep."""
+    import json
+
+    from PySide6.QtWidgets import QMessageBox
+
+    target = tmp_path / "everything.json"
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QFileDialog.getSaveFileName",
+        lambda *a, **k: (str(target), "JSON (*.json)"),
+    )
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QMessageBox.question",
+        lambda *a, **k: QMessageBox.StandardButton.Yes,
+    )
+
+    opened.export_everything()
+
+    assert target.exists()
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    assert "accounts" in payload
+
+
+def test_an_export_of_everything_can_be_refused(
+    opened: ApplicationWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file is plain, unencrypted JSON. Somebody who says no gets none."""
+    from PySide6.QtWidgets import QMessageBox
+
+    target = tmp_path / "nope.json"
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QFileDialog.getSaveFileName",
+        lambda *a, **k: (str(target), "JSON (*.json)"),
+    )
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QMessageBox.question",
+        lambda *a, **k: QMessageBox.StandardButton.No,
+    )
+
+    opened.export_everything()
+
+    assert not target.exists()
+
+
+def test_what_was_exported_can_be_imported_again(
+    opened: ApplicationWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The way out and the way back in are the same file."""
+    from PySide6.QtWidgets import QMessageBox
+
+    target = tmp_path / "everything.json"
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QFileDialog.getSaveFileName",
+        lambda *a, **k: (str(target), "JSON (*.json)"),
+    )
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QFileDialog.getOpenFileName",
+        lambda *a, **k: (str(target), "JSON (*.json)"),
+    )
+    monkeypatch.setattr(
+        "fintrack.ui.shell.application.QMessageBox.question",
+        lambda *a, **k: QMessageBox.StandardButton.Yes,
+    )
+    repos = opened.session.repositories
+    before = repos.transactions.count()
+
+    opened.export_everything()
+    opened.import_everything()
+
+    assert repos.transactions.count() >= before
+
+
+def test_the_settings_buttons_are_connected(
+    opened: ApplicationWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signal with no receiver is the bug this whole file is about.
+
+    Asserted by pressing the buttons rather than by counting receivers:
+    a connection to the wrong slot counts the same as a connection to
+    the right one.
+    """
+    from fintrack.ui.shell.navigation import Screen
+    from fintrack.ui.views.settings import SettingsView
+
+    screen = opened.page(Screen.SETTINGS)
+    assert isinstance(screen, SettingsView)
+
+    called: list[str] = []
+    monkeypatch.setattr(type(opened), "export_everything", lambda self: called.append("export"))
+    monkeypatch.setattr(type(opened), "import_everything", lambda self: called.append("import"))
+
+    screen.export_everything.click()
+    screen.import_everything.click()
+
+    assert called == ["export", "import"]
+
+
 def test_checking_an_account_puts_a_panel_in_the_detail_pane(
     opened: ApplicationWindow,
 ) -> None:

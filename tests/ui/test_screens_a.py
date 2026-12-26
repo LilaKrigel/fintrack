@@ -59,20 +59,9 @@ from fintrack.core.money import Money
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import Database
 from fintrack.storage.repositories import Repositories, TransactionFilter
+from fintrack.ui import figures
 from fintrack.ui.charts.base import QtChartPanel
-from fintrack.ui.theme import ThemeManager
-from fintrack.ui.theme.tokens import Mode as ThemeMode
-from fintrack.ui.views import budget as budget_module
-from fintrack.ui.views import figures
-from fintrack.ui.views.budget import NO_CAP, OVER_BY, BudgetView
-from fintrack.ui.views.calendar import (
-    ITEMS_PER_CELL,
-    MORE_ITEMS,
-    NEGATIVE_GLYPH,
-    CalendarView,
-    DayCell,
-)
-from fintrack.ui.views.figures import (
+from fintrack.ui.figures import (
     BOUND_BY_BALANCE,
     BOUND_BY_BUDGET,
     CASH_BASIS,
@@ -102,6 +91,17 @@ from fintrack.ui.views.figures import (
     spent_in,
     weekday_names,
     weeks_of,
+)
+from fintrack.ui.theme import ThemeManager, tokens
+from fintrack.ui.theme.tokens import Mode as ThemeMode
+from fintrack.ui.views import budget as budget_module
+from fintrack.ui.views.budget import NO_CAP, OVER_BY, BudgetView
+from fintrack.ui.views.calendar import (
+    ITEMS_PER_CELL,
+    MORE_ITEMS,
+    NEGATIVE_GLYPH,
+    CalendarView,
+    DayCell,
 )
 from fintrack.ui.views.overview import (
     ALL_CLEAR,
@@ -415,6 +415,54 @@ def test_cash_balance_covers_the_cash_accounts_only(
     assert bank.id is not None
     assert figures.cash_account_ids(repos) == (bank.id,)
     assert cash_balance(repos, MARCH.end) == repos.accounts.balance(bank.id, as_of=MARCH.end)
+
+
+def test_a_card_only_ledger_puts_its_charge_on_the_cash_calendar(
+    repos: Repositories, card: Account
+) -> None:
+    """**The bug a user reported, both halves of it.**
+
+    They switched the calendar to "when it leaves my account" and saw
+    no credit card charges at all, under a balance at the end of the
+    month of zero. Their only account is a card, `cash_account_ids`
+    answered with an empty tuple, and a calendar over no accounts draws
+    an empty month and never moves its balance off nothing.
+
+    Both halves are asserted here, because fixing the first without
+    the second would be a calendar that lists the charges above a
+    running total that ignores them.
+    """
+    for day in (4, 17):
+        repos.transactions.add(
+            a_row(card, day=day, month=2, amount="-500", charge=date(2026, 3, 2))
+        )
+
+    days = calendar_days(repos, MARCH)
+
+    charged = [day for day in days if day.has_items]
+    assert [day.on for day in charged] == [date(2026, 3, 2)], "the charge day is missing"
+    assert charged[0].movement == M("-1000")
+    assert days[-1].closing == M("-1000"), "the month still ends on zero"
+    assert charged[0].goes_negative
+
+
+def test_a_ledger_with_a_bank_account_still_leaves_the_card_out(
+    repos: Repositories, bank: Account, card: Account
+) -> None:
+    """The control, and the limit of the fix above.
+
+    A card's purchases are not cash leaving a bank account; the
+    monthly debit is, and that debit is a row of the bank's own which
+    S30 does not create yet. So the fallback is only a fallback - a
+    ledger that has somewhere for such a row to live is read strictly,
+    and the open gap stays open rather than being papered over with a
+    number that would be counted twice the day S30 lands.
+    """
+    assert bank.id is not None
+    repos.transactions.add(a_row(card, day=4, amount="-500", charge=date(2026, 3, 2)))
+
+    assert figures.cash_account_ids(repos) == (bank.id,)
+    assert all(not day.has_items for day in calendar_days(repos, MARCH))
 
 
 def test_net_worth_subtracts_what_is_owed(
@@ -1587,6 +1635,32 @@ def test_the_sidebar_says_which_question_it_is_answering(calendar: CalendarView)
     assert calendar.closing_name.text()
 
 
+def test_a_days_total_is_set_apart_from_the_purchases_under_it(
+    calendar: CalendarView,
+) -> None:
+    """**The total and its parts cannot look the same.**
+
+    A cell is a figure with its own components listed underneath, and
+    both were `caption` - same size, same weight, same secondary grey.
+    So a day reading -1,845.60 above -312.40 did not look like a total
+    above a purchase; it looked like two purchases, the first of them
+    one nobody recognised. The figure is a size up, a weight up and in
+    full-strength ink now.
+
+    Asserted against the type scale rather than against pixels, because
+    the sizes move with the font-scale setting and the *order* is what
+    has to hold at every step of it.
+    """
+    busiest = max(calendar.cells, key=lambda cell: len(cell.day.items))
+    assert len(busiest.day.items) > 1, "a one-item day cannot show the difference"
+
+    assert busiest.balance.property("role") == "money_label"
+    assert {label.property("role") for label in busiest.findChildren(Eliding)} == {"caption"}
+
+    total, part = tokens.Text.MONEY_LABEL, tokens.Text.CAPTION
+    assert (total.weight, total.size_px) > (part.weight, part.size_px)
+
+
 def test_a_cell_drills_into_its_own_day(calendar: CalendarView) -> None:
     seen = caught(calendar.drill_through)
     cell = next(cell for cell in calendar.cells if cell.day.on == date(2026, 3, 9))
@@ -1658,12 +1732,71 @@ def test_a_calendar_told_to_show_no_accounts_shows_nothing(
     The same rule `test_an_empty_selection_selects_nothing_rather_than_everything`
     holds at the repository, said again where the calendar chooses which
     accounts to read. Written against `calendar_days` rather than a
-    screen because the empty tuple is what `cash_account_ids` returns
-    for somebody whose only account is a credit card, and this function
-    is where that value arrives.
+    screen because `()` is a value `calendar_days` must be able to
+    receive from a caller that means it, and the one place where
+    "no accounts" and "every account" have to stay distinguishable.
     """
     assert any(day.has_items for day in calendar_days(repos, MARCH)), "the ledger is empty"
     assert all(not day.has_items for day in calendar_days(repos, MARCH, account_ids=()))
+
+
+def scroll_area_above(widget: QWidget) -> QScrollArea | None:
+    node = widget.parentWidget()
+    while node is not None:
+        if isinstance(node, QScrollArea):
+            return node
+        node = node.parentWidget()
+    return None
+
+
+def test_the_grid_scrolls_sideways_rather_than_cutting_a_number(
+    calendar: CalendarView,
+) -> None:
+    """**The month is seven columns wide whatever the window is.**
+
+    A day cell used to be a seventh of whatever the grid was given, and
+    a seventh of a laptop beside the side panel is about 130 pixels -
+    less than a five-figure amount needs. The cell took the shortfall
+    out of the figure, and a squeezed `QLabel` does not elide, it cuts:
+    `+₪12,500.00` was drawn as `+₪12,50`.
+
+    Now the columns keep the width their contents need and the grid
+    scrolls when the window cannot give it to them. Scrolling is the
+    honest failure - the month is all still there, and nothing on
+    screen is a lie.
+    """
+    area = scroll_area_above(calendar.grid_card)
+
+    assert area is not None, "the grid has nowhere to scroll"
+    assert area.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert area.accessibleName(), "a scroll area is a tab stop and has to announce itself"
+
+
+def test_every_column_is_as_wide_as_the_widest_day(calendar: CalendarView) -> None:
+    """All seven the same: a calendar whose Tuesdays are wider than its
+    Wednesdays is not a calendar."""
+    widths = {calendar.grid.columnMinimumWidth(column) for column in range(7)}
+
+    assert len(widths) == 1
+    assert widths.pop() > 0
+
+
+def test_the_columns_are_measured_rather_than_assumed(
+    ui: QApplication, repos: Repositories, ledger: None
+) -> None:
+    """A constant would be wrong at both ends.
+
+    The room a cell needs depends on the font scale, which a person can
+    take to 1.75, and on how large the month's own amounts happen to be.
+    """
+    calendar = CalendarView(repos, today=TODAY)
+    needed = calendar.grid.columnMinimumWidth(0)
+
+    assert needed >= max(
+        money.sizeHint().width()
+        for cell in calendar.cells
+        for money in cell.findChildren(MoneyLabel)
+    )
 
 
 def inside_a_scroll_area(widget: QWidget) -> bool:

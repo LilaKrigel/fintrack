@@ -63,6 +63,31 @@ view that reaches into the shell for a label has the dependency the
 wrong way round, and the shell is what assembles views."""
 
 IMPORT_HINT: Final = "Import a statement (Ctrl+I)"
+GO_BACK: Final = "Back"
+GO_BACK_HINT: Final = "Back to the screen you came from (Alt+Left)"
+"""The way out of a drill-through.
+
+`Navigator` has had `back()` and `can_go_back` since S42 and a test
+that exercises both, and until now nothing on screen called either:
+the history was kept and could not be walked.
+
+**A drill-through was a one-way door.** Five screens send you to
+Transactions with a filter on it - a day on the calendar, a bar on
+the Overview, an envelope, a report row, an alert - and they all
+land on the same table. Once there, nothing says which of them you
+came from. The sidebar is a way to a screen, not a way back: it is
+the user who has to remember where they were, and the one screen
+that cannot tell them is the one they are looking at.
+
+The month is not the problem - `CalendarView` keeps its period
+across a visit elsewhere, so returning by any route lands on the
+month you left. What was missing was the route.
+
+Hidden rather than disabled where there is nowhere to go, because a
+permanently grey control teaches people to stop reading the row it
+sits in."""
+CATEGORISE_ALL: Final = "Categorise"
+CATEGORISE_HINT: Final = "Sort the uncategorised transactions into categories"
 """The button's tooltip, which is where the shortcut is written down.
 
 A whole sentence rather than the button's word plus an f-string: the
@@ -192,6 +217,10 @@ class MainWindow(QMainWindow):
     method Ctrl+I reaches, so the two cannot drift apart.
     """
 
+    auto_categorise_requested = Signal()
+    """The Categorise button. Carries nothing: it is about every unfiled
+    row in the ledger, not about whatever happens to be selected."""
+
     def __init__(
         self,
         *,
@@ -234,6 +263,18 @@ class MainWindow(QMainWindow):
         # nine screens with nothing on them.
         heading = QHBoxLayout()
         heading.setSpacing(tokens.Space.M)
+        # Before the title, where a back control is looked for, and
+        # hidden rather than disabled: a button that is permanently grey
+        # on nine screens out of nine teaches people to stop reading the
+        # row. `_show_screen` turns it on when the history is not empty.
+        self.back_button = QPushButton(tr(GO_BACK))
+        self.back_button.setProperty("variant", "quiet")
+        self.back_button.setAccessibleName(tr(GO_BACK_HINT))
+        self.back_button.setToolTip(tr(GO_BACK_HINT))
+        self.back_button.clicked.connect(self.go_back)
+        self.back_button.setVisible(False)
+        heading.addWidget(self.back_button)
+
         self.title = QLabel()
         self.title.setProperty("role", "h1")
         heading.addWidget(self.title)
@@ -245,6 +286,23 @@ class MainWindow(QMainWindow):
         self.import_button.setToolTip(tr(IMPORT_HINT))
         self.import_button.clicked.connect(self.import_requested.emit)
         heading.addWidget(self.import_button)
+
+        # Beside Import rather than in the transactions filter bar,
+        # where it was first put. That bar needs 1103px for its own
+        # controls and this button wants 168 more; on the 1366px
+        # display docs/DESIGN.md names as the floor the page is about
+        # 1146px wide, so the button did not merely crowd the bar - it
+        # pushed the whole row past what Qt could give it, and Qt
+        # answered by cutting the date range and the button's own label
+        # ("ategorise automatical"). This row has a stretch in it and
+        # room to spare, and the action belongs here anyway: like
+        # Import it is about the whole ledger, not about the filter.
+        self.categorise_button = QPushButton(tr(CATEGORISE_ALL))
+        self.categorise_button.setProperty("variant", "quiet")
+        self.categorise_button.setAccessibleName(tr(CATEGORISE_HINT))
+        self.categorise_button.setToolTip(tr(CATEGORISE_HINT))
+        self.categorise_button.clicked.connect(self.auto_categorise_requested.emit)
+        heading.addWidget(self.categorise_button)
         content_column.addLayout(heading)
 
         self.screens = QStackedWidget()
@@ -330,7 +388,17 @@ class MainWindow(QMainWindow):
         self.screens.setCurrentWidget(self._pages[screen])
         self.title.setText(screen.value)
         self.setWindowTitle(f"{screen.value} {chr(0x2014)} {tr(WINDOW_TITLE)}")
+        # Import is offered everywhere because a statement can be
+        # imported from anywhere. Categorising is about rows, so it
+        # appears where the rows are rather than sitting unexplained
+        # beside the settings.
+        self.categorise_button.setVisible(screen is Screen.TRANSACTIONS)
+        self.back_button.setVisible(self.navigator.can_go_back)
         self.close_detail()
+
+    def go_back(self) -> bool:
+        """Return to the screen before this one, if there is one."""
+        return self.navigator.back()
 
     def _install_shortcuts(self) -> None:
         # The callable goes positionally rather than as `activated=`: the
@@ -343,6 +411,7 @@ class MainWindow(QMainWindow):
                 lambda target=screen: self.navigator.go_to(target),
             )
         QShortcut(QKeySequence("Ctrl+B"), self, self.toggle_sidebar)
+        QShortcut(QKeySequence("Alt+Left"), self, self.go_back)
         QShortcut(QKeySequence("Esc"), self, self.close_detail)
 
     # -- the detail pane ---------------------------------------------------

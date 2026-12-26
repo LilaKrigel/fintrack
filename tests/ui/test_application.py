@@ -30,9 +30,12 @@ import pytest
 from PySide6.QtCore import QSettings, Signal
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from fintrack.core.models import Account, AccountKind
+from fintrack.core.models import Account, AccountKind, Transaction
+from fintrack.core.money import Money
+from fintrack.core.starter import EATING_OUT, GROCERIES, HEALTH
 from fintrack.ingest.sniff import FileFormat
 from fintrack.ingest.templates import ColumnMap, SignConvention, Template
+from fintrack.services.categorise_service import seed_starter_data
 from fintrack.services.import_service import ImportService
 from fintrack.services.session import LockReason, Session
 from fintrack.storage.crypto import KdfParams
@@ -1086,3 +1089,269 @@ def test_an_import_that_wrote_nothing_does_not_refresh(
 
     assert window.import_statements() == 0
     assert refreshed == []
+
+
+# ---------------------------------------------------------------------------
+# Categorising, which nothing used to do
+# ---------------------------------------------------------------------------
+
+
+def ledger_of(window: ApplicationWindow, path: Path) -> Repositories:
+    """Unlocked, with its repositories to hand."""
+    return unlocked(window, path).session.repositories
+
+
+def a_card_row(repos: Repositories, merchant: str, amount: str = "-120.00") -> None:
+    account = repos.accounts.list_all()[0]
+    assert account.id is not None
+    when = date(2026, 12, 1 + repos.transactions.count() % 27)
+    repos.transactions.add(
+        Transaction(
+            account_id=account.id,
+            purchase_date=when,
+            charge_date=when,
+            amount=Money.parse(amount),
+            merchant_raw=merchant,
+            identity_hash=f"cat{repos.transactions.count():05d}".ljust(16, "q"),
+        )
+    )
+
+
+def test_the_categorise_button_is_connected_to_something(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """**The failure this is here for.** Three things in this project
+    were built, exported and never reached: `ReconcilePanel`, the "Save
+    view" button and the whole of S45's dialogs. A button wired to
+    nothing looks exactly like a button wired to something until
+    somebody presses it.
+    """
+    unlocked(window, database_path)
+    window.navigator.go_to(Screen.TRANSACTIONS)
+
+    pressed: list[bool] = []
+    window.auto_categorise_requested.connect(lambda: pressed.append(True))
+    window.categorise_button.click()
+
+    assert pressed == [True], "the button emitted nothing"
+
+
+def test_the_categorise_button_appears_where_the_rows_are(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """On Transactions and nowhere else.
+
+    It sits in the heading row beside Import, which every screen shows,
+    so without this it would offer to categorise from the Settings
+    page. Import is everywhere because a statement can be imported from
+    anywhere; this one is about rows.
+    """
+    unlocked(window, database_path)
+
+    window.navigator.go_to(Screen.TRANSACTIONS)
+    assert window.categorise_button.isVisibleTo(window)
+
+    window.navigator.go_to(Screen.SETTINGS)
+    assert not window.categorise_button.isVisibleTo(window)
+
+
+def test_pressing_it_gives_an_empty_ledger_its_categories_and_files_the_rows(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """End to end, over the Hebrew a real statement carries.
+
+    A database starts with no categories at all and no screen could
+    make one, so this is also the only route by which a category comes
+    to exist.
+    """
+    repos = ledger_of(window, database_path)
+    assert repos.categories.list_all() == []
+    for merchant in ("שופרסל דיל רחובות", "סופר פארם הרצל", "ארומה סניף ראשון"):
+        a_card_row(repos, merchant)
+
+    window.categorise_everything()
+
+    assert repos.categories.list_all(), "no categories were created"
+    names = {c.id: c.name for c in repos.categories.list_all()}
+    filed = {
+        row.merchant_raw: names.get(row.category_id)
+        for row in repos.transactions.page(None, limit=20)
+    }
+    assert filed == {
+        "שופרסל דיל רחובות": GROCERIES,
+        "סופר פארם הרצל": HEALTH,
+        "ארומה סניף ראשון": EATING_OUT,
+    }
+
+
+def test_an_automatic_pass_can_be_undone(window: ApplicationWindow, database_path: Path) -> None:
+    """One press put a category on every row; one Undo takes them off.
+
+    The pass writes one batch per category rather than one per row, and
+    the toast's Undo has to reverse all of them - a first version that
+    undid only the last batch would look like it worked on a ledger
+    whose rows all went to the same place.
+    """
+    repos = ledger_of(window, database_path)
+    for merchant in ("שופרסל דיל רחובות", "ארומה סניף ראשון", "פנגו חניה"):
+        a_card_row(repos, merchant)
+
+    window.categorise_everything()
+    assert all(row.category_id is not None for row in repos.transactions.page(None, limit=20))
+
+    assert window.toasts, "an automatic pass said nothing about itself"
+    toast = window.toasts[-1]
+    assert toast.has_undo, "an automatic pass must offer to undo itself"
+    toast._undo_button.click()  # type: ignore[union-attr]
+
+    assert all(row.category_id is None for row in repos.transactions.page(None, limit=20))
+
+
+def test_an_import_categorises_the_rows_it_just_wrote(
+    window: ApplicationWindow, database_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """**Categorising is not a second errand.**
+
+    The button came first and for a while it was the only caller, which
+    made filing a thing the user had to remember after every import.
+    The import is where rows appear, so it is where they are placed.
+    """
+    repos = ledger_of(window, database_path)
+
+    class _Writing(_FakeWizard):
+        def exec(self) -> int:  # type: ignore[override]
+            for merchant in ("שופרסל דיל רחובות", "ארומה סניף ראשון"):
+                a_card_row(repos, merchant)
+            self.finished_importing.emit(
+                SimpleNamespace(imported=2, duplicates=0, unreadable=0, held_back=0, batches=())
+            )
+            return 0
+
+    monkeypatch.setattr("fintrack.ui.shell.application.ImportWizard", _Writing)
+
+    assert window.import_statements() == 2
+
+    names = {c.id: c.name for c in repos.categories.list_all()}
+    filed = {
+        row.merchant_raw: names.get(row.category_id)
+        for row in repos.transactions.page(None, limit=20)
+    }
+    assert filed == {"שופרסל דיל רחובות": GROCERIES, "ארומה סניף ראשון": EATING_OUT}
+
+
+def test_unlocking_files_whatever_was_left_unfiled(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """A ledger that already has rules finishes the job on open.
+
+    Rows can be left unfiled by an import that ran before the rules
+    existed, or by a merchant the categoriser has since learned. Asking
+    the user to press a button to pick them up would make the button
+    the feature; it is meant to be the second way of doing this, not
+    the only one.
+    """
+    repos = ledger_of(window, database_path)
+    seed_starter_data(repos)
+    a_card_row(repos, "שופרסל דיל רחובות")
+
+    window.on_unlocked()
+
+    row = repos.transactions.page(None, limit=1)[0]
+    assert row.category_id is not None, "an unlock left a row the rules could place"
+
+
+def test_unlocking_a_ledger_that_was_never_seeded_writes_nothing(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """The control, and the line this draws is deliberate.
+
+    Opening a database is not consent to have nineteen categories
+    written into it. The unlock pass finishes a job that was begun; it
+    does not begin one. Seeding belongs to the two moments the user
+    asked for something - an import, or the button.
+    """
+    repos = ledger_of(window, database_path)
+    a_card_row(repos, "שופרסל דיל רחובות")
+
+    window.on_unlocked()
+
+    assert repos.categories.list_all() == [], "an unlock seeded a database by itself"
+    assert repos.transactions.page(None, limit=1)[0].category_id is None
+
+
+def test_a_pass_nobody_asked_for_keeps_quiet_when_it_files_nothing(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """Silence, never secrecy.
+
+    A pass that files something always shows its count and its Undo,
+    whoever started it. A pass that files nothing says so to the person
+    who pressed the button and says nothing on an unlock, because a
+    toast reading "nothing to categorise" on every open is noise about
+    a non-event.
+    """
+    repos = ledger_of(window, database_path)
+    seed_starter_data(repos)
+
+    window._categorise_pass(quiet=True)
+    assert not window.toasts
+
+    window._categorise_pass(quiet=False)
+    assert window.toasts, "the button said nothing at all"
+
+
+def test_a_bulk_action_actually_says_what_it_did(
+    window: ApplicationWindow, database_path: Path
+) -> None:
+    """**`message` is a method, and the guard tested it as a string.**
+
+    `_say_what_happened` read `getattr(result, "message")` and went on
+    only `if isinstance(message, str)`. A bound method is not a string,
+    so the condition was never true and the toast never appeared -
+    under a docstring describing the fix for exactly that complaint.
+    Nothing caught it because no test asserted the toast, only that the
+    rows changed.
+    """
+    repos = ledger_of(window, database_path)
+    a_card_row(repos, "שופרסל דיל רחובות")
+    row = repos.transactions.page(None, limit=1)[0]
+    assert row.id is not None
+
+    seed_starter_data(repos)
+    groceries = next(c for c in repos.categories.list_all() if c.name == GROCERIES)
+    window._write_category(SimpleNamespace(ids=[row.id], category_id=groceries.id))
+
+    assert window.toasts, "a bulk action produced no toast at all"
+
+
+def test_going_back_from_a_drill_lands_on_the_month_you_left(
+    window: ApplicationWindow, ui: QApplication, database_path: Path
+) -> None:
+    """The claim the Back button's design rests on, asserted rather than assumed.
+
+    The first draft of that button's rationale said the calendar was
+    redrawn from today when you returned to it, and that was simply
+    untrue: `CalendarView` keeps its period across a visit elsewhere,
+    and so does every other screen. What a drill-through actually
+    costs is the route - five screens land on the same filtered table
+    and none of them says which one you came from. If this test ever
+    fails, returning really has lost the user's place and the button
+    is not enough on its own.
+    """
+    unlocked(window, database_path)
+    ui.processEvents()
+    window.navigator.go_to(Screen.CALENDAR)
+    calendar = window.page(Screen.CALENDAR)
+    assert isinstance(calendar, CalendarView)
+    calendar.step(-3)
+    three_months_back = calendar.period
+
+    window.drill_to_transactions(TransactionFilter(period=three_months_back))
+    ui.processEvents()
+    assert window.current_screen() is Screen.TRANSACTIONS
+
+    assert window.go_back()
+    ui.processEvents()
+
+    assert window.current_screen() is Screen.CALENDAR
+    assert calendar.period == three_months_back

@@ -580,3 +580,109 @@ def test_a_page_of_a_hundred_thousand_rows_is_fast(repos: Repositories, account:
     )
     timed("totals by category", repos.transactions.totals_by_category, 500)
     timed("account balance", lambda: repos.accounts.balance(account_id), 200)
+
+
+def test_a_row_filed_as_a_transfer_is_not_spending(repos: Repositories, account: Account) -> None:
+    """The other half of `include_transfers=False`, and the half that was missing.
+
+    `transfer_id` is set only when the matcher has paired two rows, and
+    a household that imports a bank statement and a card statement has
+    only one side of its biggest transfer: the bank writes the monthly
+    card debit, the card file holds the purchases that debit paid for,
+    and nothing pairs them. Filing the debit under a category of kind
+    `transfer` is the one way a person can say "this is not spending",
+    and until this clause existed saying it changed no figure at all.
+    """
+    moving = repos.categories.add(Category(name="Between accounts", kind=CategoryKind.TRANSFER))
+    shopping = repos.categories.add(Category(name="Shopping", kind=CategoryKind.EXPENSE))
+    repos.transactions.add(
+        make_txn(account.id or 0, amount=Money.parse("-300.00"), category_id=shopping.id)
+    )
+    repos.transactions.add(
+        make_txn(
+            account.id or 0,
+            amount=Money.parse("-4210.00"),
+            identity_hash="carddebit",
+            category_id=moving.id,
+        )
+    )
+
+    everything = repos.transactions.total(TransactionFilter())
+    spending = repos.transactions.total(TransactionFilter(include_transfers=False))
+
+    assert everything == Money.parse("-4510.00")
+    assert spending == Money.parse("-300.00")
+    assert repos.transactions.count(TransactionFilter(include_transfers=False)) == 1
+
+
+def test_a_bank_and_a_card_do_not_count_the_same_month_twice(
+    repos: Repositories, account: Account
+) -> None:
+    """The bug as the user met it, end to end.
+
+    Two files are imported for one December: the bank statement, on
+    which the card debit appears as a single row of ₪4,210, and the card
+    statement, which itemises the ₪4,210 of purchases that debit
+    settles. Both are true rows and both belong in the ledger. Added
+    together they say the household spent eight thousand four hundred in a
+    month it spent four thousand two hundred, and that is what every
+    spending figure read.
+    """
+    card = repos.accounts.add(
+        Account(name="Visa", kind=AccountKind.CARD, opening_date=date(2026, 1, 1))
+    )
+    moving = repos.categories.add(Category(name="Between accounts", kind=CategoryKind.TRANSFER))
+    repos.transactions.add(
+        make_txn(
+            account.id or 0,
+            amount=Money.parse("-4210.00"),
+            merchant_raw="1234 - כרטיסי אשראי",
+            identity_hash="bankdebit",
+            category_id=moving.id,
+        )
+    )
+    for n, each in enumerate(("-2105.00", "-2105.00")):
+        repos.transactions.add(
+            make_txn(card.id or 0, amount=Money.parse(each), identity_hash=f"purchase{n}")
+        )
+
+    assert repos.transactions.total(TransactionFilter()) == Money.parse("-8420.00")
+    assert repos.transactions.total(TransactionFilter(include_transfers=False)) == Money.parse(
+        "-4210.00"
+    )
+
+
+def test_an_uncategorised_row_is_still_spending(repos: Repositories, account: Account) -> None:
+    """The control.
+
+    Excluding transfer-kind categories must not quietly exclude rows
+    that have no category at all - `category_id IS NULL` is not a
+    transfer, and reading it as one would hide every row the
+    categoriser could not place from every total in the application.
+    """
+    repos.transactions.add(make_txn(account.id or 0, amount=Money.parse("-80.00")))
+
+    assert repos.transactions.total(TransactionFilter(include_transfers=False)) == Money.parse(
+        "-80.00"
+    )
+
+
+def test_an_expense_category_is_not_mistaken_for_a_transfer(
+    repos: Repositories, account: Account
+) -> None:
+    """The second control: it is the kind that decides, not having a category."""
+    spent = repos.categories.add(Category(name="Groceries", kind=CategoryKind.EXPENSE))
+    earned = repos.categories.add(Category(name="Salary", kind=CategoryKind.INCOME))
+    repos.transactions.add(
+        make_txn(account.id or 0, amount=Money.parse("-40.00"), category_id=spent.id)
+    )
+    repos.transactions.add(
+        make_txn(
+            account.id or 0,
+            amount=Money.parse("90.00"),
+            identity_hash="wages",
+            category_id=earned.id,
+        )
+    )
+
+    assert repos.transactions.count(TransactionFilter(include_transfers=False)) == 2

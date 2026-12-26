@@ -421,7 +421,15 @@ class Plan:
     # -- storage -----------------------------------------------------------
 
     def as_model(self, *, merchant_id: int | None = None) -> InstallmentPlan:
-        """The row this plan is stored as.
+        """The row this plan would be stored as.
+
+        **Nothing in the application calls this.** A deal is inferred from the
+        charges on every read - `plans_from_transactions` is what the balance
+        sheet uses - so the amounts and dates a screen shows are the observed
+        ones, to the agora, and no rounding happens anywhere. The method and
+        the `installment_plan` table are here for S36, which will cache a plan
+        rather than re-infer it; until then this is the shape that cache would
+        take, and the warning below is the one S36 has to answer.
 
         **The stored row cannot hold an uneven schedule.** A plan is stored as
         an amount, a count and a first date, and `payment_amounts()` divides

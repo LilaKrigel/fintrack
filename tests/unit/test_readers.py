@@ -12,7 +12,7 @@ written here from the same table of values. Genuine legacy `.xls` cannot be:
 dependencies. Its reader is therefore tested against a stand-in workbook that
 behaves the way `xlrd` does - which covers the conversion this project owns,
 including the 1900-versus-1904 date epoch, and does not cover `xlrd` itself.
-That gap is real and is recorded in docs/BUILD_PLAN.md rather than papered
+That gap is real and is recorded in the build log rather than papered
 over.
 """
 

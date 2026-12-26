@@ -44,9 +44,7 @@ from PySide6.QtWidgets import (
 from fintrack.core.dates import Period
 from fintrack.core.money import Money
 from fintrack.storage.repositories import Repositories
-from fintrack.ui.i18n import tr
-from fintrack.ui.theme import tokens
-from fintrack.ui.views.figures import (
+from fintrack.ui.figures import (
     Assignment,
     BudgetRow,
     Drill,
@@ -54,6 +52,8 @@ from fintrack.ui.views.figures import (
     budget_rows,
     elapsed_fraction,
 )
+from fintrack.ui.i18n import tr
+from fintrack.ui.theme import tokens
 from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyField, MoneyLabel, ProgressMeter
 

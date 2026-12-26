@@ -16,14 +16,15 @@ rather than relying on this paragraph.
 
 The column layouts are modelled on what these institutions export, from
 public descriptions rather than from files in hand. They are a starting point
-that real exports will correct, and each template says so in its notes. One
-exception: `cal_card_xlsx.xlsx` has the shape of a real Cal download, because
-that is the export that corrected it. Its *data* is invented like everything
-else here.
+that real exports will correct, and each template says so in its notes. Two
+exceptions: `cal_card_xlsx.xlsx` and `fibi_current.xls` have the shape of real
+downloads, because those are the exports that corrected them. Their *data* is
+invented like everything else here.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -292,34 +293,92 @@ says so - which is why it belongs in the note and not in the arithmetic."""
 
 
 def build_fibi() -> Path:
-    """A current account whose direction is a word, not a sign.
+    """A current account, in the shape the real export actually has.
 
-    `SignConvention.TYPE_COLUMN`: one unsigned amount column plus a column
-    saying חובה or זכות. The convention has been in `templates.py` since
-    S09 with nothing shipped that uses it, so until now the only thing
-    testing that branch was a unit test of the parser rather than a file.
+    **This fixture was invented twice, and the first one was wrong in
+    every detail that matters.** It was a CSV with six columns, a header
+    on the first line and one unsigned amount beside a column saying
+    חובה or זכות. The real export is a genuine BIFF `.xls` with nine
+    columns, a header on row 5 under four lines of account detail, a
+    blank first column, two amount columns rather than a word, and a
+    single space - not an empty cell - on whichever side of a row is
+    unused. No template matched it and the user was asked to map eight
+    columns by hand.
 
-    **UTF-8 with a byte-order mark, where the real thing is Windows-1255.**
-    The one fixture here that is deliberately not the real bytes. Written
-    as cp1255 first, which is what Israeli bank exports actually use, and
-    changed because double-clicking it opened in Excel as `úàøéê` - Excel
-    guesses the encoding from the system locale and guesses 1252 outside
-    Israel. A fixture nobody can open is a fixture nobody checks, and the
-    cp1255 path is already carried by `discount_current.csv`, so nothing
-    is lost by making this one legible. The encoding and the sign
-    convention are independent; this file is here for the convention.
+    So the shape here is taken from a file in hand: the sheet name, the
+    preamble, the blank column, the header wording, the typed date
+    cells, the numeric operation code and the space in the unused
+    amount column. **The content is invented.** Nothing in this file is
+    anybody's transaction, and that division - real shape, invented
+    content - is the only way a fixture can be both honest about the
+    format and safe to commit.
+
+    Dates are written as typed date cells rather than text because that
+    is what the real file holds, and it is the branch of `read_xls`
+    that renders a cell through the template's own date format. A
+    fixture using text dates would leave that branch untested by any
+    file.
     """
-    header = ["תאריך", "תיאור הפעולה", "אסמכתא", "סוג תנועה", "סכום", "יתרה"]
-    lines = [",".join(header)]
+    import xlwt
+
+    book = xlwt.Workbook(encoding="utf-8")
+    sheet = book.add_sheet("Activities")
+    dates = xlwt.easyxf(num_format_str="DD/MM/YYYY")
+
+    for index, line in enumerate(
+        (
+            "",
+            "תנועות בחשבון",
+            "חשבון: 000-00000   תאריך: 30/11/2026",
+            'סוג חשבון: עו"ש',
+            "תנועות אחרונות",
+        )
+    ):
+        if line:
+            sheet.write(index, 0, line)
+
+    header = [
+        "",
+        "תאריך",
+        "סוג פעולה",
+        "תיאור",
+        "אסמכתא",
+        "זכות",
+        "חובה",
+        "תאריך ערך",
+        "יתרה",
+    ]
+    for column, cell in enumerate(header):
+        sheet.write(5, column, cell)
+
+    def entry(row: int, when: str, merchant: str, amount: str, *, credit: bool, balance: float):
+        moment = datetime.strptime(when, "%d/%m/%Y")
+        sheet.write(row, 1, moment, dates)
+        sheet.write(row, 2, 162.0)
+        sheet.write(row, 3, merchant)
+        sheet.write(row, 4, 99400.0)
+        # A single space on the unused side, which is what the real file
+        # holds and is not the same thing as an empty cell.
+        sheet.write(row, 5, float(amount) if credit else " ")
+        sheet.write(row, 6, " " if credit else float(amount))
+        sheet.write(row, 7, moment, dates)
+        sheet.write(row, 8, round(balance, 2))
+
+    row = 6
     balance = 20000.0
     for day, merchant, amount in PURCHASES:
         balance -= float(amount)
-        lines.append(",".join([day, merchant, "0000", "חובה", amount, f"{balance:.2f}"]))
+        entry(row, day, merchant, amount, credit=False, balance=balance)
+        row += 1
     balance += float(REFUND[2])
-    lines.append(",".join([REFUND[0], REFUND[1], "0000", "זכות", REFUND[2], f"{balance:.2f}"]))
+    entry(row, REFUND[0], REFUND[1], REFUND[2], credit=True, balance=balance)
+    row += 1
     balance += float(INCOME[2])
-    lines.append(",".join([INCOME[0], INCOME[1], "0000", "זכות", INCOME[2], f"{balance:.2f}"]))
-    return write("fibi_current.csv", "\n".join(lines) + "\n", "utf-8-sig")
+    entry(row, INCOME[0], INCOME[1], INCOME[2], credit=True, balance=balance)
+
+    path = HERE / "fibi_current.xls"
+    book.save(str(path))
+    return path
 
 
 def build_onezero() -> Path:

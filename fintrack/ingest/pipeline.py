@@ -33,6 +33,8 @@ from typing import Final
 
 from fintrack.core.models import ImportBatch, Transaction
 from fintrack.ingest.dedup import Classified, ExistingIndex, Verdict, classify
+from fintrack.ingest.foreign import ForeignError, Reading, Source, read_ofx, read_qif
+from fintrack.ingest.foreign import to_transactions as foreign_transactions
 from fintrack.ingest.normalize import (
     NormalisationError,
     NormalisationResult,
@@ -47,7 +49,13 @@ from fintrack.ingest.readers.pdf import read_pdf
 from fintrack.ingest.readers.xls import read_xls
 from fintrack.ingest.readers.xlsx import read_xlsx
 from fintrack.ingest.sniff import FileFormat, Sniffed, sniff
-from fintrack.ingest.templates import FileFingerprint, MatchResult, Template, TemplateRegistry
+from fintrack.ingest.templates import (
+    ColumnMap,
+    FileFingerprint,
+    MatchResult,
+    Template,
+    TemplateRegistry,
+)
 from fintrack.storage.audit import AuditSource
 from fintrack.storage.repositories import Repositories
 
@@ -81,6 +89,46 @@ here rather than in the legacy-spreadsheet reader that would reject it.
 Every format this project reads is now in this map. What is left out is left
 out on purpose: a format absent from here fails by name rather than by
 returning nothing, which is the one outcome worse than refusing."""
+
+FOREIGN_READERS: Final[dict[str, Callable[[Path], Reading]]] = {
+    ".ofx": read_ofx,
+    ".qfx": read_ofx,
+    ".qif": read_qif,
+}
+"""The formats another application exports, chosen by suffix rather than by
+content, because that is the one case where the name is the better evidence:
+an OFX file and a QIF file are both plain text, `sniff.py` calls both of them
+CSV, and sending either to a column-mapping template is how a person with ten
+years of history in Money Manager gets told their file is unreadable.
+
+README promises both directions - "if this project is abandoned tomorrow,
+nothing is trapped" is only half a promise if nothing can get *in*. The way
+out is `storage/exporter.py`; this is the way in."""
+
+FOREIGN_TEMPLATES: Final[dict[Source, Template]] = {
+    Source.OFX: Template(
+        id="foreign-ofx",
+        name="OFX / QFX export",
+        columns=ColumnMap(purchase_date=0, merchant=1, amount=2),
+        date_format="%Y%m%d",
+    ),
+    Source.QIF: Template(
+        id="foreign-qif",
+        name="QIF export",
+        columns=ColumnMap(purchase_date=0, merchant=1, amount=2),
+        date_format="%d/%m/%Y",
+    ),
+}
+"""A stand-in, so that an import of a foreign file is the same object as an
+import of a statement.
+
+These templates are never used to *read* anything - the format's own reader
+has already produced `ForeignRow`, which knows its own dates and amounts. They
+exist because `ImportPreview.template` is what the review screen puts in its
+heading and what the audit row records, and a preview with no template would
+mean every consumer growing a branch for a case that differs in nothing a
+consumer cares about. The columns are the shape the reader produces, written
+down; the date formats are the ones the specifications fix."""
 
 
 class PipelineError(Exception):
@@ -212,6 +260,24 @@ def preview(
     file_hash = hashlib.sha256(data).hexdigest()
     sniffed = sniff(path)
     _report(progress, 1, 4, STAGE_READ)
+
+    foreign = FOREIGN_READERS.get(path.suffix.lower())
+    if foreign is not None and template is None:
+        # Only when no template was given. A person who has built a mapping
+        # for a `.qif` their own software writes in some private dialect has
+        # said what the file is, and being overruled by its extension is the
+        # one thing worse than not reading it at all.
+        return _foreign_preview(
+            path,
+            foreign,
+            file_hash=file_hash,
+            sniffed=sniffed,
+            existing=existing,
+            account_id=account_id,
+            account_ref=account_ref,
+            progress=progress,
+            cancel=cancel,
+        )
 
     reader = _READERS.get(sniffed.file_format)
     if reader is None:
@@ -366,6 +432,81 @@ def undo(batch_id: int, repos: Repositories) -> int:
 # ---------------------------------------------------------------------------
 # The small decisions
 # ---------------------------------------------------------------------------
+
+
+def _foreign_preview(
+    path: Path,
+    reader: Callable[[Path], Reading],
+    *,
+    file_hash: str,
+    sniffed: Sniffed,
+    existing: ExistingIndex,
+    account_id: int,
+    account_ref: str | None,
+    progress: Progress | None,
+    cancel: threading.Event | None,
+) -> ImportPreview:
+    """A preview of a file another application wrote.
+
+    The same object the statement path returns, so the review screen, the
+    commit and the undo are the ones already written and already tested. What
+    is skipped is everything between the bytes and the rows: there is no
+    header to find, no template to match and no normalisation to do, because
+    the format's own reader has already produced dates and `Money`.
+
+    What is *not* skipped is deduplication. `to_transactions` computes the
+    same identity hash the bank path computes, so a QIF of the same month as
+    a statement already imported comes back as duplicates rather than as a
+    second copy of the year - which is the whole reason somebody migrating
+    tries one month first.
+    """
+    try:
+        reading = reader(path)
+    except (OSError, ForeignError) as error:
+        raise PipelineError(f"{path.name} could not be read: {error}") from error
+    _report(progress, 2, 4, STAGE_READ)
+    _check_cancelled(cancel)
+
+    rows = foreign_transactions(
+        reading.rows,
+        account_id=account_id,
+        account_ref=account_ref if account_ref is not None else str(account_id),
+    )
+    _report(progress, 4, 4, STAGE_READ)
+
+    problems = tuple(
+        RowProblem(source_row=index, reason=text)
+        for index, text in enumerate(reading.problems, start=1)
+    )
+    unusable = tuple(
+        RowProblem(source_row=row.line, reason="no payee and no memo")
+        for row in reading.rows
+        if not row.description
+    )
+
+    _check_cancelled(cancel)
+    _report(progress, 0, len(rows), STAGE_DEDUP)
+    narrowed = (
+        existing.window(
+            account_id, min(t.purchase_date for t in rows), max(t.purchase_date for t in rows)
+        )
+        if rows
+        else existing
+    )
+    verdicts = classify(rows, narrowed)
+    _report(progress, len(rows), len(rows), STAGE_DEDUP)
+
+    return ImportPreview(
+        path=path,
+        file_name=path.name,
+        file_hash=file_hash,
+        sniffed=sniffed,
+        template=FOREIGN_TEMPLATES[reading.source],
+        account_id=account_id,
+        rows=verdicts.rows,
+        problems=problems + unusable,
+        rows_read=reading.count,
+    )
 
 
 def _choose_template(

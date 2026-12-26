@@ -8,8 +8,10 @@ the statement you are already entitled to download, drag it onto the window, and
 rest. Everything it learns about you is stored in one encrypted file that only your passphrase
 opens.
 
+**Start here:** [Running it](#running-it) — install, launch and test in four commands
+
 **Documentation:** [Design](docs/DESIGN.md) — architecture, data model, visual system and screens ·
-[Build plan](docs/BUILD_PLAN.md) — 56 work packages in dependency order
+[User guide](docs/USER_GUIDE.md) — importing a statement, reading the screens, keeping your data safe
 
 ---
 
@@ -113,11 +115,16 @@ Moving ₪5,000 from checking to savings is not an expense. Paying the credit ca
 expense either — the individual purchases already were. An app that misses this reports you as
 spending roughly twice what you spend, and no amount of categorising fixes it.
 
-FinTrack matches the two legs of a transfer automatically: equal amounts, opposite signs, two of
-*your* accounts, a few days apart. A matched pair collapses into one transfer that touches neither
-income nor expense. The monthly card debit is linked to the billing cycle it pays, and the app
-checks that the debit equals the sum of that cycle's charges. A mismatch means a missing
-transaction, and it says so.
+FinTrack matches the two legs of a transfer after every import: equal amounts, opposite signs,
+two of *your* accounts, a few days apart. A matched pair touches neither income nor expense. Only
+the confident matches are made — a pair with an unexplained gap, or two equally good answers, is
+counted and left alone, because welding two unrelated rows together removes a real expense from
+every report with nothing on screen to notice.
+
+The monthly card debit usually has only one leg: the bank statement shows the debit, and the card
+statement shows the purchases it paid for. Nothing pairs them, so it is filed under a category of
+kind *transfer* instead — which keeps it out of every spending figure just the same. Checking the
+debit against the sum of its billing cycle is not built yet.
 
 ### Every transaction carries two dates
 
@@ -273,7 +280,11 @@ explicitly, and an unfamiliar file asks once rather than assuming.
 - **Balance sheet:**
   - *Assets* — checking, savings, deposits, investment portfolios, keren hishtalmut, gemel and
     pension, property, vehicles.
-  - *Liabilities* — remaining mortgage, loans, open installment plans, overdraft.
+  - *Liabilities* — remaining mortgage, loans, open installment plans, credit-card balances.
+  - *An overdrawn current account stays on the assets side*, as a negative balance. Which side an
+    account sits on is decided by what kind of account it is, never by the sign of today's number
+    — otherwise an account would hop across the sheet every time it crossed zero. Net worth is the
+    same either way.
   - *Net worth* — the difference, tracked as a history, which over years is the only number that
     really matters.
 - **Everything exportable** to CSV, XLSX and PDF, with charts included.
@@ -334,6 +345,56 @@ explicitly, and an unfamiliar file asks once rather than assuming.
 - **Import from elsewhere:** OFX, QIF and the CSV exports of the common budgeting apps, so moving
   in does not mean losing history.
 - **No lock-in by design.** The database is SQLite. Given the passphrase, standard tools open it.
+
+---
+
+## Running it
+
+Python 3.11 or newer. Everything runs locally; nothing is fetched and no key is needed.
+
+```bash
+git clone https://github.com/LilaKrigel/fintrack.git
+cd fintrack
+
+python -m venv .venv
+.venv/Scripts/activate          # Windows
+# source .venv/bin/activate     # Linux / macOS
+
+pip install -e ".[dev]"
+```
+
+Then confirm the encrypted database works on your machine, and start the app:
+
+```bash
+python tools/probe_sqlcipher.py   # proves the file on disk is really encrypted
+fintrack                          # or: python -m fintrack.main
+```
+
+The first run opens the onboarding wizard: it asks for a passphrase, creates one encrypted
+`.fintrack` file, and offers to add an account. There is no sign-up and no network call. **If
+you lose the passphrase the data is gone** — there is no recovery, by design.
+
+### Running the tests
+
+```bash
+pytest                                        # everything
+pytest tests/unit                             # the fast ones, a few seconds
+pytest --cov=fintrack --cov-report=term-missing
+```
+
+The interface tests need a Qt platform. On a machine with no display, set
+`QT_QPA_PLATFORM=offscreen` first — which is what CI does.
+
+### A packaged Windows executable
+
+`packaging/build.ps1` produces a single `.exe` with PyInstaller:
+
+```powershell
+pwsh packaging/build.ps1
+```
+
+It is unsigned, so Windows SmartScreen will warn on first run, and it has been built but not
+yet run on a clean machine without Python installed. Running from source is the tested path.
 
 ---
 
@@ -441,8 +502,9 @@ Saying no is part of a design.
 
 The feature list above is the finished product. It is deliberately larger than what one
 submission will contain, so this is the honest order of work, each step leaving something that
-runs. [BUILD_PLAN.md](docs/BUILD_PLAN.md) breaks these eight stages into 56 numbered work
-packages with dependencies, contracts and acceptance criteria.
+runs. These eight stages were built as numbered work packages with dependencies and
+acceptance criteria; the `Snn` markers left in docstrings throughout the source name the
+package a piece of code belongs to.
 
 1. **The spine.** Money as agorot, the transaction model with both dates, encrypted database,
    unlock screen, one bank parser, the transaction table. Import a real statement and see it.
@@ -459,6 +521,19 @@ packages with dependencies, contracts and acceptance criteria.
 7. **Depth.** Mortgage tracks and amortization, investments, the what-if simulator, household
    profiles.
 8. **Polish.** Hebrew RTL, accessibility, themes, the first-run wizard, packaging to an `.exe`.
+
+### What this submission actually contains
+
+Nine screens — Overview, Transactions, Budget, Calendar, Reports, Accounts, Net worth, Alerts,
+Settings — plus the unlock screen, the import wizard and the transaction detail pane. Stages 1,
+2, 3, 5, 6 and 8 are in the application end to end. Stage 4 is there except for envelopes and
+sinking funds, which have their arithmetic and their tests in `core/` and no screen to drive
+them. Stage 7 is the same: mortgage tracks, loans, investments and the what-if simulator are
+written and tested in `core/` and nothing in the interface reaches them yet, so the balance
+sheet shows the accounts and the open payments deals and not a portfolio.
+
+That is the honest line between "built" and "reachable", and it is drawn here rather than left
+for a reader to find out by clicking.
 
 ---
 

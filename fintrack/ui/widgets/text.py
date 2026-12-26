@@ -1,8 +1,9 @@
 """Text that has to fit in a space it does not control.
 
-A merchant name is as long as the merchant made it - "חניון הרכבת המרכזית
-בע\"מ - סניף 4" is a real length - and a calendar cell is a seventh of a
-grid wide. Something has to give, and `QLabel` gives in the worst way
+A merchant name is as long as the merchant made it - an Israeli card
+export prints things like "חניון הרכבת המרכזית בע\"מ - סניף 4", and that
+is an ordinary length, not a freak one - and a calendar cell is a
+seventh of a grid wide. Something has to give, and `QLabel` gives in the worst way
 available: it draws what fits and cuts the rest, mid-glyph, with nothing
 on screen to say it did. In a right-to-left layout the cut lands on the
 visual left, which is where an amount sits, so the number is what

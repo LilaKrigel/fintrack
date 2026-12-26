@@ -363,13 +363,6 @@ class Matching:
     def needs_a_person(self) -> tuple[Candidate, ...]:
         return tuple(sorted([*self.review, *self.ambiguous], key=_ordering))
 
-    @property
-    def matched_ids(self) -> frozenset[int]:
-        """The ids of rows the matcher is confident about."""
-        return frozenset(
-            row.id for candidate in self.confirmed for row in candidate.legs if row.id is not None
-        )
-
 
 def match(
     transactions: Iterable[Transaction],

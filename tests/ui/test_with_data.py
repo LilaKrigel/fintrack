@@ -9,9 +9,11 @@ once there is something to draw - and every defect found by hand since it
 was written has been exactly that:
 
 * The calendar drew every credit-card purchase as cash leaving a current
-  account the person did not have, because `cash_account_ids` returns an
+  account the person did not have, because `cash_account_ids` returned an
   empty tuple for a card-only ledger and an empty tuple was read by
-  `TransactionFilter` as "do not filter" rather than "no accounts".
+  `TransactionFilter` as "do not filter" rather than "no accounts". The
+  empty tuple is still wrong there, and is still read correctly now; what
+  changed later is that a card-only ledger no longer produces one.
 * The same screen's "what is due this month" panel had no scroll area, so
   nineteen rows debited on one day - a single Israeli card statement -
   were squeezed below their own minimum height and drew as nineteen empty
@@ -51,10 +53,10 @@ from fintrack.services.session import LockReason, Session
 from fintrack.storage.crypto import KdfParams
 from fintrack.storage.db import Database
 from fintrack.storage.repositories import Repositories, TransactionFilter
+from fintrack.ui.figures import calendar_days, cash_balance
 from fintrack.ui.shell.application import ApplicationWindow
 from fintrack.ui.shell.navigation import Screen
 from fintrack.ui.theme import ThemeManager
-from fintrack.ui.views.figures import calendar_days, cash_balance
 from fintrack.ui.views.overview import Drillable
 from fintrack.ui.widgets import Eliding, MoneyLabel
 
@@ -476,27 +478,34 @@ def card_only(tmp_path: Path) -> Repositories:
     return repos
 
 
-def test_a_card_purchase_is_not_cash_leaving_an_account(card_only: Repositories) -> None:
-    """**The defect, as the screen sees it.**
+def test_a_card_only_ledger_shows_its_charge_on_the_day_it_is_charged(
+    card_only: Repositories,
+) -> None:
+    """**This test used to assert the opposite, and the user overruled it.**
 
-    A card purchase is a liability, not cash: the money leaves when the
-    card is debited, and that monthly debit row is an open gap in this
-    project rather than something the ledger holds. So the cash calendar
-    for a card-only ledger has nothing on it, and its running balance
-    stays where it started.
+    The reasoning was sound and the screen was useless. A card purchase
+    is a liability rather than cash, the money leaves when the card is
+    debited, and that monthly debit row is an open gap - so the cash
+    calendar for a card-only ledger drew nothing, under a balance of
+    zero. Correct, and it meant the person whose only account is a
+    credit card switched to "when it leaves my account" and found an
+    empty month and a zero where their charge should be.
 
-    It did not. `cash_account_ids` returned an empty tuple, the filter
-    read that as "no restriction", and every purchase on the statement
-    was drawn as cash leaving on the day it was charged - under a running
-    balance of zero that disagreed with the items beside it.
+    `cash_account_ids` now falls back to every account when there is no
+    cash account, so the charge appears on the charge date and the
+    balance falls by it. The strict reading survives for a ledger that
+    has a bank account to put the debit row in - that control is
+    `test_a_ledger_with_a_bank_account_still_leaves_the_card_out`.
     """
     assert card_only.transactions.count() == 4, "the statement did import"
 
     december = Period.containing(date(2026, 12, 15), "month")
     days = calendar_days(card_only, december)
 
-    assert [day.on for day in days if day.items] == []
-    assert days[-1].closing == Money.zero()
+    charged = [day for day in days if day.items]
+    assert [day.on for day in charged] == [date(2026, 12, 2)]
+    assert days[-1].closing == charged[0].movement, "the balance ignored the charge"
+    assert days[-1].closing != Money.zero(), "the month still ends on nothing"
 
 
 def test_the_calendars_last_balance_is_the_cash_balance(stocked: ApplicationWindow) -> None:

@@ -141,7 +141,7 @@ What that does NOT prove, and what nobody has done yet:
     has Python; the executable may be finding something from it. Copy
     the file to a clean Windows machine, run it, and complete the
     onboarding path. That is the acceptance criterion in
-    docs/BUILD_PLAN.md for S56 and it is still open.
+    the build log for S56 and it is still open.
 
   * That SmartScreen lets it start. The binary is unsigned - code
     signing is out of scope for S56 - so the first person to run it

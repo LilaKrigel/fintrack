@@ -1,11 +1,12 @@
 {
   "columns": {
-    "amount": 4,
-    "balance": 5,
-    "kind": 3,
-    "merchant": 1,
-    "purchase_date": 0,
-    "reference": 2
+    "balance": 8,
+    "charge_date": 7,
+    "credit": 5,
+    "debit": 6,
+    "merchant": 3,
+    "purchase_date": 1,
+    "reference": 4
   },
   "credit_markers": [
     "זכות",
@@ -27,30 +28,31 @@
     "w"
   ],
   "decimal_sep": ".",
-  "delimiter": ",",
   "drop_row_markers": [
     "סה\"כ",
     "יתרת פתיחה",
     "יתרת סגירה",
     "סך הכל"
   ],
-  "encoding": "utf-8-sig",
   "expense_is_negative": true,
-  "file_format": "csv",
-  "header_row": 0,
+  "file_format": "xls",
+  "header_row": 5,
   "header_signature": [
     "תאריך",
-    "תיאור הפעולה",
+    "סוג פעולה",
+    "תיאור",
     "אסמכתא",
-    "סוג תנועה",
-    "סכום",
+    "זכות",
+    "חובה",
+    "תאריך ערך",
     "יתרה"
   ],
   "id": "fibi-current",
   "institution": "First International Bank",
   "name": "הבנק הבינלאומי — עובר ושב",
-  "notes": "The one shipped template that uses SignConvention.TYPE_COLUMN: the amount column is unsigned and a separate column says חובה or זכות. The convention has been in templates.py since S09 with nothing shipped that exercised it. Column layout modelled on this institution's export rather than taken from a file in hand. Header matching needs 60% of the signature, so a real export whose wording differs in a cell or two still matches - but the first real file should be used to correct this, and tests/fixtures/statements holds only invented data.",
-  "sign": "type_column",
+  "notes": "Corrected against a real export. The first version of this template was modelled on how this institution's export was imagined to look, and its own note said so and asked for the first real file to correct it: the real one is a genuine BIFF .xls rather than a CSV, its header is on row 5 under four lines of account detail, its first column is blank, it has two amount columns rather than an unsigned amount beside a word, and the unused side of a row holds a single space rather than being empty. Every one of those was wrong, so no template matched and the user was sent to map eight columns by hand. The two-column convention means this is no longer the template that exercises SignConvention.TYPE_COLUMN - diners-card is. Columns 0 and 2 are deliberately unmapped: 0 is always blank and 2 is a numeric operation code that would be noise in a note.",
+  "sheet": 0,
+  "sign": "debit_credit",
   "skip_rows": 0,
   "skip_trailing_rows": 0,
   "thousands_sep": ","

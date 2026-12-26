@@ -50,6 +50,7 @@ from fintrack.core.models import (
     Tag,
     Transaction,
     TransactionStatus,
+    Transfer,
 )
 from fintrack.core.money import Money
 from fintrack.storage.audit import AuditLog
@@ -121,11 +122,14 @@ class TransactionFilter:
     "restrict to nothing". They used to be the same thing, because
     `if self.account_ids:` is false for both - so a caller that worked out
     *which* accounts it wanted, and found none, was handed every row in the
-    database. `figures.cash_account_ids` returns an empty tuple for a
-    person whose only account is a credit card, and the calendar, the
+    database. `figures.cash_account_ids` used to return an empty tuple
+    for a person whose only account is a credit card, and the calendar, the
     end-of-month projection and the Overview's "coming up" list all passed
     it straight in: every card purchase was drawn as cash leaving a current
-    account the person does not have.
+    account the person does not have. That function no longer produces an
+    empty tuple for them - but the distinction drawn here is what made it
+    safe to change, and it holds for every other caller that works out a
+    set of ids and finds none.
 
     The direction of the mistake is what makes it worth this paragraph. An
     empty selection falling back to "everything" is a filter that shows
@@ -202,7 +206,40 @@ class TransactionFilter:
             clauses.append("t.status = ?")
             params.append(str(self.status))
         if not self.include_transfers:
+            # Two ways a row can be a transfer, and for a long time only
+            # one of them was asked about.
+            #
+            # `transfer_id` is the strong one: two rows the matcher has
+            # paired, money seen leaving one account and arriving in
+            # another. That pairing needs both sides, and a household
+            # that imports a bank statement and a card statement has
+            # only one side of the biggest transfer it makes - the
+            # monthly card debit. The bank writes something like
+            # `1234 - כרטיסי אשראי` and takes the month in one go; the
+            # card file holds the individual purchases that
+            # debit paid for. Nothing pairs them, so `transfer_id` is
+            # null on both.
+            #
+            # The category is the other way, and it is the one a person
+            # can actually set. A row filed under a category of kind
+            # `transfer` has been declared not-spending, whether by a
+            # starter rule or by hand. Until this clause existed that
+            # declaration changed nothing: the Overview, the Budget and
+            # every report still added the card debit to November's
+            # spending and then added the same month's purchases on top,
+            # so a ledger holding both files counted its card twice and
+            # read about twice as expensive as the household was.
+            #
+            # A subquery rather than a join because `where()` is spliced
+            # into half a dozen statements - `page`, `count`, `total`,
+            # `totals_by_category` - and only some of them join anything.
+            # `category` is tiny and the planner runs this once.
             clauses.append("t.transfer_id IS NULL")
+            clauses.append(
+                "(t.category_id IS NULL OR t.category_id NOT IN "
+                "(SELECT id FROM category WHERE kind = ?))"
+            )
+            params.append(str(CategoryKind.TRANSFER))
         if self.only_uncategorised:
             clauses.append("t.category_id IS NULL")
         if self.import_id is not None:
@@ -613,6 +650,20 @@ class RuleRepository(_Repository):
         sql += " ORDER BY priority DESC, id"
         return [self._to_rule(r) for r in self._db.execute(sql)]
 
+    def set_priority(self, rule_id: int, priority: int) -> None:
+        """Move one rule up or down the order.
+
+        Written for the starter set's top-up. Priority is position, and
+        position decides which of two matching rules wins; when the
+        shipped list grows, a rule that has been in the database since
+        an earlier version is numbered against the old list's length
+        and the ones added now against the new one, which puts almost
+        every new rule above almost every old one regardless of where
+        the list actually declares them. Re-stamping the whole shipped
+        set is the only way the declared order survives an upgrade.
+        """
+        self._db.execute("UPDATE rule SET priority = ? WHERE id = ?", (priority, rule_id))
+
     def delete(self, rule_id: int) -> None:
         self._db.execute("DELETE FROM rule WHERE id = ?", (rule_id,))
 
@@ -632,6 +683,103 @@ class RuleRepository(_Repository):
             set_tag_id=row["set_tag_id"],
             enabled=bool(row["enabled"]),
         )
+
+
+class SettingRepository(_Repository):
+    """The `setting` table: strings the program keeps about this ledger.
+
+    Created in migration 001 and, until now, never read or written by
+    anything - one of the tables the schema laid down ahead of its
+    users. Its first user is the starter set's top-up, which has to
+    tell two situations apart that look identical in the rule table: a
+    pattern that is absent because this version of the program has
+    never offered it, and a pattern that is absent because the user
+    threw it away. Nothing in the rules themselves records the
+    difference, so a note of what has been offered is kept here.
+
+    Deliberately strings and not JSON. A settings table that holds
+    structured documents becomes a second schema with no migrations.
+    """
+
+    def get(self, key: str, default: str = "") -> str:
+        row = self._db.execute("SELECT value FROM setting WHERE key = ?", (key,)).fetchone()
+        return default if row is None else str(row["value"])
+
+    def set(self, key: str, value: str) -> None:
+        self._db.execute(
+            "INSERT INTO setting (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+    def delete(self, key: str) -> None:
+        self._db.execute("DELETE FROM setting WHERE key = ?", (key,))
+
+
+class TransferRepository(_Repository):
+    """The `transfer` table: two ledger rows that are one movement.
+
+    Laid down in migration 001 and, like `setting`, never written by
+    anything until now. `core/transfers.py` has been able to find the
+    pairs since S29 and there was nowhere to put the answer, so the one
+    number a household most wants right - what they actually spent -
+    counted every move between their own accounts as spending on one
+    side and income on the other.
+
+    **Linking is two writes, and both of them matter.** The row here
+    records the pair and how sure the matcher was; `txn.transfer_id` on
+    each leg is what every query reads, because a filter that had to
+    join this table to decide whether a row was spending would be a
+    join on the hottest path in the program.
+    """
+
+    def add(self, transfer: Transfer) -> Transfer:
+        cursor = self._db.execute(
+            "INSERT INTO transfer (out_txn_id, in_txn_id, confidence, confirmed) "
+            "VALUES (?, ?, ?, ?)",
+            (
+                transfer.out_txn_id,
+                transfer.in_txn_id,
+                transfer.confidence,
+                int(transfer.confirmed),
+            ),
+        )
+        transfer_id = int(cursor.lastrowid)
+        self._db.execute(
+            "UPDATE txn SET transfer_id = ? WHERE id IN (?, ?)",
+            (transfer_id, transfer.out_txn_id, transfer.in_txn_id),
+        )
+        return replace(transfer, id=transfer_id)
+
+    def get(self, transfer_id: int) -> Transfer:
+        row = self._db.execute("SELECT * FROM transfer WHERE id = ?", (transfer_id,)).fetchone()
+        if row is None:
+            raise RepositoryError(f"no transfer with id {transfer_id}")
+        return _to_transfer(row)
+
+    def list_all(self) -> list[Transfer]:
+        return [_to_transfer(r) for r in self._db.execute("SELECT * FROM transfer ORDER BY id")]
+
+    def unlink(self, transfer_id: int) -> None:
+        """Undo one pairing, leaving both rows in the ledger.
+
+        A wrong match is the expensive mistake `core/transfers.py` is built
+        to avoid, so being able to take one apart is not optional: without
+        this, a mistaken link would quietly remove a real expense from every
+        report with nothing a person could do about it.
+        """
+        self._db.execute("UPDATE txn SET transfer_id = NULL WHERE transfer_id = ?", (transfer_id,))
+        self._db.execute("DELETE FROM transfer WHERE id = ?", (transfer_id,))
+
+
+def _to_transfer(row: Any) -> Transfer:
+    return Transfer(
+        id=row["id"],
+        out_txn_id=row["out_txn_id"],
+        in_txn_id=row["in_txn_id"],
+        confidence=row["confidence"],
+        confirmed=bool(row["confirmed"]),
+    )
 
 
 class BudgetRepository(_Repository):
@@ -1005,6 +1153,8 @@ class Repositories:
     merchants: MerchantRepository = field(init=False)
     tags: TagRepository = field(init=False)
     rules: RuleRepository = field(init=False)
+    settings: SettingRepository = field(init=False)
+    transfers: TransferRepository = field(init=False)
     budgets: BudgetRepository = field(init=False)
     imports: ImportRepository = field(init=False)
     transactions: TransactionRepository = field(init=False)
@@ -1022,6 +1172,8 @@ class Repositories:
         self.merchants = MerchantRepository(connect)
         self.tags = TagRepository(connect)
         self.rules = RuleRepository(connect)
+        self.settings = SettingRepository(connect)
+        self.transfers = TransferRepository(connect)
         self.budgets = BudgetRepository(connect)
         self.imports = ImportRepository(connect)
         self.transactions = TransactionRepository(connect)

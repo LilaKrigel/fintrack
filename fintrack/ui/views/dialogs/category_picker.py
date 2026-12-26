@@ -1,6 +1,6 @@
 """Choosing a category, and the offer to correct the rest of the merchant.
 
-docs/BUILD_PLAN.md S45: "the category picker with search and the 'also
+S45 asks for "the category picker with search and the 'also
 apply to N others' offer", and "'apply to others' states the exact count
 before acting". docs/DESIGN.md section 9.4 puts it as a principle:
 "correcting once offers to correct always - proposed, never assumed".

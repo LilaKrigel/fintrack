@@ -100,6 +100,7 @@ def _text(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
         ("label", tokens.Text.LABEL, p.ink),
         ("caption", tokens.Text.CAPTION, p.ink_secondary),
         ("money", tokens.Text.MONEY, p.ink),
+        ("money_label", tokens.Text.MONEY_LABEL, p.ink),
     )
     rules = [
         _rule(

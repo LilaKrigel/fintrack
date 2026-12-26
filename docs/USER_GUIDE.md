@@ -69,6 +69,12 @@ you are already entitled to download. FinTrack reads CSV, Excel
 give an `.xls` extension, and PDF. Windows-1255 and UTF-8 both work;
 you do not have to know which you have.
 
+**Coming from another application?** `.ofx`, `.qfx` and `.qif` files
+are read directly — no column mapping, because those formats have no
+columns to map. Pick the file the same way you would a statement. If
+you also import the bank's own file for the same month, the rows are
+recognised as duplicates rather than added twice.
+
 The import is three steps and **writes nothing until the last one**.
 
 1. **Choose files.** Drag them in, or browse. A folder is fine. Each
@@ -88,6 +94,21 @@ The import is three steps and **writes nothing until the last one**.
 Afterwards a toast says what happened — `412 transactions imported ·
 18 duplicates skipped` — with **Undo**, which takes the whole import
 back out.
+
+Two more things happen on their own after an import, because neither
+is an errand you should have to remember:
+
+- **Rows are categorised** where a rule, a merchant you have filed
+  before, or a close match to one says where they belong. Nothing you
+  filed by hand is ever overwritten.
+- **Transfers between your own accounts are paired up.** Moving ₪5,000
+  from checking to savings is one event your statements report twice,
+  and left alone it reads as ₪5,000 spent *and* ₪5,000 earned. Only
+  the confident pairs are linked — equal amounts, opposite signs, two
+  of your accounts, within a few days. A pair with an unexplained gap,
+  or two equally good answers, is counted in the toast and left
+  exactly as it was, because linking two unrelated rows would remove a
+  real expense from every report with nothing on screen to notice.
 
 ---
 
@@ -203,6 +224,24 @@ and readable by anything. This exists so that nothing is trapped: if
 this project is abandoned tomorrow, your data is still yours. The
 application warns you before writing an unencrypted file, and you can
 turn that warning off in Settings.
+
+There are two kinds of export, and they are not interchangeable:
+
+- **Export** on the Reports screen writes the report you are looking
+  at, as CSV, Excel or PDF. PDF cannot show Hebrew — the fonts every
+  reader is guaranteed to have cannot encode it — so you are told
+  before the file is written, and CSV or Excel keeps the names.
+- **Export everything to JSON**, in Settings under Backup, writes the
+  whole ledger: accounts, categories, merchants, rules, budgets and
+  every transaction. **Import a JSON export** beside it reads one back.
+  Reading one back *adds* to the ledger you have open rather than
+  replacing it, so importing the same file twice gives you two copies
+  of everything. Use an empty ledger if that is not what you want.
+
+A backup and an export answer different questions. A backup is the
+thing to restore from, and it only opens with this application. An
+export is the thing to leave with, and anyone who finds the file can
+read it.
 
 ---
 

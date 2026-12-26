@@ -31,10 +31,19 @@ The second one exists because the first was useless to the person it was
 built for. Their only account is a credit card, so the cash calendar had
 nothing to draw - correctly, because a card purchase is not cash leaving
 an account - and a screen that is right and blank still does not answer
-the question somebody opened it with. The monthly debit that *is* cash
-leaving is a row S30 has not created yet, which is why the cash basis
-cannot show a card's charge day either. That remains an open gap rather
-than something faked.
+the question somebody opened it with.
+
+**And then the first one was useless too, for the same reason.** They
+switched to "when it leaves my account", saw no charges at all and a
+balance of zero at the end of the month, and said so. Being right about
+accounting is not worth a screen that cannot answer "when does this
+leave me". So `cash_account_ids` now falls back to every account when
+there is no cash account: a card-only ledger reads its own rows as the
+money leaving, charge-dated, and the balance falls on the day the card
+is charged and by what it is charged. A ledger that holds a bank
+account is still read strictly, and for that one the card's monthly
+debit is still a row S30 has not created - an open gap rather than
+something faked.
 
 **The balance is only drawn on the basis that has one.** On the spending
 basis a day shows what was spent that day, not a running total, and no
@@ -48,6 +57,7 @@ from datetime import date
 from typing import Final
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -62,9 +72,7 @@ from PySide6.QtWidgets import (
 from fintrack.core.dates import Period, add_months
 from fintrack.core.money import Money
 from fintrack.storage.repositories import DateBasis, Repositories
-from fintrack.ui.i18n import tr
-from fintrack.ui.theme import tokens
-from fintrack.ui.views.figures import (
+from fintrack.ui.figures import (
     CASH_BASIS,
     SPENDING_BASIS,
     Day,
@@ -75,9 +83,15 @@ from fintrack.ui.views.figures import (
     weekday_names,
     weeks_of,
 )
+from fintrack.ui.i18n import tr
+from fintrack.ui.theme import tokens
 from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import Eliding, EmptyState, MoneyLabel
 from fintrack.ui.widgets.scroller import scrolling
+
+THE_MONTH: Final = "The month"
+"""The name of the grid's scroll area. A `QScrollArea` is a tab stop,
+and an unnamed one is announced as "scroll area" and nothing else."""
 
 THIS_MONTH: Final = "What is due this month"
 THIS_MONTH_SPENT: Final = "What you bought this month"
@@ -139,7 +153,14 @@ class DayCell(Drillable):
         self.balance = MoneyLabel(
             day.closing if day.tracks_balance else day.movement, show_direction=False
         )
-        self.balance.setProperty("role", "caption")
+        # Stronger than the lines under it, deliberately. This is the
+        # day's figure and they are its parts, and at `caption` the two
+        # were the same size, the same weight and the same grey - so the
+        # total read as simply the first purchase of the day, and a cell
+        # showing -1,845.60 above -312.40 looked like a day with a
+        # purchase nobody recognised. `money_label` is a size up, a
+        # weight up and full-strength ink against their secondary.
+        self.balance.setProperty("role", "money_label")
         if day.goes_negative:
             self.balance.setProperty("state", "critical")
         self.balance.setVisible(day.tracks_balance or day.has_items)
@@ -260,7 +281,13 @@ class CalendarView(QWidget):
         self.previous.clicked.connect(lambda: self.step(-1))
         line.addWidget(self.previous)
 
-        self.title = QLabel()
+        # The month's name and the caption beside the closing figure both
+        # elide. This row carries five things - two arrows, the month, two
+        # basis buttons and a named amount - and at 760px they do not all
+        # fit. Something has to give, and of the five the only one that
+        # may not is the number: a shortened month still says which month,
+        # while a shortened amount says a different amount.
+        self.title = Eliding("")
         self.title.setProperty("role", "h2")
         line.addWidget(self.title)
 
@@ -296,7 +323,7 @@ class CalendarView(QWidget):
 
         # What the figure beside the month is changes with the basis, so
         # it is named rather than left as a bare number to be guessed at.
-        self.closing_name = QLabel()
+        self.closing_name = Eliding("")
         self.closing_name.setProperty("role", "caption")
         line.addWidget(self.closing_name)
         self.closing = MoneyLabel(Money.zero(), show_direction=False)
@@ -304,9 +331,27 @@ class CalendarView(QWidget):
         return line
 
     def _build_grid(self) -> QWidget:
-        card = QFrame()
-        card.setProperty("role", "card")
-        self.grid = QGridLayout(card)
+        """The month, in a grid that scrolls sideways when it has to.
+
+        A day cell is a seventh of whatever the grid is given, and a
+        seventh of a laptop beside the side panel is about 130 pixels -
+        less than a five-figure amount needs. The cell used to take the
+        shortfall out of the number: a `QLabel` squeezed below its own
+        hint does not elide, it cuts, and in a right-to-left cell it
+        cuts on the digit side, so `+₪12,500.00` was drawn as
+        `+₪12,50`. Still a number, still plausible, and wrong by a
+        factor of ten.
+
+        So the columns keep the width their contents need - see
+        `_fit_columns`, which measures rather than guesses, because the
+        width depends on the font scale and on how large the month's
+        amounts happen to be - and the grid scrolls when the window
+        cannot give them that. Scrolling is the honest failure: the
+        month is still all there, and nothing on screen is a lie.
+        """
+        self.grid_card = QFrame()
+        self.grid_card.setProperty("role", "card")
+        self.grid = QGridLayout(self.grid_card)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(tokens.HAIRLINE * 2)
         for column, name in enumerate(weekday_names()):
@@ -314,7 +359,7 @@ class CalendarView(QWidget):
             label.setProperty("role", "caption")
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.grid.addWidget(label, 0, column)
-        return card
+        return scrolling(self.grid_card, name=tr(THE_MONTH), sideways=True)
 
     def _build_sidebar(self) -> QWidget:
         """The month's items, in a panel that scrolls.
@@ -405,6 +450,60 @@ class CalendarView(QWidget):
                 cell.activated.connect(self.drill_through.emit)
                 self.grid.addWidget(cell, row, column)
                 self.cells.append(cell)
+        self._fit_columns()
+
+    def _fit_columns(self) -> None:
+        """Give every column the width its widest cell asks for.
+
+        Measured rather than written down as a constant. The width a
+        cell needs depends on the font scale, which a person can take
+        to 1.75, and on the size of the month's own amounts - a month
+        whose largest row is ₪42.00 needs nothing like the room a
+        salary needs. A constant would be wrong at both ends: too
+        narrow at a large scale, and seven columns of wasted space the
+        rest of the time.
+
+        All seven get the same width, because a calendar whose Tuesdays
+        are wider than its Wednesdays is not a calendar.
+        """
+        if not self.cells:
+            return
+        needed = max(self._cell_needs(cell) for cell in self.cells)
+        for column in range(len(weekday_names())):
+            self.grid.setColumnMinimumWidth(column, needed)
+            self.grid.setColumnStretch(column, 1)
+
+    @staticmethod
+    def _cell_needs(cell: DayCell) -> int:
+        """How wide this cell has to be for none of its amounts to be cut.
+
+        The cell's own `sizeHint` is not enough on its own, and the
+        reason is worth writing down: the name beside an amount is an
+        `Eliding` with an `Ignored` horizontal policy, so it contributes
+        nothing to the hint - correctly, because it is the part that
+        gives way - but the spacing and the cell's margins around it
+        still cost real pixels. Asking the amounts what they need and
+        adding the chrome back is the measurement that matches what the
+        layout then does.
+        """
+        margins = cell.contentsMargins()
+        chrome = margins.left() + margins.right() + tokens.Space.XS
+        amounts = cell.findChildren(MoneyLabel)
+        widest = max((money.sizeHint().width() for money in amounts), default=0)
+        return max(cell.sizeHint().width(), widest + chrome)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        """Measure again once the stylesheet has been applied.
+
+        `_fill_grid` builds the cells and measures them in the same
+        breath, and at that moment they are still wearing the default
+        font: the theme's type scale arrives with the polish that
+        follows. Measured then, a column came out narrower than the
+        amounts it would end up drawing - which is the whole failure
+        this is here to prevent, arriving by the back door.
+        """
+        super().showEvent(event)
+        self._fit_columns()
 
     def _fill_sidebar(self) -> None:
         clear_layout(self.sidebar_rows)
@@ -418,6 +517,13 @@ class CalendarView(QWidget):
                 line = QHBoxLayout(row)
                 line.setContentsMargins(0, 0, 0, 0)
                 line.setSpacing(tokens.Space.S)
+                # A plain label on purpose. Letting the date elide too
+                # was tried, and at a narrow width it vanished entirely -
+                # a row saying only a name and a number, with nothing to
+                # say which day. It is not needed: `MoneyLabel` claims
+                # its own minimum width now, so the amount is safe
+                # whatever sits beside it, and the name is the one part
+                # here with anything to spare.
                 when = QLabel(human_day(day.on))
                 when.setProperty("role", "caption")
                 line.addWidget(when)

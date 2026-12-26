@@ -364,10 +364,6 @@ class Transaction:
         """A copy with a different category. The original is untouched."""
         return replace(self, category_id=category_id, category_source=source, confidence=confidence)
 
-    def with_splits(self, splits: tuple[Split, ...]) -> Transaction:
-        """A copy with these splits, validated to sum back to the amount."""
-        return replace(self, splits=splits)
-
 
 @dataclass(frozen=True, slots=True)
 class Transfer:

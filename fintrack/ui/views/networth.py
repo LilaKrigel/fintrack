@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 )
 
 from fintrack.core.dates import Period
-from fintrack.core.installments import Plan
+from fintrack.core.installments import Plan, plans_from_transactions
 from fintrack.core.models import Transaction
 from fintrack.core.money import Money
 from fintrack.core.networth import (
@@ -59,12 +59,12 @@ from fintrack.core.networth import (
 from fintrack.storage.repositories import Repositories, TransactionFilter
 from fintrack.ui.charts.data import ChartData, Series
 from fintrack.ui.charts.forms import AreaChart
+from fintrack.ui.figures import Drill
 from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
-from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import Drillable, clear_layout
-from fintrack.ui.widgets import EmptyState, MoneyLabel, StatTile
+from fintrack.ui.widgets import Eliding, EmptyState, MoneyLabel, StatTile
 
 ASSETS: Final = "What you own"
 LIABILITIES: Final = "What you owe"
@@ -126,7 +126,16 @@ class SheetRow(Drillable):
         row.setContentsMargins(tokens.Space.S, tokens.Space.XS, tokens.Space.S, tokens.Space.XS)
         row.setSpacing(tokens.Space.S)
 
-        self.name = QLabel(holding.name)
+        # `Eliding`, not `QLabel`. A plain label asks for its natural
+        # width, and at 560px - narrower than the 1366px floor in
+        # docs/DESIGN.md, but a width a real window reaches - an account
+        # whose name is long enough squeezed the amount below its own
+        # hint. A squeezed QLabel does not elide, it cuts, and in a
+        # right-to-left row it cuts on the digit side: `+₪5,638.50`
+        # became `+₪5,63`, which is still a number and still plausible.
+        # Of the two the name is the one that may give way, and it says
+        # so with an ellipsis.
+        self.name = Eliding(holding.name)
         self.name.setProperty("role", "body")
         row.addWidget(self.name, 1)
 
@@ -151,7 +160,7 @@ class PlainRow(QFrame):
         row.setContentsMargins(tokens.Space.S, tokens.Space.XS, tokens.Space.S, tokens.Space.XS)
         row.setSpacing(tokens.Space.S)
 
-        self.name = QLabel(label)
+        self.name = Eliding(label)
         self.name.setProperty("role", "body")
         row.addWidget(self.name, 1)
 
@@ -199,7 +208,7 @@ class NetWorthView(QWidget):
         repos: Repositories,
         *,
         today: date | None = None,
-        plans: Sequence[Plan] = (),
+        plans: Sequence[Plan] | None = None,
         months: int = HISTORY_MONTHS,
         mode: Mode = Mode.LIGHT,
         parent: QWidget | None = None,
@@ -209,7 +218,15 @@ class NetWorthView(QWidget):
             raise NetWorthError("a history needs at least one month")
         self._repos = repos
         self._today = today if today is not None else date.today()
-        self._plans = list(plans)
+        self._plans: list[Plan] | None = None if plans is None else list(plans)
+        """The deals on the balance sheet, or `None` to rebuild them.
+
+        `None` is what the running application passes: a payments deal is
+        never stored, it is inferred from the charges each time, so the only
+        honest source is the ledger that `refresh` has just read. Passing a
+        sequence instead pins the plans, which is what a test that wants one
+        sofa and nothing else does.
+        """
         self._months = months
         self._mode = mode
         self._sheet: BalanceSheet | None = None
@@ -263,7 +280,10 @@ class NetWorthView(QWidget):
         column.addLayout(rows, 1)
 
         footer = QHBoxLayout()
-        label = QLabel(tr("Total"))
+        # Eliding for the same reason as the rows above it: this caption
+        # takes the stretch, so it is what squeezes the total beside it
+        # when the panel is half of a narrow window.
+        label = Eliding(tr("Total"))
         label.setProperty("role", "caption")
         footer.addWidget(label, 1)
         total = MoneyLabel(Money.zero())
@@ -279,7 +299,11 @@ class NetWorthView(QWidget):
         column.setSpacing(tokens.Space.S)
 
         header = QHBoxLayout()
-        heading = QLabel(tr("Over time"))
+        # The heading elides for the same reason an account name does:
+        # it takes the stretch, so at a narrow width it is what pushes
+        # the figure beside it below its own hint. A shortened "Over
+        # time" costs nothing; a shortened number is a wrong number.
+        heading = Eliding(tr("Over time"))
         heading.setProperty("role", "heading")
         header.addWidget(heading, 1)
         self.change = MoneyLabel(Money.zero())
@@ -303,11 +327,12 @@ class NetWorthView(QWidget):
     def refresh(self) -> None:
         accounts = self._repos.accounts.list_all(include_closed=True)
         rows = self._all_transactions()
-        sheet = balance_sheet(accounts, rows, self._today, plans=self._plans)
+        plans = self._plans if self._plans is not None else plans_from_transactions(rows)
+        sheet = balance_sheet(accounts, rows, self._today, plans=plans)
         self._sheet = sheet
 
         period = Period.last_months(self._months, ending=self._today)
-        self._points = history(accounts, rows, period, plans=self._plans)
+        self._points = history(accounts, rows, period, plans=plans)
 
         self._draw(sheet)
 

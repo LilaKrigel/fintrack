@@ -1,6 +1,6 @@
 """Every number the Overview, Budget and Calendar screens show, with no Qt.
 
-docs/BUILD_PLAN.md lists three files for S47 and all three are screens.
+S47 lists three files and all three are screens.
 This is a fourth, for the same reason S45 needed `splitting.py`: the
 packages that own this arithmetic are not built yet. S27 and S28 own
 budgets, envelopes and rollover; S31 and S32 own the forecast and the
@@ -11,7 +11,11 @@ layout method would be the worst possible answer - docs/DESIGN.md section
 this package is literally "every figure matches the core calculation".
 
 So the calculation lives in one Qt-free module that the three screens
-share and the tests can check without a window. **It is written to be
+share and the tests can check without a window. **It sits at the top of
+`ui/` rather than inside `ui/views/`**, because `ui/shell/assembly.py`
+needs `budget_rows`, `Attention` and `SEVERITIES` too, and the shell
+reaching into a screen package for arithmetic is the wrong direction:
+`views/` holds screens, and this is not one. **It is written to be
 lifted**: the functions over `Money`, `Period` and sequences are the
 bodies `core/budgets.py`, `core/envelopes.py` and `core/calendar.py`
 want; what stays behind is the filter-building, which is a question about
@@ -206,12 +210,38 @@ def day_filter(
 
 
 def cash_account_ids(repos: Repositories) -> tuple[int, ...]:
-    """The accounts a running balance runs over."""
-    return tuple(
-        account.id
-        for account in repos.accounts.list_all()
-        if account.kind in CASH_KINDS and account.id is not None
+    """The accounts a running balance runs over.
+
+    **And every account, for somebody who has no cash account at all.**
+    The strict answer - checking, savings and cash, never a card - is
+    the right one for a ledger that holds a bank account: a card
+    purchase is not cash leaving, the monthly debit from the bank is,
+    and that debit is a row of the bank's own. But for a person whose
+    only account is a credit card the strict answer is an empty tuple,
+    and an empty tuple is what made "when it leaves my account" draw an
+    empty month under a balance of zero, while the card's charge - the
+    one number on the screen they actually wanted - was nowhere.
+
+    So when there is no cash account the card is treated as the place
+    the money leaves from, which for that person it is. Its rows are
+    charge-dated, `AccountRepository.balance` reads `charge_date`, and
+    the running balance therefore falls on the day the card is charged
+    and by the amount it is charged. Nothing is invented and no figure
+    is counted twice.
+
+    A ledger that has both a bank account and a card still gets only
+    the bank, and the card's monthly debit still has to be a real row
+    before it can appear. That remains the open gap S30 records - this
+    is not a fix for it, it is a fix for the ledger that has no bank
+    account to put such a row in.
+    """
+    accounts = repos.accounts.list_all()
+    cash = tuple(
+        account.id for account in accounts if account.kind in CASH_KINDS and account.id is not None
     )
+    if cash:
+        return cash
+    return tuple(account.id for account in accounts if account.id is not None)
 
 
 def every_account_id(repos: Repositories) -> tuple[int, ...]:
@@ -738,6 +768,13 @@ def calendar_days(
     draw for them, and was right to have nothing - a card purchase is not
     cash leaving an account - but a screen that is correct and empty is
     still a screen that does not answer the question they came with.
+
+    The cash basis has since been given the same courtesy, in
+    `cash_account_ids` rather than here: with no cash account to run
+    over, it runs over the card, charge-dated. The two bases now differ
+    for that person in the date they read and the balance they carry -
+    which is what their names say - rather than in whether they show
+    anything at all.
     """
     tracks_balance = basis == CASH_BASIS
     if account_ids is not None:

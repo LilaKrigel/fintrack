@@ -42,11 +42,14 @@ but it cannot catch a statement pasted into a test.
 and reversible. If your code removes or merges a user's transaction without a
 record, it is wrong.
 
-## Working from the build plan
+## Working in packages
 
-Work is organised as numbered packages in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md).
-Each one names its files, its acceptance criteria, its required tests and what is
-explicitly **out of scope**.
+Work is organised as numbered packages. Each one names its files, its acceptance
+criteria, its required tests and what is explicitly **out of scope**. The plan
+itself is a working document kept outside this repository, but its marks are
+everywhere in the source: a docstring reading `S44` or `work package S14` names
+the package that piece of code belongs to, which is how a reader can tell what
+was built together and what a given gap was deliberately left to.
 
 - Build only your own package's files. If you need a change elsewhere, say so
   rather than making it — two packages editing one file is how merge conflicts

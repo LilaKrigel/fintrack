@@ -58,6 +58,17 @@ BACKUPS_KEEP_THE_OLD_PASSPHRASE: Final = (
 passphrase because they think it was seen has not protected last
 month's backup, and finding that out afterwards is too late."""
 
+TAKE_IT_ELSEWHERE: Final = (
+    "A backup only opens with this application. An export is plain JSON that "
+    "anything can read - which also means anyone who finds the file can read "
+    "it, so keep it somewhere you would keep a bank statement."
+)
+"""The honest version of "your data is yours".
+
+A person who has been told the database is encrypted will reasonably
+assume the export is too. It is not, and saying so beside the button is
+the only moment they are still in a position to decide."""
+
 REMEMBER_HERE: Final = "Open without asking on this computer"
 REMEMBER_MEANS: Final = (
     "Anyone using this Windows account can then open your finances without the "
@@ -260,6 +271,8 @@ class SettingsView(QWidget):
     setting_changed = Signal(str, object)
     passphrase_changed = Signal()
     backup_requested = Signal()
+    everything_export_requested = Signal()
+    everything_import_requested = Signal()
 
     def __init__(
         self,
@@ -381,6 +394,25 @@ class SettingsView(QWidget):
         self.now = QPushButton(tr("Back up now"))
         self.now.clicked.connect(self.backup_requested.emit)
         column.addWidget(self.now)
+
+        # A backup is a copy of the encrypted file, which is the right thing
+        # to restore from and the wrong thing to leave with: it opens with
+        # this application and this passphrase and nothing else. README says
+        # "if this project is abandoned tomorrow, nothing is trapped", and
+        # these two buttons are that sentence. The export is plain JSON, so
+        # the warning beside it is not decoration.
+        self.leaving = QLabel(tr(TAKE_IT_ELSEWHERE))
+        self.leaving.setProperty("role", "caption")
+        self.leaving.setWordWrap(True)
+        column.addWidget(self.leaving)
+
+        self.export_everything = QPushButton(tr("Export everything to JSON"))
+        self.export_everything.clicked.connect(self.everything_export_requested.emit)
+        column.addWidget(self.export_everything)
+
+        self.import_everything = QPushButton(tr("Import a JSON export"))
+        self.import_everything.clicked.connect(self.everything_import_requested.emit)
+        column.addWidget(self.import_everything)
         return panel
 
     def _security(self) -> QWidget:

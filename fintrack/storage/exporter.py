@@ -484,7 +484,7 @@ def _all_budgets(repos: Any) -> list[Budget]:
     `BudgetRepository.for_period` is the only reader there is, so a
     dump collects the distinct starts from the ledger's own span. The
     alternative - a `list_all` on that repository - is S07's to add,
-    and the gap is recorded in docs/BUILD_PLAN.md.
+    and the gap is recorded in the build log.
     """
     found: list[Budget] = []
     seen: set[tuple[int, str]] = set()
@@ -671,7 +671,7 @@ def write_pdf(path: Path, table: Sequence[Sequence[str]], *, title: str = "Repor
     Non-Latin text is the known limit. The base-14 fonts a reader is
     guaranteed to have cannot encode Hebrew, so Hebrew merchant names
     come out as question marks; the CSV and XLSX exports carry them
-    properly, and this is recorded in docs/BUILD_PLAN.md rather than
+    properly, and this is recorded in the build log rather than
     hidden behind a font nobody has.
     """
     if not table:

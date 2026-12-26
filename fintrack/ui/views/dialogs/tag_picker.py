@@ -1,6 +1,6 @@
 """Choosing a tag, or writing one that does not exist yet.
 
-docs/BUILD_PLAN.md S45: "the tag picker with creation". Three decisions
+S45 asks for "the tag picker with creation". Three decisions
 shape it.
 
 **The picker does not create anything.** It returns the word; the caller

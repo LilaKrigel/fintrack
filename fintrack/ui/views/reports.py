@@ -55,10 +55,10 @@ from fintrack.storage.repositories import TransactionFilter
 from fintrack.ui.charts.data import OTHER_NAME, ChartData, Series
 from fintrack.ui.charts.forms import BarChart
 from fintrack.ui.charts.table_model import ChartTableModel
+from fintrack.ui.figures import Drill
 from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
 from fintrack.ui.theme.tokens import Mode
-from fintrack.ui.views.figures import Drill
 from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import DataTable, DateRangePicker, EmptyState, MoneyLabel
 from fintrack.ui.widgets.scroller import scrolling
