@@ -68,6 +68,8 @@ from fintrack.ui.widgets import Eliding, EmptyState, MoneyLabel, StatTile
 
 ASSETS: Final = "What you own"
 LIABILITIES: Final = "What you owe"
+CHANGE_OVER: Final = "change over this period"
+
 NET_WORTH: Final = "Net worth"
 HISTORY_MONTHS: Final = 24
 """Two years. Long enough to show a trend and short enough that a
@@ -140,7 +142,11 @@ class SheetRow(Drillable):
         row.addWidget(self.name, 1)
 
         shown = holding.liability_value if holding.is_liability else holding.asset_value
-        self.amount = MoneyLabel(shown)
+        # Which side of the sheet a row is on is the column it sits in,
+        # not an arrow. Left to its default this drew `↑` beside every
+        # asset and every debt alike, in green, which says a mortgage is
+        # going well. See `MoneyLabel.as_magnitude`.
+        self.amount = MoneyLabel(shown, as_magnitude=True)
         row.addWidget(self.amount)
 
 
@@ -164,7 +170,7 @@ class PlainRow(QFrame):
         self.name.setProperty("role", "body")
         row.addWidget(self.name, 1)
 
-        self.amount = MoneyLabel(amount)
+        self.amount = MoneyLabel(amount, as_magnitude=True)
         row.addWidget(self.amount)
         self.setAccessibleName(f"{label}: {amount.format()}")
 
@@ -272,7 +278,7 @@ class NetWorthView(QWidget):
         column.setSpacing(tokens.Space.XS)
 
         heading = QLabel(title)
-        heading.setProperty("role", "heading")
+        heading.setProperty("role", "h2")
         column.addWidget(heading)
 
         rows = QVBoxLayout()
@@ -286,7 +292,10 @@ class NetWorthView(QWidget):
         label = Eliding(tr("Total"))
         label.setProperty("role", "caption")
         footer.addWidget(label, 1)
-        total = MoneyLabel(Money.zero())
+        # The side's total is a level like the rows it sums, so it
+        # carries no arrow either: "what you owe" went up is not news
+        # the arrow is allowed to call good.
+        total = MoneyLabel(Money.zero(), as_magnitude=True)
         footer.addWidget(total)
         column.addLayout(footer)
         return panel, rows, total
@@ -304,8 +313,16 @@ class NetWorthView(QWidget):
         # the figure beside it below its own hint. A shortened "Over
         # time" costs nothing; a shortened number is a wrong number.
         heading = Eliding(tr("Over time"))
-        heading.setProperty("role", "heading")
+        heading.setProperty("role", "h2")
         header.addWidget(heading, 1)
+
+        # Named, because this is the one figure on the screen that *is*
+        # a movement. Unlabelled beside "Over time" it read as another
+        # balance, and a balance and a change in it are the two numbers
+        # a person most needs told apart.
+        self.change_label = QLabel(tr(CHANGE_OVER))
+        self.change_label.setProperty("role", "caption")
+        header.addWidget(self.change_label)
         self.change = MoneyLabel(Money.zero())
         header.addWidget(self.change)
         column.addLayout(header)
@@ -384,6 +401,7 @@ class NetWorthView(QWidget):
 __all__ = [
     "ALL_ROWS",
     "ASSETS",
+    "CHANGE_OVER",
     "HISTORY_MONTHS",
     "LIABILITIES",
     "NET_WORTH",

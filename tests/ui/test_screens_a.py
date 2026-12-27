@@ -92,6 +92,8 @@ from fintrack.ui.figures import (
     weekday_names,
     weeks_of,
 )
+from fintrack.ui.help import explanation_for
+from fintrack.ui.shell.navigation import Screen
 from fintrack.ui.theme import ThemeManager, tokens
 from fintrack.ui.theme.tokens import Mode as ThemeMode
 from fintrack.ui.views import budget as budget_module
@@ -106,6 +108,7 @@ from fintrack.ui.views.calendar import (
 from fintrack.ui.views.overview import (
     ALL_CLEAR,
     CATEGORY_LIMIT,
+    FIX_IT,
     LOOK_AHEAD_DAYS,
     NEEDS_ATTENTION,
     Drillable,
@@ -1145,7 +1148,11 @@ def test_an_empty_attention_list_says_so(
 def test_an_attention_row_offers_its_action(overview: OverviewView) -> None:
     seen = caught(overview.attention_chosen)
     row = overview.rows[0]
-    assert row.action.text() == "Reconcile"
+    # The label says what pressing it does; the advice it used to carry
+    # is the tooltip and the accessible name. See `overview.FIX_IT`.
+    assert row.action.text() == FIX_IT
+    assert row.action.toolTip() == "Reconcile"
+    assert "Reconcile" in row.action.accessibleName()
     row.action.click()
     assert seen == [row.item]
 
@@ -1421,8 +1428,20 @@ def test_the_budget_screen_says_when_there_is_nothing(
     assert screen.empty.isVisibleTo(screen)
 
 
-def test_goals_are_named_as_missing_rather_than_left_out(budget_view: BudgetView) -> None:
-    assert budget_module.GOALS_LATER.endswith("goals engine.")
+def test_goals_are_named_as_missing_rather_than_left_out() -> None:
+    """Still named, no longer a card of its own.
+
+    The Budget screen used to carry a titled card reading "Sinking
+    funds and goals arrive with the goals engine." It was honest and it
+    was a third of the screen, given over to a feature that does not
+    exist, under a list of the budgets that do - so the emptiest thing
+    on the screen was the most prominent. The sentence moved into the
+    screen's own explanation, where somebody asking what this screen
+    does is told what it does not do as part of the answer.
+    """
+    budget = explanation_for(Screen.BUDGET)
+    assert any("no sinking funds or savings goals yet" in line for line in budget)
+    assert not hasattr(budget_module, "GOALS_LATER")
 
 
 # ---------------------------------------------------------------------------

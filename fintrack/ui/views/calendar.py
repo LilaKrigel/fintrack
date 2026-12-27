@@ -56,8 +56,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Final
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QShowEvent
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFont, QFontMetrics, QShowEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -114,6 +114,15 @@ EMPTY_GLYPH: Final = chr(0x25A6)
 
 MORE_ITEMS: Final = "+{count} more"
 ITEMS_PER_CELL: Final = 3
+
+NAME_FLOOR_CHARS: Final = 12
+"""How many characters of a merchant name a day cell keeps room for.
+
+Twelve is about "Shufersal D\u2026", which is enough to recognise a shop.
+Without a floor the column is sized by the day's balance alone, so a
+month of small amounts gives the names a narrower cell than a month of
+large ones - the same screen, less readable, for no reason a person
+could see."""
 """How many items a cell names before it counts the rest. A cell is the
 height of a row in a six-row grid, and a fourth line is what makes the
 grid scroll instead of fitting on the screen."""
@@ -150,8 +159,15 @@ class DayCell(Drillable):
         # an account yet - so it is what was spent, and a day with
         # nothing on it shows nothing rather than a row of zeroes down
         # the month.
+        # `as_magnitude`, so a balance in hand is not announced with a
+        # `+`. Seven columns have to fit across a laptop and the balance
+        # is the widest thing in a cell, so a character here is a
+        # character in every column: with the plus signs the grid
+        # overflowed by enough to push Saturday off the side. A day that
+        # goes under still shows its minus, and the flag above it says
+        # so a second time.
         self.balance = MoneyLabel(
-            day.closing if day.tracks_balance else day.movement, show_direction=False
+            day.closing if day.tracks_balance else day.movement, as_magnitude=True
         )
         # Stronger than the lines under it, deliberately. This is the
         # day's figure and they are its parts, and at `caption` the two
@@ -167,20 +183,24 @@ class DayCell(Drillable):
         box.addWidget(self.balance)
 
         for item in day.items[:ITEMS_PER_CELL]:
-            # Two widgets in a row, not one string.
+            # The name, and only the name.
             #
-            # This was `QLabel(f"{name} {amount.format()}")`, and it was
-            # wrong twice over. A bare label does not isolate the amount,
-            # so in a right-to-left cell the minus sign floated to the
-            # far side and a purchase read as `312.40-`. And a label
-            # given less width than its text does not elide, it cuts -
-            # on the visual left in Hebrew, which is where the number
-            # is. Long merchant names lost their amounts entirely.
+            # This row used to carry the amount beside it, and the two
+            # did not fit. A day cell is a seventh of the grid - about
+            # 120 pixels on a laptop - and an amount that refuses to be
+            # cut takes 75 of them, so the name was elided down to
+            # `S…` and `R…`. Seven columns of single letters, and the
+            # grid still overflowed far enough to push Saturday off the
+            # side of the window.
             #
-            # `MoneyLabel` carries the isolation and keeps its own
-            # width; `Eliding` gives way instead, because of the two the
-            # amount is the one that must survive.
-            box.addLayout(self._item_row(item))
+            # The amount was the wrong thing to keep here. Every item of
+            # the month is listed with its amount in the panel beside
+            # the grid, and the day's own total is the figure already at
+            # the top of the cell. What the cell was missing was the one
+            # thing the panel cannot show at a glance: which day it was
+            # on. So the cell answers "what", the panel answers "how
+            # much", and both are readable.
+            box.addWidget(self._item_name(item))
         extra = len(day.items) - ITEMS_PER_CELL
         if extra > 0:
             more = QLabel(tr(MORE_ITEMS).format(count=extra))
@@ -193,6 +213,57 @@ class DayCell(Drillable):
 
         self.setAccessibleName(self._spoken(is_today=is_today))
 
+    def sizeHint(self) -> QSize:
+        """The width this cell would like: enough for a name people can read.
+
+        A preference, not a floor. Seven of these have to fit beside the
+        month's list, and when the window cannot give them all the room
+        they would like, the names give way - they are the part with a
+        tooltip behind them. The alternative, keeping the name floor as
+        a hard minimum, cost a whole column: the grid overflowed by
+        twenty pixels and Saturday went off the side of a screen that
+        was two names' worth away from fitting.
+        """
+        hint = super().sizeHint()
+        return QSize(max(hint.width(), self._name_width()), hint.height())
+
+    def minimumSizeHint(self) -> QSize:
+        """The width below which this cell would start lying.
+
+        A `QLabel` squeezed below its own hint does not elide, it cuts,
+        and in a right-to-left cell it cuts on the digit side, so
+        `+\u20aa12,500.00` was drawn as `+\u20aa12,50`. Still a number,
+        still plausible, and wrong by a factor of ten. No amount in
+        here is ever given less room than it asked for.
+        """
+        hint = super().minimumSizeHint()
+        return QSize(max(hint.width(), self._amount_width()), hint.height())
+
+    def _chrome(self) -> int:
+        """The margins and spacing around the content of this cell."""
+        margins = self.contentsMargins()
+        return margins.left() + margins.right() + tokens.Space.XS
+
+    def _name_width(self) -> int:
+        caption = tokens.scaled(tokens.Text.CAPTION, tokens.NORMAL_SCALE)
+        font = QFont(self.font())
+        font.setPixelSize(caption.size_px)
+        room = QFontMetrics(font).horizontalAdvance("0" * NAME_FLOOR_CHARS)
+        return room + self._chrome()
+
+    def _amount_width(self) -> int:
+        """What the widest amount in this cell needs, chrome included.
+
+        The amounts are asked directly rather than read off the layout:
+        the name beside one is an `Eliding` with an `Ignored` horizontal
+        policy, so it contributes nothing to the hint - correctly,
+        because it is the part that gives way - but the spacing and the
+        margins around it still cost real pixels.
+        """
+        amounts = self.findChildren(MoneyLabel)
+        widest = max((money.sizeHint().width() for money in amounts), default=0)
+        return widest + self._chrome()
+
     @property
     def day(self) -> Day:
         return self._day
@@ -202,20 +273,15 @@ class DayCell(Drillable):
         """Marked as a day the balance goes negative."""
         return bool(self.flag.text())
 
-    def _item_row(self, item: DayItem) -> QHBoxLayout:
-        """One line in a cell: what it was, and what it cost."""
-        line = QHBoxLayout()
-        line.setContentsMargins(0, 0, 0, 0)
-        line.setSpacing(tokens.Space.XS)
+    def _item_name(self, item: DayItem) -> QLabel:
+        """One line in a cell: what it was.
 
-        name = Eliding(item.name)
+        The tooltip carries the amount, so the figure is a hover away
+        rather than gone.
+        """
+        name = Eliding(item.name, aside=item.amount.format())
         name.setProperty("role", "caption")
-        line.addWidget(name, 1)
-
-        amount = MoneyLabel(item.amount, show_direction=False)
-        amount.setProperty("role", "caption")
-        line.addWidget(amount, 0)
-        return line
+        return name
 
     def _spoken(self, *, is_today: bool) -> str:
         parts = [human_day(self._day.on)]
@@ -287,7 +353,14 @@ class CalendarView(QWidget):
         # fit. Something has to give, and of the five the only one that
         # may not is the number: a shortened month still says which month,
         # while a shortened amount says a different amount.
-        self.title = Eliding("")
+        #
+        # `keeps_width` because the row ends in a stretch. An `Eliding`
+        # with the default `Ignored` policy is given whatever the stretch
+        # leaves, and a stretch leaves nothing: the month was drawn at
+        # zero width, so the header read as two bare arrows with a gap
+        # between them. It now asks for its full text and elides only
+        # when the window really is too narrow.
+        self.title = Eliding("", keeps_width=True)
         self.title.setProperty("role", "h2")
         line.addWidget(self.title)
 
@@ -349,8 +422,14 @@ class CalendarView(QWidget):
         cannot give them that. Scrolling is the honest failure: the
         month is still all there, and nothing on screen is a lie.
         """
+        # No `card` role on the grid itself. A card is a white surface
+        # with a border and sixteen pixels of padding on each side, and
+        # the day cells are already white surfaces with borders of their
+        # own - so the card was a box drawn around a grid of boxes, and
+        # the thirty-two pixels it took were thirty-two the seven
+        # columns did not have. That was the difference between a month
+        # that fits on a laptop and one with Saturday off the side.
         self.grid_card = QFrame()
-        self.grid_card.setProperty("role", "card")
         self.grid = QGridLayout(self.grid_card)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(tokens.HAIRLINE * 2)
@@ -465,32 +544,18 @@ class CalendarView(QWidget):
 
         All seven get the same width, because a calendar whose Tuesdays
         are wider than its Wednesdays is not a calendar.
+
+        What is set here is the floor - the width below which an amount
+        would be cut. Above it every column stretches equally into
+        whatever the window has, so the names get the room when there
+        is room. See `DayCell.sizeHint`.
         """
         if not self.cells:
             return
-        needed = max(self._cell_needs(cell) for cell in self.cells)
+        floor = max(cell.minimumSizeHint().width() for cell in self.cells)
         for column in range(len(weekday_names())):
-            self.grid.setColumnMinimumWidth(column, needed)
+            self.grid.setColumnMinimumWidth(column, floor)
             self.grid.setColumnStretch(column, 1)
-
-    @staticmethod
-    def _cell_needs(cell: DayCell) -> int:
-        """How wide this cell has to be for none of its amounts to be cut.
-
-        The cell's own `sizeHint` is not enough on its own, and the
-        reason is worth writing down: the name beside an amount is an
-        `Eliding` with an `Ignored` horizontal policy, so it contributes
-        nothing to the hint - correctly, because it is the part that
-        gives way - but the spacing and the cell's margins around it
-        still cost real pixels. Asking the amounts what they need and
-        adding the chrome back is the measurement that matches what the
-        layout then does.
-        """
-        margins = cell.contentsMargins()
-        chrome = margins.left() + margins.right() + tokens.Space.XS
-        amounts = cell.findChildren(MoneyLabel)
-        widest = max((money.sizeHint().width() for money in amounts), default=0)
-        return max(cell.sizeHint().width(), widest + chrome)
 
     def showEvent(self, event: QShowEvent) -> None:
         """Measure again once the stylesheet has been applied.
@@ -575,6 +640,7 @@ __all__ = [
     "GOES_NEGATIVE",
     "ITEMS_PER_CELL",
     "MORE_ITEMS",
+    "NAME_FLOOR_CHARS",
     "NEGATIVE_GLYPH",
     "NEXT",
     "NOTHING_DUE",

@@ -78,7 +78,8 @@ EXPLANATIONS: Final[dict[Screen, tuple[str, ...]]] = {
         "The bar fills as spending builds up, and the tick on it marks how far through the "
         "month you are. Full is not failure - it means the budget is spent.",
         "Caps sets a ceiling for each category. Envelope adds a total at the top so you can "
-        "assign your income until nothing is left over. Budgets are monthly.",
+        "assign your income until nothing is left over. Budgets are monthly, and there are "
+        "no sinking funds or savings goals yet.",
     ),
     Screen.CALENDAR: (
         "The month laid out day by day, so spending can be seen in its shape.",

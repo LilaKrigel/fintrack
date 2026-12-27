@@ -244,7 +244,17 @@ class TransactionModel(QAbstractTableModel):
         orientation: Qt.Orientation,
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> object:
-        if orientation is not Qt.Orientation.Horizontal or role != Qt.ItemDataRole.DisplayRole:
+        if orientation is not Qt.Orientation.Horizontal:
+            return None
+        if role == Qt.ItemDataRole.TextAlignmentRole:
+            # The same alignment as the cells underneath. A header
+            # centres itself by default, which nobody notices while
+            # every column is as narrow as its contents - and which
+            # became obvious the moment the name columns were given
+            # the leftover width and their headings floated into the
+            # middle of them.
+            return self._alignment(Column(section))
+        if role != Qt.ItemDataRole.DisplayRole:
             return None
         return tr(HEADINGS[Column(section)])
 

@@ -305,14 +305,26 @@ def an_alert(
     )
 
 
-def test_the_overview_shows_the_explanation_not_the_title() -> None:
-    """An `Attention` row has one line of prose and the Overview puts
-    the sentence there. The title names the problem; the explanation is
-    the figures, which is what the row is for - a list of nine rows all
-    reading "X is over budget" says nothing anybody can act on."""
+def test_the_overview_shows_the_title_and_keeps_the_explanation() -> None:
+    """The row's one line of prose is the alert's title, not its body.
+
+    It was the other way round, on the reasoning that the figures are
+    what a person can act on and a column of "X is over budget" says
+    nothing. Both halves of that turned out to be wrong on screen. An
+    explanation is written to follow a title and borrows its subject,
+    so standing alone it loses the thing it is about: the Overview
+    listed "250.00 more than the 1,000.00 set for March" three times
+    over, for three different categories, with none of them named. And
+    the figure was never missing - the row has a column for the amount
+    beside the sentence, which is where it already was.
+
+    The explanation is kept as `detail` and becomes the row's tooltip,
+    so nothing has been dropped.
+    """
     shown = attention_from([an_alert()])
     assert len(shown) == 1
-    assert shown[0].sentence == "250.00 more than the 1,000.00 set for March"
+    assert shown[0].sentence == "Groceries is over budget"
+    assert shown[0].detail == "250.00 more than the 1,000.00 set for March"
 
 
 def test_the_action_is_carried_across() -> None:

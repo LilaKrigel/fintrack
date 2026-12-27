@@ -58,8 +58,23 @@ from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyField, MoneyLabel, ProgressMeter
 
 NO_BUDGETS: Final = "Nothing to budget yet. A category appears here once you have spending in it."
-GOALS: Final = "Sinking funds and goals"
-GOALS_LATER: Final = "Sinking funds and goals arrive with the goals engine."
+
+COLUMN_CATEGORY: Final = "Category"
+COLUMN_SPENT: Final = "Spent"
+COLUMN_REMAINING: Final = "Remaining"
+COLUMN_CARRIED: Final = "Carried in"
+COLUMN_BUDGET: Final = "Budget"
+"""The headings above the rows.
+
+There were none, and the screen was the worse for it in a way no
+individual row explained: a name, a red bar, the phrase "\u20aa2,379.00
+over" and a box with a number in it, and nothing saying that the box is
+where a budget is typed or what the phrase is counting. The last
+heading is the one that matters - a budget is set by typing in that
+column and there was no other sign of it anywhere on the screen.
+"""
+
+MODE_LABEL: Final = "Budgeting by"
 
 INCOME_TO_ASSIGN: Final = "Income to assign"
 ASSIGNED: Final = "Assigned"
@@ -71,7 +86,6 @@ OVER_BY: Final = "{amount} over"
 LEFT: Final = "{amount} left"
 
 EMPTY_GLYPH: Final = chr(0x25D0)
-GOALS_GLYPH: Final = chr(0x25CE)
 
 
 class Mode(StrEnum):
@@ -111,6 +125,17 @@ class _BudgetRow(Drillable):
         self.name.setProperty("role", "body")
         line.addWidget(self.name, 2)
 
+        # What was spent, on every row and in the same column.
+        #
+        # It used to share a slot with the meter: a budgeted row got the
+        # bar, an unbudgeted one got the number. So the screen answered
+        # "how much did groceries cost?" only for the categories nobody
+        # had budgeted, and for the rest a person had to read a red bar
+        # and the words "\u20aa2,379.00 over" and do the addition. The bar
+        # is a picture of the same fact and it keeps its own column.
+        self.spent = MoneyLabel(row.spent.amount, as_magnitude=True)
+        line.addWidget(self.spent, 1)
+
         # No meter where there is nothing to measure against. A bar of
         # "spent against no budget" is full at the first shekel and says
         # only that nobody has set one, which the text beside it says in
@@ -121,7 +146,7 @@ class _BudgetRow(Drillable):
             self.meter = ProgressMeter(row.spent.magnitude, row.allowance, target_fraction=target)
             line.addWidget(self.meter, 3)
         else:
-            line.addWidget(MoneyLabel(row.spent.amount), 3)
+            line.addStretch(3)
 
         self.remaining = QLabel(self._remaining_text())
         self.remaining.setProperty("role", "caption")
@@ -265,6 +290,9 @@ class BudgetView(QWidget):
         self.strip = _EnvelopeStrip(self._assignment)
         column.addWidget(self.strip)
 
+        self.columns = self._build_columns()
+        column.addWidget(self.columns)
+
         self.rows_box = QVBoxLayout()
         self.rows_box.setSpacing(tokens.Space.XS)
         column.addLayout(self.rows_box)
@@ -272,7 +300,6 @@ class BudgetView(QWidget):
         self.empty = EmptyState(EMPTY_GLYPH, tr(NO_BUDGETS))
         column.addWidget(self.empty)
         column.addStretch(1)
-        column.addWidget(self._build_goals())
 
         self.refresh()
 
@@ -287,6 +314,10 @@ class BudgetView(QWidget):
         line.addWidget(self.title)
         line.addStretch(1)
 
+        self.mode_label = QLabel(tr(MODE_LABEL))
+        self.mode_label.setProperty("role", "caption")
+        line.addWidget(self.mode_label)
+
         self.mode_box = QComboBox()
         self.mode_box.setAccessibleName(tr("budget mode"))
         for option in Mode:
@@ -296,17 +327,29 @@ class BudgetView(QWidget):
         line.addWidget(self.mode_box)
         return line
 
-    def _build_goals(self) -> QWidget:
-        card = QFrame()
-        card.setProperty("role", "card")
-        box = QVBoxLayout(card)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(tokens.Space.S)
-        title = QLabel(tr(GOALS))
-        title.setProperty("role", "h2")
-        box.addWidget(title)
-        box.addWidget(EmptyState(GOALS_GLYPH, tr(GOALS_LATER)))
-        return card
+    def _build_columns(self) -> QWidget:
+        """The headings, laid out on the same stretches as a row.
+
+        A widget rather than a layout so it can be hidden with the rows
+        when there are none: headings over an empty state are a table
+        promising data that is not there.
+        """
+        strip = QWidget()
+        line = QHBoxLayout(strip)
+        line.setContentsMargins(tokens.Space.M, 0, tokens.Space.M, 0)
+        line.setSpacing(tokens.Space.S)
+        for text, stretch in (
+            (tr(COLUMN_CATEGORY), 2),
+            (tr(COLUMN_SPENT), 1),
+            ("", 3),
+            (tr(COLUMN_REMAINING), 1),
+            (tr(COLUMN_CARRIED), 1),
+            (tr(COLUMN_BUDGET), 1),
+        ):
+            heading = QLabel(text)
+            heading.setProperty("role", "caption")
+            line.addWidget(heading, stretch)
+        return strip
 
     # -- filling it in -----------------------------------------------------
 
@@ -327,6 +370,7 @@ class BudgetView(QWidget):
             self.rows_box.addWidget(widget)
             self.rows.append(widget)
         self.empty.setVisible(not self.rows)
+        self.columns.setVisible(bool(self.rows))
 
     def _show_mode(self) -> None:
         self.strip.setVisible(self._mode is Mode.ENVELOPE)
@@ -382,10 +426,14 @@ class BudgetView(QWidget):
 __all__ = [
     "ASSIGNED",
     "CARRIED_IN",
-    "GOALS",
-    "GOALS_LATER",
+    "COLUMN_BUDGET",
+    "COLUMN_CARRIED",
+    "COLUMN_CATEGORY",
+    "COLUMN_REMAINING",
+    "COLUMN_SPENT",
     "INCOME_TO_ASSIGN",
     "LEFT",
+    "MODE_LABEL",
     "NO_BUDGETS",
     "NO_CAP",
     "OVER_BY",

@@ -17,7 +17,7 @@ guessing.
 from __future__ import annotations
 
 import re
-from typing import Final
+from typing import Final, Literal
 
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import QLabel, QLineEdit, QSizePolicy, QWidget
@@ -86,6 +86,17 @@ class MoneyLabel(QLabel):
     `as_of` becomes a tooltip rather than more text on screen: a balance is
     always as of some moment, and a table that said so in every row would be
     unreadable.
+
+    **`as_magnitude` is for an amount that has no direction**, and the
+    default is wrong often enough to need the option. An arrow, an
+    explicit `+` and a green tint together say "this went up, and that is
+    good news". That is true of income and of a change in a balance. It is
+    not true of a size: an alert saying a category is ₪2,379 over budget
+    was drawn as `↑ +₪2,379.00` in green, which is the picture of a
+    windfall; a balance sheet drew `↑` beside every asset *and* every debt
+    it listed, including the mortgage. A magnitude gets no arrow, no
+    forced sign and no status colour - a negative still shows its minus,
+    because that is the number and not a direction.
     """
 
     def __init__(
@@ -94,12 +105,14 @@ class MoneyLabel(QLabel):
         *,
         currency: str = "ILS",
         show_direction: bool = True,
+        as_magnitude: bool = False,
         as_of: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._currency = currency
-        self._show_direction = show_direction
+        self._show_direction = show_direction and not as_magnitude
+        self._as_magnitude = as_magnitude
         self.setProperty("role", "money")
         # Never narrower than the number it holds. A shrunk `QLabel`
         # does not elide, it cuts, and in a right-to-left row the cut
@@ -133,7 +146,8 @@ class MoneyLabel(QLabel):
         else:
             self.setText(isolate(self._rendered(amount)))
             self.setAccessibleName(amount.format(currency=self._currency))
-            self.setProperty("state", "good" if amount.is_positive else None)
+            good = amount.is_positive and not self._as_magnitude
+            self.setProperty("state", "good" if good else None)
         self.setToolTip(tr("as of {}").format(as_of) if as_of else "")
         self._repolish()
 
@@ -141,7 +155,8 @@ class MoneyLabel(QLabel):
         return self._amount
 
     def _rendered(self, amount: Money) -> str:
-        body = amount.format(currency=self._currency, sign="always" if amount else "auto")
+        sign: Literal["auto", "always"] = "auto" if self._as_magnitude or not amount else "always"
+        body = amount.format(currency=self._currency, sign=sign)
         if not self._show_direction or amount.is_zero:
             return body
         return f"{UP if amount.is_positive else DOWN} {body}"

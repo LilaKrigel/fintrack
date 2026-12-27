@@ -17,6 +17,7 @@ a number in a file. It is the one form that lowers `SERIES_LIMIT`.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any, Final
 
@@ -49,27 +50,92 @@ HEADROOM: Final = 1.05
 """Five percent above the largest value, so the tallest mark is not welded
 to the top of the frame."""
 
+WANTED_TICKS: Final = 5
+"""Roughly how many gaps to divide a value axis into. Rounding to a step
+a person recognises moves the real number either side of this, which is
+the point: the count is a target and the step is the requirement."""
 
-def category_axis(labels: Sequence[str]) -> QBarCategoryAxis:
-    axis = QBarCategoryAxis()
-    axis.append(list(labels))
-    return axis
+NICE_STEPS: Final = (1.0, 2.0, 2.5, 5.0, 10.0)
+"""The multiples of a power of ten that a person counts in. Everything a
+reader does with an axis - halving it by eye, placing a bar against it,
+reading a value off the grid - needs the gap between two ticks to be a
+number they can hold, and 3,806 is not one of those."""
+
+MAX_TICK_LABELS: Final = 12
+"""How many labels a category axis may draw before it starts skipping.
+
+Two years of monthly net worth is twenty-four labels in the width of a
+chart, and Qt does not drop any of them: it shortens each one until they
+fit, so an axis of months came out as `Apr...`, `Ma...`, `Jun...`. Every
+label unreadable is worse than every other label missing."""
+
+
+def thinned(labels: Sequence[str]) -> list[str]:
+    """`labels`, with the ones there is no room for blanked out.
+
+    Blanked rather than removed. A category axis places a mark per
+    entry, so dropping entries would move the marks; an empty string
+    leaves the position and takes away only the text.
+
+    The first and the last matter most - they say what the chart covers
+    - so the stride is counted back from the end.
+    """
+    if len(labels) <= MAX_TICK_LABELS:
+        return list(labels)
+    stride = -(-len(labels) // MAX_TICK_LABELS)
+    last = len(labels) - 1
+    return [name if (last - index) % stride == 0 else "" for index, name in enumerate(labels)]
+
+
+def nice_step(span: float, wanted: int = WANTED_TICKS) -> float:
+    """A step of about `span / wanted` that a person would have chosen.
+
+    The raw quotient is almost never round. Rounding it up to 1, 2, 2.5,
+    5 or 10 times a power of ten is the standard way out, and it is what
+    makes an axis read 0, 25,000, 50,000 rather than 0, 24,860, 49,721.
+    """
+    if span <= 0 or wanted < 1:
+        return 1.0
+    rough = span / wanted
+    power = 10.0 ** math.floor(math.log10(rough))
+    for step in NICE_STEPS:
+        if rough <= step * power:
+            return step * power
+    return 10.0 * power
 
 
 def value_axis(low: Money, high: Money) -> QValueAxis:
-    """One value axis, with room above the tallest mark.
+    """One value axis, with room above the tallest mark and round ticks.
 
     A span of nothing - every amount zero, or one label with no spread -
     would be a range of zero width, which Qt draws as an axis with every
     tick in the same place. One unit of headroom is given instead, so an
     empty month looks like an empty month rather than a broken chart.
+
+    **The ends are rounded out to the step.** Left to itself Qt divides
+    whatever range it is handed into equal parts, so a five percent
+    headroom on a real total produced ticks at 3,806 and 7,613 - numbers
+    that are correct, mean nothing, and make the grid behind them
+    useless for reading a value off. Rounding the ends outwards keeps
+    every mark inside the frame.
     """
     axis = QValueAxis()
     bottom, top = plot_value(low) * HEADROOM, plot_value(high) * HEADROOM
     if bottom == top:
         top = bottom + 1.0
+    step = nice_step(top - bottom)
+    bottom = math.floor(bottom / step) * step
+    top = math.ceil(top / step) * step
     axis.setRange(bottom, top)
+    axis.setTickType(QValueAxis.TickType.TicksFixed)
+    axis.setTickCount(round((top - bottom) / step) + 1)
     axis.setLabelFormat("%.0f")
+    return axis
+
+
+def category_axis(labels: Sequence[str]) -> QBarCategoryAxis:
+    axis = QBarCategoryAxis()
+    axis.append(thinned(labels))
     return axis
 
 
@@ -346,6 +412,9 @@ class ScatterChart(_PointForm):
 __all__ = [
     "AREA_OPACITY",
     "HEADROOM",
+    "MAX_TICK_LABELS",
+    "NICE_STEPS",
+    "WANTED_TICKS",
     "AreaChart",
     "BarChart",
     "GroupedBarChart",
@@ -353,5 +422,7 @@ __all__ = [
     "ScatterChart",
     "StackedBarChart",
     "category_axis",
+    "nice_step",
+    "thinned",
     "value_axis",
 ]

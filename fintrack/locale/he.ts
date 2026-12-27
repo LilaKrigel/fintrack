@@ -44,8 +44,20 @@
         <translation>יתרת הכרטיס היא הסכום שנצבר בו וטרם חויב בפועל.</translation>
     </message>
     <message>
+        <source>A card, a current account, a savings account - whatever the statement comes from.</source>
+        <translation>כרטיס, חשבון עובר ושב, חשבון חיסכון - כל מקור שממנו מגיע דף החשבון.</translation>
+    </message>
+    <message>
         <source>A day shows what was bought on it. A card purchase appears on the day you bought it, not the day the card is settled.</source>
         <translation>כל יום מציג את מה שנקנה בו. קנייה בכרטיס מופיעה ביום הקנייה, ולא ביום שבו הכרטיס מחויב.</translation>
+    </message>
+    <message>
+        <source>A folder on this machine, or on a drive you plug in</source>
+        <translation>תיקייה במחשב הזה, או בכונן חיצוני שמחברים</translation>
+    </message>
+    <message>
+        <source>A password cannot be empty.</source>
+        <translation>לא ניתן להשאיר את הסיסמה ריקה.</translation>
     </message>
     <message>
         <source>A purchase is written as a negative number</source>
@@ -68,8 +80,16 @@
         <translation>חשבון</translation>
     </message>
     <message>
+        <source>Accounts</source>
+        <translation>חשבונות</translation>
+    </message>
+    <message>
         <source>Add a part</source>
         <translation>הוספת חלק</translation>
+    </message>
+    <message>
+        <source>Add an account</source>
+        <translation>הוספת חשבון</translation>
     </message>
     <message>
         <source>Add another</source>
@@ -78,6 +98,14 @@
     <message>
         <source>Add your accounts</source>
         <translation>הוספת החשבונות שלכם</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>נוסף</translation>
+    </message>
+    <message>
+        <source>Alerts</source>
+        <translation>התראות</translation>
     </message>
     <message>
         <source>All accounts</source>
@@ -112,8 +140,20 @@
         <translation>ייצוא נשמר בצורה פשוטה ולא מוצפנת. הוא שלכם לקחת לכל מקום, וכדאי לשמור אותו במקום בטוח.</translation>
     </message>
     <message>
+        <source>An exported file is not encrypted. Anybody who opens it can read it. Export anyway?</source>
+        <translation>קובץ מיוצא אינו מוצפן. כל מי שיפתח אותו יוכל לקרוא אותו. לייצא בכל זאת?</translation>
+    </message>
+    <message>
         <source>An opening balance is what the account held on the day you start tracking it. It can be left blank and set later.</source>
         <translation>יתרת פתיחה היא הסכום שהיה בחשבון ביום שבו התחלת לעקוב אחריו. אפשר להשאיר ריק ולהשלים מאוחר יותר.</translation>
+    </message>
+    <message>
+        <source>Anyone using this Windows account can then open your finances without the password. The file stays encrypted everywhere else - on a backup drive, on another computer, in anybody else's hands.</source>
+        <translation>כל מי שמשתמש בחשבון Windows הזה יוכל לפתוח את הנתונים הכספיים שלכם בלי הסיסמה. הקובץ נשאר מוצפן בכל מקום אחר - בכונן גיבוי, במחשב אחר, ובידי כל אדם אחר.</translation>
+    </message>
+    <message>
+        <source>Anyone using this Windows account can then open your finances without the password. The file stays encrypted everywhere else.</source>
+        <translation>כל מי שמשתמש בחשבון Windows הזה יוכל לפתוח את הנתונים הכספיים שלכם בלי הסיסמה. הקובץ נשאר מוצפן בכל מקום אחר.</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -128,184 +168,16 @@
         <translation>הוקצה</translation>
     </message>
     <message>
-        <source>Caps sets a ceiling for each category. Envelope adds a total at the top so you can assign your income until nothing is left over. Budgets are monthly.</source>
-        <translation>"תקרות" קובע תקרה לכל קטגוריה. "מעטפות" מוסיף סיכום בראש המסך כדי שתוכלו לחלק את ההכנסה עד שלא נשאר דבר. התקציבים הם חודשיים.</translation>
-    </message>
-    <message>
-        <source>Change the period and the grouping at the top; every figure below follows them.</source>
-        <translation>שנו את התקופה ואת אופן הקיבוץ בראש המסך; כל הנתונים שמתחת משתנים בהתאם.</translation>
-    </message>
-    <message>
-        <source>Check against the statement to compare the balance here with the one the bank printed.</source>
-        <translation>בדיקה מול דף החשבון משווה בין היתרה כאן ובין היתרה שהבנק הדפיס.</translation>
-    </message>
-    <message>
-        <source>Click a category cell to change it. The choice is remembered for that merchant, so the rows that follow file themselves.</source>
-        <translation>לחצו על תא הקטגוריה כדי לשנות אותו. הבחירה נשמרת עבור אותו בית עסק, כך שהשורות הבאות יסווגו מעצמן.</translation>
-    </message>
-    <message>
-        <source>Click a day to see its rows. Back, beside the title, returns to the month.</source>
-        <translation>לחצו על יום כדי לראות את השורות שלו. "חזרה", לצד הכותרת, מחזיר לתצוגת החודש.</translation>
-    </message>
-    <message>
-        <source>Each account you hold, what is in it, and whether it still agrees.</source>
-        <translation>כל חשבון שברשותכם, מה יש בו, והאם הוא עדיין תואם לדף החשבון.</translation>
-    </message>
-    <message>
-        <source>Each alert says what it found and why it matters, and nothing is raised twice.</source>
-        <translation>כל התראה מציינת מה נמצא ומדוע הדבר חשוב, ושום התראה אינה מוצגת פעמיים.</translation>
-    </message>
-    <message>
-        <source>Every row from every statement you have imported, in one list.</source>
-        <translation>כל שורה מכל דף חשבון שטענתם, ברשימה אחת.</translation>
-    </message>
-    <message>
-        <source>Everything exported to</source>
-        <translation>הכול יוצא אל</translation>
-    </message>
-    <message>
-        <source>Everything stays on this computer, encrypted with your passphrase. Nothing is sent anywhere.</source>
-        <translation>הכול נשאר במחשב הזה, מוצפן בסיסמה שלכם. שום דבר אינו נשלח לשום מקום.</translation>
-    </message>
-    <message>
-        <source>Explain what this screen shows</source>
-        <translation>הסבר על מה שמוצג במסך הזה</translation>
-    </message>
-    <message>
-        <source>Export everything</source>
-        <translation>ייצוא הכול</translation>
-    </message>
-    <message>
-        <source>Export everything to JSON</source>
-        <translation>ייצוא הכול ל-JSON</translation>
-    </message>
-    <message>
-        <source>Export writes exactly what is on screen - the same rows, the same period.</source>
-        <translation>הייצוא כותב בדיוק את מה שמוצג על המסך - אותן שורות, אותה תקופה.</translation>
-    </message>
-    <message>
-        <source>How the application behaves, and what happens to your data.</source>
-        <translation>כיצד היישום מתנהג, ומה קורה לנתונים שלכם.</translation>
-    </message>
-    <message>
-        <source>Import a JSON export</source>
-        <translation>ייבוא קובץ JSON מיוצא</translation>
-    </message>
-    <message>
-        <source>Imported from</source>
-        <translation>יובא מתוך</translation>
-    </message>
-    <message>
-        <source>Importing the same statement twice adds nothing: a row already held is recognised and skipped.</source>
-        <translation>טעינת אותו דף חשבון פעמיים אינה מוסיפה דבר: שורה שכבר קיימת מזוהה ומדולגת.</translation>
-    </message>
-    <message>
-        <source>Money moved between two of your own accounts is a transfer, not spending, and is left out of the spending figures on every other screen.</source>
-        <translation>כסף שעובר בין שני חשבונות שלכם הוא העברה ולא הוצאה, והוא אינו נכלל בנתוני ההוצאות בשאר המסכים.</translation>
-    </message>
-    <message>
-        <source>Nothing here is an estimate. Every figure is the sum of rows you can open and read.</source>
-        <translation>שום נתון כאן אינו הערכה. כל סכום הוא צירוף של שורות שאפשר לפתוח ולקרוא.</translation>
-    </message>
-    <message>
-        <source>Nothing to budget yet. A category appears here once you have spending in it.</source>
-        <translation>אין עדיין מה לתקצב. קטגוריה מופיעה כאן ברגע שיש בה הוצאה.</translation>
-    </message>
-    <message>
-        <source>Over time samples the last day of each month, so a line that climbs in one step is telling you the month, not the day.</source>
-        <translation>"לאורך זמן" דוגם את היום האחרון בכל חודש, ולכן קו שמטפס במדרגה אחת מצביע על החודש ולא על היום.</translation>
-    </message>
-    <message>
-        <source>Spending grouped the way you want to read it, over a period you choose.</source>
-        <translation>ההוצאות מקובצות באופן שנוח לכם לקרוא, לאורך תקופה שתבחרו.</translation>
-    </message>
-    <message>
-        <source>The balance is computed from the rows, not stored. It can only be wrong if a statement is missing.</source>
-        <translation>היתרה מחושבת מתוך השורות ואינה נשמרת. היא יכולה להיות שגויה רק אם חסר דף חשבון.</translation>
-    </message>
-    <message>
-        <source>The bar fills as spending builds up, and the tick on it marks how far through the month you are. Full is not failure - it means the budget is spent.</source>
-        <translation>הפס מתמלא ככל שההוצאות נצברות, והסימן עליו מראה כמה מהחודש כבר חלף. פס מלא אינו כישלון - הוא אומר שהתקציב נוצל.</translation>
-    </message>
-    <message>
-        <source>The export could not be written.</source>
-        <translation>לא ניתן היה לכתוב את הייצוא.</translation>
-    </message>
-    <message>
-        <source>The figures at the top are the month so far: what came in, what went out, and the difference between them.</source>
-        <translation>הנתונים בראש המסך מתארים את החודש עד כה: מה נכנס, מה יצא, וההפרש ביניהם.</translation>
-    </message>
-    <message>
-        <source>The file could not be imported.</source>
-        <translation>לא ניתן היה לייבא את הקובץ.</translation>
-    </message>
-    <message>
-        <source>The month</source>
-        <translation>החודש</translation>
-    </message>
-    <message>
-        <source>The month laid out day by day, so spending can be seen in its shape.</source>
-        <translation>החודש פרוש יום אחר יום, כדי שאפשר יהיה לראות את צורת ההוצאות.</translation>
-    </message>
-    <message>
-        <source>The monthly card debit appears on the day it leaves the current account, which is why one day a month is much larger than the rest.</source>
-        <translation>חיוב הכרטיס החודשי מופיע ביום שבו הוא יורד מחשבון העובר ושב, ולכן יום אחד בחודש גדול בהרבה מכל השאר.</translation>
-    </message>
-    <message>
-        <source>Things worth knowing now, while there is still time to act on them.</source>
-        <translation>דברים שכדאי לדעת עכשיו, כל עוד יש זמן לפעול בעניינם.</translation>
-    </message>
-    <message>
-        <source>This adds everything in the file to the ledger you have open. It does not replace it, and rows that are already here will be here twice. Import anyway?</source>
-        <translation>פעולה זו מוסיפה את כל מה שבקובץ לפנקס הפתוח. היא אינה מחליפה אותו, ושורות שכבר נמצאות כאן יופיעו פעמיים. לייבא בכל זאת?</translation>
-    </message>
-    <message>
-        <source>This writes your whole ledger as plain, unencrypted JSON. Anyone who opens the file can read every transaction in it. Write it anyway?</source>
-        <translation>פעולה זו כותבת את כל הפנקס כ-JSON פשוט ולא מוצפן. כל מי שיפתח את הקובץ יוכל לקרוא כל תנועה שבו. לכתוב בכל זאת?</translation>
-    </message>
-    <message>
-        <source>To set a budget, type an amount in the field at the end of a category's row. It is saved as you type, and a category appears here once you have spending in it.</source>
-        <translation>כדי לקבוע תקציב, הקלידו סכום בשדה שבסוף שורת הקטגוריה. הסכום נשמר תוך כדי הקלדה, וקטגוריה מופיעה כאן ברגע שיש בה הוצאה.</translation>
-    </message>
-    <message>
-        <source>Transfers and savings are excluded, because moving your own money is not an expense.</source>
-        <translation>העברות וחיסכון אינם נכללים, משום שהעברת כסף שלכם אינה הוצאה.</translation>
-    </message>
-    <message>
-        <source>What is this?</source>
-        <translation>מה זה?</translation>
-    </message>
-    <message>
-        <source>What you meant to spend this month, beside what you have spent.</source>
-        <translation>מה תכננתם להוציא החודש, לצד מה שהוצאתם בפועל.</translation>
-    </message>
-    <message>
-        <source>What you owe is normally positive. A card you have overpaid shows a negative amount there, because the card owes you rather than the other way round - and that raises your net worth instead of lowering it.</source>
-        <translation>"מה אתם חייבים" הוא בדרך כלל סכום חיובי. כרטיס ששילמתם עליו ביתר יוצג שם כסכום שלילי, משום שהכרטיס חייב לכם ולא להפך - וכך השווי הנקי עולה במקום לרדת.</translation>
-    </message>
-    <message>
-        <source>What you own, what you owe, and the difference between them on a single day.</source>
-        <translation>מה בבעלותכם, מה אתם חייבים, וההפרש ביניהם ביום אחד.</translation>
-    </message>
-    <message>
-        <source>Where this month stands, without opening anything else.</source>
-        <translation>היכן עומד החודש הזה, בלי לפתוח שום דבר אחר.</translation>
-    </message>
-    <message>
-        <source>Which side an account sits on is decided by the kind of account it is, never by today's balance. A current account that is overdrawn stays under What you own as a negative amount; it does not move across and become a debt.</source>
-        <translation>הצד שבו מופיע חשבון נקבע לפי סוג החשבון, ולעולם לא לפי היתרה של היום. חשבון עובר ושב ביתרת חובה נשאר תחת "מה בבעלותכם" כסכום שלילי; הוא אינו עובר צד והופך לחוב.</translation>
-    </message>
-    <message>
-        <source>budget for {}</source>
-        <translation>תקציב עבור {}</translation>
-    </message>
-    <message>
-        <source>{} characters or more is a good target. Longer beats cleverer.</source>
-        <translation>{} תווים ומעלה הם יעד טוב. ארוך עדיף על מתוחכם.</translation>
+        <source>Back</source>
+        <translation>חזרה</translation>
     </message>
     <message>
         <source>Back</source>
         <translation>חזרה</translation>
+    </message>
+    <message>
+        <source>Back to the screen you came from (Alt+Left)</source>
+        <translation>חזרה למסך שממנו הגעת (Alt+Left)</translation>
     </message>
     <message>
         <source>Back up</source>
@@ -316,6 +188,10 @@
         <translation>גיבוי עכשיו</translation>
     </message>
     <message>
+        <source>Backed up to</source>
+        <translation>גובה אל</translation>
+    </message>
+    <message>
         <source>Backup</source>
         <translation>גיבוי</translation>
     </message>
@@ -324,8 +200,24 @@
         <translation>גיבויים שנעשו לפני השינוי הזה עדיין נפתחים עם משפט הסיסמה הישן. שינוי כאן אינו משנה אותם.</translation>
     </message>
     <message>
+        <source>Backups to keep</source>
+        <translation>כמה גיבויים לשמור</translation>
+    </message>
+    <message>
+        <source>Balance at the end of the month</source>
+        <translation>היתרה בסוף החודש</translation>
+    </message>
+    <message>
         <source>Browse...</source>
         <translation>עיון...</translation>
+    </message>
+    <message>
+        <source>Budget</source>
+        <translation>תקציב</translation>
+    </message>
+    <message>
+        <source>Budgeting by</source>
+        <translation>שיטת תקצוב</translation>
     </message>
     <message>
         <source>By account</source>
@@ -360,12 +252,28 @@
         <translation>לפי תווית</translation>
     </message>
     <message>
+        <source>Calendar</source>
+        <translation>לוח שנה</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
     <message>
+        <source>Caps sets a ceiling for each category. Envelope adds a total at the top so you can assign your income until nothing is left over. Budgets are monthly, and there are no sinking funds or savings goals yet.</source>
+        <translation>"תקרות" קובע תקרה לכל קטגוריה. "מעטפות" מוסיף סיכום בראש המסך כדי שתוכלו לחלק את ההכנסה עד שלא נשאר דבר. התקציבים הם חודשיים, ועדיין אין קרנות ייעודיות או יעדי חיסכון.</translation>
+    </message>
+    <message>
+        <source>Carried in</source>
+        <translation>הועבר פנימה</translation>
+    </message>
+    <message>
         <source>Cash</source>
         <translation>מזומן</translation>
+    </message>
+    <message>
+        <source>Categorise</source>
+        <translation>סיווג</translation>
     </message>
     <message>
         <source>Category</source>
@@ -380,6 +288,10 @@
         <translation>שינוי משפט סיסמה</translation>
     </message>
     <message>
+        <source>Change the period and the grouping at the top; every figure below follows them.</source>
+        <translation>שנו את התקופה ואת אופן הקיבוץ בראש המסך; כל הנתונים שמתחת משתנים בהתאם.</translation>
+    </message>
+    <message>
         <source>Charged</source>
         <translation>חויב</translation>
     </message>
@@ -390,6 +302,10 @@
     <message>
         <source>Check against a statement</source>
         <translation>בדיקה מול דף חשבון</translation>
+    </message>
+    <message>
+        <source>Check against the statement to compare the balance here with the one the bank printed.</source>
+        <translation>בדיקה מול דף החשבון משווה בין היתרה כאן ובין היתרה שהבנק הדפיס.</translation>
     </message>
     <message>
         <source>Check {}</source>
@@ -408,12 +324,24 @@
         <translation>בחירת דף חשבון</translation>
     </message>
     <message>
+        <source>Choose one transaction to split. A split divides one amount.</source>
+        <translation>בחרו עסקה אחת לפיצול. פיצול מחלק סכום אחד.</translation>
+    </message>
+    <message>
         <source>Choose the statements to import</source>
         <translation>בחירת דפי החשבון לייבוא</translation>
     </message>
     <message>
         <source>Clear the category</source>
         <translation>ניקוי הקטגוריה</translation>
+    </message>
+    <message>
+        <source>Click a category cell to change it. The choice is remembered for that merchant, so the rows that follow file themselves.</source>
+        <translation>לחצו על תא הקטגוריה כדי לשנות אותו. הבחירה נשמרת עבור אותו בית עסק, כך שהשורות הבאות יסווגו מעצמן.</translation>
+    </message>
+    <message>
+        <source>Click a day to see its rows. Back, beside the title, returns to the month.</source>
+        <translation>לחצו על יום כדי לראות את השורות שלו. "חזרה", לצד הכותרת, מחזיר לתצוגת החודש.</translation>
     </message>
     <message>
         <source>Close</source>
@@ -438,6 +366,10 @@
     <message>
         <source>Count the month</source>
         <translation>ספירת החודש</translation>
+    </message>
+    <message>
+        <source>Create a FinTrack database</source>
+        <translation>יצירת מסד נתונים של FinTrack</translation>
     </message>
     <message>
         <source>Credit card</source>
@@ -476,6 +408,14 @@
         <translation>גררו לכאן קובצי דפי חשבון, או עיינו. גם תיקייה מתאימה.</translation>
     </message>
     <message>
+        <source>Each account you hold, what is in it, and whether it still agrees.</source>
+        <translation>כל חשבון שברשותכם, מה יש בו, והאם הוא עדיין תואם לדף החשבון.</translation>
+    </message>
+    <message>
+        <source>Each alert says what it found and why it matters, and nothing is raised twice.</source>
+        <translation>כל התראה מציינת מה נמצא ומדוע הדבר חשוב, ושום התראה אינה מוצגת פעמיים.</translation>
+    </message>
+    <message>
         <source>Every day</source>
         <translation>כל יום</translation>
     </message>
@@ -484,24 +424,68 @@
         <translation>כל חודש</translation>
     </message>
     <message>
+        <source>Every row from every statement you have imported, in one list.</source>
+        <translation>כל שורה מכל דף חשבון שטענתם, ברשימה אחת.</translation>
+    </message>
+    <message>
+        <source>Every transaction has to belong to an account, and there are none yet. Add one now?</source>
+        <translation>כל עסקה חייבת להשתייך לחשבון, ועדיין אין אף אחד. להוסיף חשבון עכשיו?</translation>
+    </message>
+    <message>
         <source>Every week</source>
         <translation>כל שבוע</translation>
+    </message>
+    <message>
+        <source>Everything exported to</source>
+        <translation>הכול יוצא אל</translation>
     </message>
     <message>
         <source>Everything stays on this computer, encrypted with this password. Nothing is sent anywhere.</source>
         <translation>הכול נשאר במחשב הזה, מוצפן עם משפט הסיסמה הזה. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
+        <source>Everything stays on this computer, encrypted with your passphrase. Nothing is sent anywhere.</source>
+        <translation>הכול נשאר במחשב הזה, מוצפן בסיסמה שלכם. שום דבר אינו נשלח לשום מקום.</translation>
+    </message>
+    <message>
         <source>Everything that was flagged has been dealt with.</source>
         <translation>כל מה שסומן טופל.</translation>
+    </message>
+    <message>
+        <source>Explain what this screen shows</source>
+        <translation>הסבר על מה שמוצג במסך הזה</translation>
     </message>
     <message>
         <source>Export</source>
         <translation>ייצוא</translation>
     </message>
     <message>
+        <source>Export everything</source>
+        <translation>ייצוא הכול</translation>
+    </message>
+    <message>
+        <source>Export everything to JSON</source>
+        <translation>ייצוא הכול ל-JSON</translation>
+    </message>
+    <message>
+        <source>Export the report</source>
+        <translation>ייצוא הדוח</translation>
+    </message>
+    <message>
+        <source>Export writes exactly what is on screen - the same rows, the same period.</source>
+        <translation>הייצוא כותב בדיוק את מה שמוצג על המסך - אותן שורות, אותה תקופה.</translation>
+    </message>
+    <message>
+        <source>Exported to</source>
+        <translation>יוצא אל</translation>
+    </message>
+    <message>
         <source>FinTrack Local</source>
         <translation>FinTrack Local</translation>
+    </message>
+    <message>
+        <source>FinTrack database</source>
+        <translation>מסד נתונים של FinTrack</translation>
     </message>
     <message>
         <source>Find a category</source>
@@ -532,6 +516,10 @@
         <translation>קיבוץ לפי</translation>
     </message>
     <message>
+        <source>How the application behaves, and what happens to your data.</source>
+        <translation>כיצד היישום מתנהג, ומה קורה לנתונים שלכם.</translation>
+    </message>
+    <message>
         <source>I have written the recovery key down</source>
         <translation>רשמתי את מפתח השחזור</translation>
     </message>
@@ -540,8 +528,20 @@
         <translation>אני מבין שלא ניתן לשחזר משפט סיסמה שאבד</translation>
     </message>
     <message>
+        <source>Import</source>
+        <translation>ייבוא</translation>
+    </message>
+    <message>
+        <source>Import a JSON export</source>
+        <translation>ייבוא קובץ JSON מיוצא</translation>
+    </message>
+    <message>
         <source>Import a statement</source>
         <translation>ייבוא דף חשבון</translation>
+    </message>
+    <message>
+        <source>Import a statement (Ctrl+I)</source>
+        <translation>ייבוא דף חשבון (Ctrl+I)</translation>
     </message>
     <message>
         <source>Import a statement and your transactions will be here.</source>
@@ -552,6 +552,14 @@
         <translation>ייבוא דפי חשבון</translation>
     </message>
     <message>
+        <source>Imported from</source>
+        <translation>יובא מתוך</translation>
+    </message>
+    <message>
+        <source>Importing the same statement twice adds nothing: a row already held is recognised and skipped.</source>
+        <translation>טעינת אותו דף חשבון פעמיים אינה מוסיפה דבר: שורה שכבר קיימת מזוהה ומדולגת.</translation>
+    </message>
+    <message>
         <source>Importing {}</source>
         <translation>מייבא את {}</translation>
     </message>
@@ -560,16 +568,12 @@
         <translation>הכנסה להקצאה</translation>
     </message>
     <message>
-        <source>Into</source>
-        <translation>לתוך</translation>
+        <source>Into which folder</source>
+        <translation>לאיזו תיקייה</translation>
     </message>
     <message>
         <source>Investment</source>
         <translation>השקעה</translation>
-    </message>
-    <message>
-        <source>Keep this many</source>
-        <translation>שמירת כמות</translation>
     </message>
     <message>
         <source>Kind of account</source>
@@ -636,8 +640,16 @@
         <translation>יום שני</translation>
     </message>
     <message>
+        <source>Money moved between two of your own accounts is a transfer, not spending, and is left out of the spending figures on every other screen.</source>
+        <translation>כסף שעובר בין שני חשבונות שלכם הוא העברה ולא הוצאה, והוא אינו נכלל בנתוני ההוצאות בשאר המסכים.</translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>שם</translation>
+    </message>
+    <message>
+        <source>Name this view</source>
+        <translation>שם לתצוגה הזו</translation>
     </message>
     <message>
         <source>Needs your attention</source>
@@ -720,8 +732,16 @@
         <translation>לא מייבוא</translation>
     </message>
     <message>
+        <source>Not yet checked against a statement</source>
+        <translation>טרם הושווה מול דף חשבון</translation>
+    </message>
+    <message>
         <source>Note</source>
         <translation>הערה</translation>
+    </message>
+    <message>
+        <source>Nothing here is an estimate. Every figure is the sum of rows you can open and read.</source>
+        <translation>שום נתון כאן אינו הערכה. כל סכום הוא צירוף של שורות שאפשר לפתוח ולקרוא.</translation>
     </message>
     <message>
         <source>Nothing imported yet</source>
@@ -744,6 +764,10 @@
         <translation>לא נבחר דבר.</translation>
     </message>
     <message>
+        <source>Nothing left to categorise automatically</source>
+        <translation>אין עוד מה לסווג אוטומטית</translation>
+    </message>
+    <message>
         <source>Nothing needs attention</source>
         <translation>אין דבר שדורש טיפול</translation>
     </message>
@@ -756,8 +780,20 @@
         <translation>דבר לא נקרא עם ההגדרות האלה. תבנית התאריך היא הסיבה הרגילה.</translation>
     </message>
     <message>
+        <source>Nothing to budget yet. A category appears here once you have spending in it.</source>
+        <translation>אין עדיין מה לתקצב. קטגוריה מופיעה כאן ברגע שיש בה הוצאה.</translation>
+    </message>
+    <message>
+        <source>Nothing was bought in this month.</source>
+        <translation>לא נרכש דבר בחודש הזה.</translation>
+    </message>
+    <message>
         <source>One signed amount column</source>
         <translation>עמודת סכום אחת עם סימן</translation>
+    </message>
+    <message>
+        <source>Open without asking on this computer</source>
+        <translation>פתיחה בלי לשאול במחשב הזה</translation>
     </message>
     <message>
         <source>Opening balance</source>
@@ -770,6 +806,14 @@
     <message>
         <source>Over time</source>
         <translation>לאורך זמן</translation>
+    </message>
+    <message>
+        <source>Over time samples the last day of each month, so a line that climbs in one step is telling you the month, not the day.</source>
+        <translation>"לאורך זמן" דוגם את היום האחרון בכל חודש, ולכן קו שמטפס במדרגה אחת מצביע על החודש ולא על היום.</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>סקירה</translation>
     </message>
     <message>
         <source>Password</source>
@@ -824,6 +868,10 @@
         <translation>מפתח שחזור: {}</translation>
     </message>
     <message>
+        <source>Remaining</source>
+        <translation>נותר</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>הסרה</translation>
     </message>
@@ -834,150 +882,6 @@
     <message>
         <source>Remove this part</source>
         <translation>הסרת החלק הזה</translation>
-    </message>
-    <message>
-        <source>An exported file is not encrypted. Anybody who opens it can read it. Export anyway?</source>
-        <translation>קובץ מיוצא אינו מוצפן. כל מי שיפתח אותו יוכל לקרוא אותו. לייצא בכל זאת?</translation>
-    </message>
-    <message>
-        <source>Backed up to</source>
-        <translation>גובה אל</translation>
-    </message>
-    <message>
-        <source>Choose one transaction to split. A split divides one amount.</source>
-        <translation>בחרו עסקה אחת לפיצול. פיצול מחלק סכום אחד.</translation>
-    </message>
-    <message>
-        <source>Export the report</source>
-        <translation>ייצוא הדוח</translation>
-    </message>
-    <message>
-        <source>Exported to</source>
-        <translation>יוצא אל</translation>
-    </message>
-    <message>
-        <source>Name this view</source>
-        <translation>שם לתצוגה הזו</translation>
-    </message>
-    <message>
-        <source>The backup could not be written.</source>
-        <translation>לא ניתן היה לכתוב את הגיבוי.</translation>
-    </message>
-    <message>
-        <source>The password changed, so this computer no longer opens it without asking.</source>
-        <translation>הסיסמה השתנתה, ולכן המחשב הזה כבר לא פותח את מסד הנתונים בלי לשאול.</translation>
-    </message>
-    <message>
-        <source>The report could not be written.</source>
-        <translation>לא ניתן היה לכתוב את הדוח.</translation>
-    </message>
-    <message>
-        <source>A card, a current account, a savings account - whatever the statement comes from.</source>
-        <translation>כרטיס, חשבון עובר ושב, חשבון חיסכון - כל מקור שממנו מגיע דף החשבון.</translation>
-    </message>
-    <message>
-        <source>Add an account</source>
-        <translation>הוספת חשבון</translation>
-    </message>
-    <message>
-        <source>Added</source>
-        <translation>נוסף</translation>
-    </message>
-    <message>
-        <source>Every transaction has to belong to an account, and there are none yet. Add one now?</source>
-        <translation>כל עסקה חייבת להשתייך לחשבון, ועדיין אין אף אחד. להוסיף חשבון עכשיו?</translation>
-    </message>
-    <message>
-        <source>Overview</source>
-        <translation>סקירה</translation>
-    </message>
-    <message>
-        <source>Categorise</source>
-        <translation>סיווג</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>חזרה</translation>
-    </message>
-    <message>
-        <source>Back to the screen you came from (Alt+Left)</source>
-        <translation>חזרה למסך שממנו הגעת (Alt+Left)</translation>
-    </message>
-    <message>
-        <source>Sort the uncategorised transactions into categories</source>
-        <translation>שיוך העסקאות שטרם סווגו לקטגוריות</translation>
-    </message>
-    <message>
-        <source>{filed} categorised, {left} still need you</source>
-        <translation>סווגו {filed}, נותרו {left} לטיפולך</translation>
-    </message>
-    <message>
-        <source>{filed} categorised</source>
-        <translation>סווגו {filed}</translation>
-    </message>
-    <message>
-        <source>Nothing left to categorise automatically</source>
-        <translation>אין עוד מה לסווג אוטומטית</translation>
-    </message>
-    <message>
-        <source>Accounts</source>
-        <translation>חשבונות</translation>
-    </message>
-    <message>
-        <source>Alerts</source>
-        <translation>התראות</translation>
-    </message>
-    <message>
-        <source>Budget</source>
-        <translation>תקציב</translation>
-    </message>
-    <message>
-        <source>Calendar</source>
-        <translation>לוח שנה</translation>
-    </message>
-    <message>
-        <source>When I bought it</source>
-        <translation>לפי מועד הרכישה</translation>
-    </message>
-    <message>
-        <source>When it leaves my account</source>
-        <translation>לפי מועד החיוב</translation>
-    </message>
-    <message>
-        <source>Which date to show each item on</source>
-        <translation>לפי איזה תאריך להציג כל פריט</translation>
-    </message>
-    <message>
-        <source>Balance at the end of the month</source>
-        <translation>היתרה בסוף החודש</translation>
-    </message>
-    <message>
-        <source>Spent this month</source>
-        <translation>סך ההוצאות החודש</translation>
-    </message>
-    <message>
-        <source>What you bought this month</source>
-        <translation>מה קנית החודש</translation>
-    </message>
-    <message>
-        <source>Nothing was bought in this month.</source>
-        <translation>לא נרכש דבר בחודש הזה.</translation>
-    </message>
-    <message>
-        <source>{} accounts</source>
-        <translation>{} חשבונות</translation>
-    </message>
-    <message>
-        <source>Import</source>
-        <translation>ייבוא</translation>
-    </message>
-    <message>
-        <source>Import a statement (Ctrl+I)</source>
-        <translation>ייבוא דף חשבון (Ctrl+I)</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>הגדרות</translation>
     </message>
     <message>
         <source>Report</source>
@@ -1044,12 +948,12 @@
         <translation>עמודות חובה וזכות נפרדות</translation>
     </message>
     <message>
-        <source>Sinking funds and goals</source>
-        <translation>קרנות ייעודיות ויעדים</translation>
+        <source>Settings</source>
+        <translation>הגדרות</translation>
     </message>
     <message>
-        <source>Sinking funds and goals arrive with the goals engine.</source>
-        <translation>קרנות ייעודיות ויעדים יגיעו עם מנוע היעדים.</translation>
+        <source>Shorter than {least} characters. Nothing can recover this password - not us, not a reset link - so make it one you will not forget.</source>
+        <translation>קצרה מ-{least} תווים. אין דרך לשחזר את הסיסמה הזו - לא אנחנו ולא קישור לאיפוס - לכן בחרו סיסמה שלא תשכחו.</translation>
     </message>
     <message>
         <source>Skip this step</source>
@@ -1058,6 +962,22 @@
     <message>
         <source>Small</source>
         <translation>קטן</translation>
+    </message>
+    <message>
+        <source>Sort the uncategorised transactions into categories</source>
+        <translation>שיוך העסקאות שטרם סווגו לקטגוריות</translation>
+    </message>
+    <message>
+        <source>Spending grouped the way you want to read it, over a period you choose.</source>
+        <translation>ההוצאות מקובצות באופן שנוח לכם לקרוא, לאורך תקופה שתבחרו.</translation>
+    </message>
+    <message>
+        <source>Spent</source>
+        <translation>הוצא</translation>
+    </message>
+    <message>
+        <source>Spent this month</source>
+        <translation>סך ההוצאות החודש</translation>
     </message>
     <message>
         <source>Split a transaction</source>
@@ -1092,12 +1012,72 @@
         <translation>תוויות</translation>
     </message>
     <message>
+        <source>Take me there</source>
+        <translation>קחו אותי לשם</translation>
+    </message>
+    <message>
         <source>Text size</source>
         <translation>גודל טקסט</translation>
     </message>
     <message>
         <source>That folder is not a FinTrack database.</source>
         <translation>התיקייה הזו אינה מסד נתונים של FinTrack.</translation>
+    </message>
+    <message>
+        <source>The backup could not be written.</source>
+        <translation>לא ניתן היה לכתוב את הגיבוי.</translation>
+    </message>
+    <message>
+        <source>The balance is computed from the rows, not stored. It can only be wrong if a statement is missing.</source>
+        <translation>היתרה מחושבת מתוך השורות ואינה נשמרת. היא יכולה להיות שגויה רק אם חסר דף חשבון.</translation>
+    </message>
+    <message>
+        <source>The bar fills as spending builds up, and the tick on it marks how far through the month you are. Full is not failure - it means the budget is spent.</source>
+        <translation>הפס מתמלא ככל שההוצאות נצברות, והסימן עליו מראה כמה מהחודש כבר חלף. פס מלא אינו כישלון - הוא אומר שהתקציב נוצל.</translation>
+    </message>
+    <message>
+        <source>The database could not be created.</source>
+        <translation>לא ניתן היה ליצור את מסד הנתונים.</translation>
+    </message>
+    <message>
+        <source>The export could not be written.</source>
+        <translation>לא ניתן היה לכתוב את הייצוא.</translation>
+    </message>
+    <message>
+        <source>The figures at the top are the month so far: what came in, what went out, and the difference between them.</source>
+        <translation>הנתונים בראש המסך מתארים את החודש עד כה: מה נכנס, מה יצא, וההפרש ביניהם.</translation>
+    </message>
+    <message>
+        <source>The file could not be imported.</source>
+        <translation>לא ניתן היה לייבא את הקובץ.</translation>
+    </message>
+    <message>
+        <source>The month</source>
+        <translation>החודש</translation>
+    </message>
+    <message>
+        <source>The month laid out day by day, so spending can be seen in its shape.</source>
+        <translation>החודש פרוש יום אחר יום, כדי שאפשר יהיה לראות את צורת ההוצאות.</translation>
+    </message>
+    <message>
+        <source>The monthly card debit appears on the day it leaves the current account, which is why one day a month is much larger than the rest.</source>
+        <translation>חיוב הכרטיס החודשי מופיע ביום שבו הוא יורד מחשבון העובר ושב, ולכן יום אחד בחודש גדול בהרבה מכל השאר.</translation>
+    </message>
+    <message>
+        <source>The password changed, so this computer no longer opens it without asking.</source>
+        <translation>הסיסמה השתנתה, ולכן המחשב הזה כבר לא פותח את מסד הנתונים בלי לשאול.</translation>
+    </message>
+    <message>
+        <source>The password will be asked for again next time.</source>
+        <translation>בפעם הבאה תתבקשו להזין את הסיסמה שוב.</translation>
+    </message>
+    <message>
+        <source>The remembered password no longer opens this database. Please type it.</source>
+        <translation>הסיסמה השמורה כבר לא פותחת את מסד הנתונים הזה. אנא הקלידו אותה.</translation>
+    </message>
+    <message>
+        <source>The report could not be written.</source>
+        <translation>לא ניתן היה לכתוב את הדוח.</translation>
     </message>
     <message>
         <source>Theme</source>
@@ -1120,6 +1100,18 @@
         <translation>התנועות האלה הן מבתי עסק שונים.</translation>
     </message>
     <message>
+        <source>Things worth knowing now, while there is still time to act on them.</source>
+        <translation>דברים שכדאי לדעת עכשיו, כל עוד יש זמן לפעול בעניינם.</translation>
+    </message>
+    <message>
+        <source>This adds everything in the file to the ledger you have open. It does not replace it, and rows that are already here will be here twice. Import anyway?</source>
+        <translation>פעולה זו מוסיפה את כל מה שבקובץ לפנקס הפתוח. היא אינה מחליפה אותו, ושורות שכבר נמצאות כאן יופיעו פעמיים. לייבא בכל זאת?</translation>
+    </message>
+    <message>
+        <source>This computer will open the database without asking.</source>
+        <translation>המחשב הזה יפתח את מסד הנתונים בלי לשאול.</translation>
+    </message>
+    <message>
         <source>This exact file has been imported before. Every row will most likely come back as already imported.</source>
         <translation>הקובץ המדויק הזה כבר יובא בעבר. סביר שכל שורה תחזור כמיובאת כבר.</translation>
     </message>
@@ -1140,6 +1132,10 @@
         <translation>השבוע</translation>
     </message>
     <message>
+        <source>This writes your whole ledger as plain, unencrypted JSON. Anyone who opens the file can read every transaction in it. Write it anyway?</source>
+        <translation>פעולה זו כותבת את כל הפנקס כ-JSON פשוט ולא מוצפן. כל מי שיפתח את הקובץ יוכל לקרוא כל תנועה שבו. לכתוב בכל זאת?</translation>
+    </message>
+    <message>
         <source>This year</source>
         <translation>השנה</translation>
     </message>
@@ -1150,6 +1146,10 @@
     <message>
         <source>To</source>
         <translation>עד</translation>
+    </message>
+    <message>
+        <source>To set a budget, type an amount in the field at the end of a category's row. It is saved as you type, and a category appears here once you have spending in it.</source>
+        <translation>כדי לקבוע תקציב, הקלידו סכום בשדה שבסוף שורת הקטגוריה. הסכום נשמר תוך כדי הקלדה, וקטגוריה מופיעה כאן ברגע שיש בה הוצאה.</translation>
     </message>
     <message>
         <source>Today</source>
@@ -1164,8 +1164,16 @@
         <translation>תנועות</translation>
     </message>
     <message>
+        <source>Transfers and savings are excluded, because moving your own money is not an expense.</source>
+        <translation>העברות וחיסכון אינם נכללים, משום שהעברת כסף שלכם אינה הוצאה.</translation>
+    </message>
+    <message>
         <source>Tuesday</source>
         <translation>יום שלישי</translation>
+    </message>
+    <message>
+        <source>Type the current password above, then tick this again.</source>
+        <translation>הקלידו למעלה את הסיסמה הנוכחית, ואז סמנו שוב.</translation>
     </message>
     <message>
         <source>Typed in by hand</source>
@@ -1196,12 +1204,40 @@
         <translation>מה צפוי החודש</translation>
     </message>
     <message>
+        <source>What is this?</source>
+        <translation>מה זה?</translation>
+    </message>
+    <message>
+        <source>What you bought this month</source>
+        <translation>מה קנית החודש</translation>
+    </message>
+    <message>
+        <source>What you meant to spend this month, beside what you have spent.</source>
+        <translation>מה תכננתם להוציא החודש, לצד מה שהוצאתם בפועל.</translation>
+    </message>
+    <message>
         <source>What you owe</source>
         <translation>מה אתם חייבים</translation>
     </message>
     <message>
+        <source>What you owe is normally positive. A card you have overpaid shows a negative amount there, because the card owes you rather than the other way round - and that raises your net worth instead of lowering it.</source>
+        <translation>"מה אתם חייבים" הוא בדרך כלל סכום חיובי. כרטיס ששילמתם עליו ביתר יוצג שם כסכום שלילי, משום שהכרטיס חייב לכם ולא להפך - וכך השווי הנקי עולה במקום לרדת.</translation>
+    </message>
+    <message>
         <source>What you own</source>
         <translation>מה בבעלותכם</translation>
+    </message>
+    <message>
+        <source>What you own, what you owe, and the difference between them on a single day.</source>
+        <translation>מה בבעלותכם, מה אתם חייבים, וההפרש ביניהם ביום אחד.</translation>
+    </message>
+    <message>
+        <source>When I bought it</source>
+        <translation>לפי מועד הרכישה</translation>
+    </message>
+    <message>
+        <source>When it leaves my account</source>
+        <translation>לפי מועד החיוב</translation>
     </message>
     <message>
         <source>When it was bought</source>
@@ -1212,8 +1248,20 @@
         <translation>מתי חויב</translation>
     </message>
     <message>
+        <source>Where this month stands, without opening anything else.</source>
+        <translation>היכן עומד החודש הזה, בלי לפתוח שום דבר אחר.</translation>
+    </message>
+    <message>
         <source>Which account?</source>
         <translation>איזה חשבון?</translation>
+    </message>
+    <message>
+        <source>Which date to show each item on</source>
+        <translation>לפי איזה תאריך להציג כל פריט</translation>
+    </message>
+    <message>
+        <source>Which side an account sits on is decided by the kind of account it is, never by today's balance. A current account that is overdrawn stays under What you own as a negative amount; it does not move across and become a debt.</source>
+        <translation>הצד שבו מופיע חשבון נקבע לפי סוג החשבון, ולעולם לא לפי היתרה של היום. חשבון עובר ושב ביתרת חובה נשאר תחת "מה בבעלותכם" כסכום שלילי; הוא אינו עובר צד והופך לחוב.</translation>
     </message>
     <message>
         <source>Why</source>
@@ -1238,14 +1286,6 @@
     <message>
         <source>a name for this template</source>
         <translation>שם לתבנית הזו</translation>
-    </message>
-    <message>
-        <source>A password cannot be empty.</source>
-        <translation>לא ניתן להשאיר את הסיסמה ריקה.</translation>
-    </message>
-    <message>
-        <source>Shorter than {least} characters. Nothing can recover this password - not us, not a reset link - so make it one you will not forget.</source>
-        <translation>קצרה מ-{least} תווים. אין דרך לשחזר את הסיסמה הזו - לא אנחנו ולא קישור לאיפוס - לכן בחרו סיסמה שלא תשכחו.</translation>
     </message>
     <message>
         <source>about this tag</source>
@@ -1292,6 +1332,10 @@
         <translation>תקציב</translation>
     </message>
     <message>
+        <source>budget for {}</source>
+        <translation>תקציב עבור {}</translation>
+    </message>
+    <message>
         <source>budget mode</source>
         <translation>מצב תקציב</translation>
     </message>
@@ -1310,6 +1354,10 @@
     <message>
         <source>category for this part</source>
         <translation>קטגוריה לחלק הזה</translation>
+    </message>
+    <message>
+        <source>change over this period</source>
+        <translation>השינוי בתקופה הזו</translation>
     </message>
     <message>
         <source>choose columns</source>
@@ -1362,10 +1410,6 @@
     <message>
         <source>name says otherwise</source>
         <translation>השם אומר אחרת</translation>
-    </message>
-    <message>
-        <source>never checked</source>
-        <translation>מעולם לא נבדק</translation>
     </message>
     <message>
         <source>no amount</source>
@@ -1528,6 +1572,22 @@
         <translation>{amount} מעל</translation>
     </message>
     <message>
+        <source>{filed} categorised</source>
+        <translation>סווגו {filed}</translation>
+    </message>
+    <message>
+        <source>{filed} categorised, {left} still need you</source>
+        <translation>סווגו {filed}, נותרו {left} לטיפולך</translation>
+    </message>
+    <message>
+        <source>{} accounts</source>
+        <translation>{} חשבונות</translation>
+    </message>
+    <message>
+        <source>{} characters or more is a good target. Longer beats cleverer.</source>
+        <translation>{} תווים ומעלה הם יעד טוב. ארוך עדיף על מתוחכם.</translation>
+    </message>
+    <message>
         <source>{} selected {} {}</source>
         <translation>{} נבחרו {} {}</translation>
     </message>
@@ -1558,46 +1618,6 @@
     <message>
         <source>{}: {} of {}, {}</source>
         <translation>{}: {} מתוך {}, {}</translation>
-    </message>
-    <message>
-        <source>FinTrack database</source>
-        <translation>מסד נתונים של FinTrack</translation>
-    </message>
-    <message>
-        <source>Create a FinTrack database</source>
-        <translation>יצירת מסד נתונים של FinTrack</translation>
-    </message>
-    <message>
-        <source>The database could not be created.</source>
-        <translation>לא ניתן היה ליצור את מסד הנתונים.</translation>
-    </message>
-    <message>
-        <source>Open without asking on this computer</source>
-        <translation>פתיחה בלי לשאול במחשב הזה</translation>
-    </message>
-    <message>
-        <source>Anyone using this Windows account can then open your finances without the password. The file stays encrypted everywhere else - on a backup drive, on another computer, in anybody else's hands.</source>
-        <translation>כל מי שמשתמש בחשבון Windows הזה יוכל לפתוח את הנתונים הכספיים שלכם בלי הסיסמה. הקובץ נשאר מוצפן בכל מקום אחר - בכונן גיבוי, במחשב אחר, ובידי כל אדם אחר.</translation>
-    </message>
-    <message>
-        <source>Anyone using this Windows account can then open your finances without the password. The file stays encrypted everywhere else.</source>
-        <translation>כל מי שמשתמש בחשבון Windows הזה יוכל לפתוח את הנתונים הכספיים שלכם בלי הסיסמה. הקובץ נשאר מוצפן בכל מקום אחר.</translation>
-    </message>
-    <message>
-        <source>This computer will open the database without asking.</source>
-        <translation>המחשב הזה יפתח את מסד הנתונים בלי לשאול.</translation>
-    </message>
-    <message>
-        <source>The password will be asked for again next time.</source>
-        <translation>בפעם הבאה תתבקשו להזין את הסיסמה שוב.</translation>
-    </message>
-    <message>
-        <source>Type the current password above, then tick this again.</source>
-        <translation>הקלידו למעלה את הסיסמה הנוכחית, ואז סמנו שוב.</translation>
-    </message>
-    <message>
-        <source>The remembered password no longer opens this database. Please type it.</source>
-        <translation>הסיסמה השמורה כבר לא פותחת את מסד הנתונים הזה. אנא הקלידו אותה.</translation>
     </message>
 </context>
 </TS>

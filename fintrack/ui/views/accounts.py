@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -47,7 +47,7 @@ from fintrack.ui.widgets import EmptyState, MoneyLabel
 
 ADD_AN_ACCOUNT: Final = "Add an account"
 
-NEVER_CHECKED: Final = "never checked"
+NEVER_CHECKED: Final = "Not yet checked against a statement"
 BALANCES: Final = "balances"
 OFF_BY: Final = "off by"
 EXPLAINED: Final = "this would explain it"
@@ -154,10 +154,25 @@ class AccountCard(Drillable):
         column.setSpacing(tokens.Space.XS)
 
         header = QHBoxLayout()
+        header.setSpacing(tokens.Space.S)
         self.name = QLabel(account.name)
-        self.name.setProperty("role", "heading")
-        header.addWidget(self.name, 1)
-        self.amount = MoneyLabel(standing.balance)
+        self.name.setProperty("role", "h2")
+        header.addWidget(self.name)
+
+        # What kind of account it is, beside its name. The card already
+        # worked this out for the drill-through caption and then did not
+        # show it, so three cards read "Isracard", "Leumi current" and
+        # "Savings" and left it to the names to say which was a credit
+        # card - which the names do only for somebody who already banks
+        # in Israel.
+        self.kind = QLabel(names.account_kind(account.kind))
+        self.kind.setProperty("role", "caption")
+        header.addWidget(self.kind)
+        header.addStretch(1)
+
+        # A balance, not a movement: no arrow and no green. See
+        # `MoneyLabel.as_magnitude`.
+        self.amount = MoneyLabel(standing.balance, as_magnitude=True)
         header.addWidget(self.amount)
         column.addLayout(header)
 
@@ -169,9 +184,13 @@ class AccountCard(Drillable):
             self.state.setProperty("state", "warning")
         column.addWidget(self.state)
 
+        # Its own width, on the leading edge. Stretched across the card
+        # it was the largest thing on the screen, which put a secondary
+        # action - one most people take once a month - above the balance
+        # the screen exists to show.
         self.check = QPushButton(tr("Check against a statement"))
         self.check.clicked.connect(lambda: self.reconcile_requested.emit(standing.account))
-        column.addWidget(self.check)
+        column.addWidget(self.check, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.setAccessibleName(
             f"{account.name}: {standing.balance.format()}, {standing.sentence(today)}"
@@ -220,7 +239,7 @@ class ReconcilePanel(QWidget):
         column.setSpacing(tokens.Space.S)
 
         heading = QLabel(tr("Check {}").format(account.name))
-        heading.setProperty("role", "heading")
+        heading.setProperty("role", "h2")
         column.addWidget(heading)
 
         self.expected = MoneyLabel(Money.zero())

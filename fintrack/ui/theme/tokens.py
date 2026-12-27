@@ -273,7 +273,7 @@ def contrast(first: Color, second: Color) -> float:
 
 
 FONT_STACKS: Final = {
-    "win32": ("Segoe UI", "Arial", "Tahoma"),
+    "win32": ("Tahoma", "Segoe UI", "Arial"),  # see CURRENCY_LEGIBLE
     "darwin": ("SF Pro Text", "Helvetica Neue", "Arial Hebrew", "Arial"),
     "linux": ("Noto Sans", "Noto Sans Hebrew", "DejaVu Sans", "Liberation Sans"),
 }
@@ -284,6 +284,31 @@ Tahoma all cover it on Windows, and the Linux list names the Noto and DejaVu
 families that Hebrew-capable distributions ship. Qt falls through the list
 glyph by glyph, so a family that covers Latin but not Hebrew does not have to
 be excluded - it just has to be followed by one that does.
+"""
+
+SHEKEL: Final = "\u20aa"
+"""The currency sign this application prints beside nearly every number."""
+
+CURRENCY_LEGIBLE: Final = 0.9
+"""How wide a family's shekel has to be, as a fraction of a digit.
+
+**Windows leads with Tahoma rather than Segoe UI, and this is why.**
+Segoe UI is the modern system face and was the obvious first choice, but
+it draws U+20AA at about half the width of a digit - a condensed glyph
+that at 12 to 14 pixels, which is every size this interface sets text
+at, fills in and renders as a solid block. Every amount on nine screens
+read as a box followed by a number, and in an Israeli-first finance
+application that looks like a missing font rather than a currency.
+
+Qt's per-glyph fallback does not help. A family is passed over only when
+it cannot draw a character at all, and Segoe UI can draw this one - it
+just draws it badly, which no mechanism detects.
+
+Tahoma leads instead: it draws a full-width shekel, its Hebrew is the
+best of the three, and it was already in this list as the Hebrew
+fallback. Segoe UI stays behind it for anything Tahoma lacks. The
+threshold is a shade under 1.0 so that a family whose shekel merely sits
+a little tighter than its digits is not failed for it.
 """
 
 GENERIC_FALLBACK: Final = "sans-serif"
@@ -467,6 +492,35 @@ SIDEBAR_COLLAPSE_BELOW: Final = 1100
 """Narrower than this and the sidebar shows icons only. Equal to the minimum
 window width, so the collapsed state is the floor rather than a state nobody
 can reach."""
+
+CONTROL_WIDTH: Final = 280
+"""How wide a settings control is allowed to be.
+
+A form control takes the width it is given, and a card on a wide window
+gives it all of it - so Settings was a column of thousand-pixel boxes,
+one of them a dropdown whose entire content was the word "Light". It
+reads as a page that has not been laid out. The length of a control is
+also a hint about what belongs in it, and a box the width of the window
+says "write an essay" where the answer is one of three words.
+
+Narrow enough that a label and its control group together by proximity,
+wide enough for a date and for the longest option in any of the boxes.
+"""
+
+CONTROL_WIDTH_WIDE: Final = 520
+"""For the controls that really do hold something long: a folder to back
+up into, a passphrase. Still bounded, so the form keeps an edge."""
+
+TEXT_MEASURE: Final = 680
+"""How wide a paragraph is allowed to get.
+
+A wrapped label takes the width it is given, and a card on a wide
+window gives it all of it - so the note under the backup buttons ran
+the full thousand pixels as a single line, which the eye has to track
+back across to find the start of the next one. Typography has had an
+answer to this for five hundred years and it is about this many
+pixels: sixty to eighty characters at body size.
+"""
 
 ROW_HEIGHT: Final = 32
 """One table row. Dense enough to show a working month on one screen."""

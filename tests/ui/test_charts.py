@@ -26,6 +26,7 @@ only ran on somebody's desk.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from itertools import pairwise
 from typing import cast
 
 import pytest
@@ -69,12 +70,16 @@ from fintrack.ui.charts.flow import (
     nodes_for,
 )
 from fintrack.ui.charts.forms import (
+    MAX_TICK_LABELS,
     AreaChart,
     BarChart,
     GroupedBarChart,
     LineChart,
     ScatterChart,
     StackedBarChart,
+    nice_step,
+    thinned,
+    value_axis,
 )
 from fintrack.ui.charts.palette import (
     MAX_SERIES,
@@ -819,3 +824,77 @@ def test_a_chart_survives_the_event_loop(ui: QApplication, form: type[QtChartPan
     ui.processEvents()
     assert chart.value_axis_count == 1
     assert chart.data.count == 2
+
+
+# ---------------------------------------------------------------------------
+# An axis a person can read a number off
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("span", "expected"),
+    [
+        (100.0, 20.0),
+        (124_303.0, 25_000.0),
+        (15_225.0, 5_000.0),
+        (9.0, 2.0),
+        (0.4, 0.1),
+    ],
+)
+def test_a_step_is_a_number_somebody_would_have_chosen(span: float, expected: float) -> None:
+    """1, 2, 2.5, 5 or 10 times a power of ten, and never 3,806."""
+    assert nice_step(span) == pytest.approx(expected)
+
+
+def test_a_span_of_nothing_still_gives_a_step() -> None:
+    """Dividing by it comes next, so zero is not an answer."""
+    assert nice_step(0.0) == 1.0
+    assert nice_step(-5.0) == 1.0
+
+
+def test_the_axis_ends_on_round_numbers_either_side(ui: QApplication) -> None:
+    """**The failure this is here for.** Five percent of headroom on a
+    real total gave Qt a range of 0 to 124,303, which it divided into
+    equal parts: ticks at 3,806 and 7,613 and 11,419. Each one correct,
+    none of them a number anybody can place a bar against.
+    """
+    axis = value_axis(Money.zero(), Money.parse("118384.00"))
+    step = nice_step(axis.max() - axis.min())
+    assert axis.min() % step == pytest.approx(0.0)
+    assert axis.max() % step == pytest.approx(0.0)
+    assert axis.tickCount() == round((axis.max() - axis.min()) / step) + 1
+
+
+def test_the_axis_still_covers_the_tallest_mark(ui: QApplication) -> None:
+    """Rounding the ends is only safe outwards. Rounding the top down
+    would put the largest bar through the roof of the frame."""
+    largest = Money.parse("118384.00")
+    axis = value_axis(Money.zero(), largest)
+    assert axis.max() >= float(largest.agorot) / 100
+
+
+def test_a_flat_series_does_not_collapse_to_one_tick(ui: QApplication) -> None:
+    same = Money.parse("500.00")
+    axis = value_axis(same, same)
+    assert axis.max() > axis.min()
+
+
+def test_a_short_list_of_labels_is_left_alone() -> None:
+    labels = tuple(f"{month}" for month in range(1, 7))
+    assert thinned(labels) == list(labels)
+
+
+def test_a_long_list_keeps_its_last_label_and_an_even_stride() -> None:
+    """Twenty-four months in the width of a chart is twenty-four
+    labels, and Qt does not drop any: it shortens every one until they
+    fit, so the axis read `Apr...`, `Ma...`, `Jun...`. Blanking the ones
+    there is no room for leaves the rest readable - and the marks where
+    they were, because an empty string still takes its place."""
+    labels = tuple(f"m{index}" for index in range(24))
+    shown = thinned(labels)
+    assert len(shown) == len(labels)
+    assert shown[-1] == "m23"
+    named = [index for index, text in enumerate(shown) if text]
+    assert len(named) <= MAX_TICK_LABELS
+    strides = {later - earlier for earlier, later in pairwise(named)}
+    assert len(strides) == 1, f"labels are not evenly spaced: {named}"

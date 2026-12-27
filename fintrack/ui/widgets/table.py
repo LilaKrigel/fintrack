@@ -29,7 +29,14 @@ from PySide6.QtCore import (
     QSortFilterProxyModel,
     Qt,
 )
-from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QMenu, QTableView, QWidget
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QHeaderView,
+    QMenu,
+    QTableView,
+    QWidget,
+)
 
 from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
@@ -90,6 +97,21 @@ class DataTable(QTableView):
         self.setTabKeyNavigation(True)
         self.setCornerButtonEnabled(False)
         self.setAccessibleName(tr("transactions"))
+
+        # Set the application font on the view, explicitly, even though
+        # that is what the view would inherit anyway.
+        #
+        # It is not what the *cells* inherit. An item view paints
+        # through a delegate, and the delegate resolves the font for a
+        # cell from `Qt::FontRole` against the view's own font - and
+        # `QFont::resolve` keeps only the properties the font was
+        # explicitly given. An inherited font has none, so the family
+        # list set on the application was dropped and the cells fell
+        # back to the platform's default family. Everywhere else in the
+        # interface drew a shekel in Tahoma and this one table drew it
+        # in Segoe UI, as a filled block. Reassigning the font here
+        # marks it as set, and the list survives the resolve.
+        self.setFont(QApplication.font())
 
         vertical = self.verticalHeader()
         vertical.setVisible(False)

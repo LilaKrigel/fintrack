@@ -158,12 +158,21 @@ def attention_from(alerts: Sequence[Alert]) -> list[Attention]:
     line on the Alerts screen and is not worth a place on the one screen
     somebody looks at every day. The count under the heading is the
     length of this list, so it says what it shows.
+
+    **The sentence is the alert's title, not its explanation.** An
+    explanation is written to follow a title and leans on it for its
+    subject, so on its own it loses the thing it is about: the Overview
+    listed "₪2,379.00 more than the ₪2,500.00 set for March 2026" with
+    no mention of groceries, three times over, for three different
+    categories. The explanation becomes the row's tooltip, where it
+    still answers "more than what?" for anyone who asks.
     """
     return [
         Attention(
             kind=str(alert.kind),
             severity=str(alert.severity),
-            sentence=alert.explanation,
+            sentence=alert.title,
+            detail=alert.explanation,
             action=alert.action,
             amount=alert.amount,
         )

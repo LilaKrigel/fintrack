@@ -29,7 +29,7 @@ from fintrack.ui.widgets.feedback import EmptyState, Toast
 from fintrack.ui.widgets.meters import ProgressMeter, StatTile
 from fintrack.ui.widgets.money import MoneyField, MoneyLabel, isolate, to_latin_digits
 from fintrack.ui.widgets.table import DataTable
-from fintrack.ui.widgets.text import Eliding
+from fintrack.ui.widgets.text import Eliding, Paragraph
 
 __all__ = [
     "SURE_ENOUGH",
@@ -42,6 +42,7 @@ __all__ = [
     "EmptyState",
     "MoneyField",
     "MoneyLabel",
+    "Paragraph",
     "Preset",
     "ProgressMeter",
     "StatTile",

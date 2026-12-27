@@ -76,6 +76,23 @@ def _base(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
             f"background-color: {p.page};",
         ),
         _rule(
+            # Text never sits on a panel of its own. The rule above
+            # paints every QWidget with the page colour, and a label
+            # dropped on a white card then showed as a faint grey
+            # patch around the words - "From" and "To" beside the
+            # report dates, the heading over every chart. The roles
+            # below all say transparent; this says it for the plain
+            # ones too. `QLabel[role="chip"]` is more specific and
+            # keeps its fill.
+            "QLabel",
+            "background-color: transparent;",
+        ),
+        _rule(
+            # Same reason: a stack paints nothing, its pages do.
+            "QStackedWidget",
+            "background-color: transparent;",
+        ),
+        _rule(
             "QWidget:disabled",
             f"color: {p.ink_secondary};",
         ),
@@ -135,6 +152,27 @@ def _surfaces(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
             f"border-radius: {tokens.Radius.CARD}px;",
             f"padding: {Space.M}px;",
         ),
+        # A row inside a card: an alert, a holding, a step in the wizard.
+        #
+        # It had no rule at all until the UI sweep, which is why the
+        # screens made of rows looked unfinished. An unstyled `QFrame`
+        # under a styled ancestor does not come out transparent - Qt
+        # hands it the window brush - so every row was drawn as a grey
+        # band running the full width of a white card, with its heading
+        # sitting in the same band. Rows are the content of a card, not
+        # boxes inside it: transparent, separated by a hairline, and lit
+        # only under the pointer.
+        _rule(
+            'QFrame[role="row"]',
+            "background-color: transparent;",
+            f"border-bottom: {tokens.HAIRLINE}px solid {p.hairline};",
+            f"border-radius: {tokens.Radius.CONTROL}px;",
+            f"padding: {Space.S}px;",
+        ),
+        _rule(
+            'QFrame[role="row"]:hover',
+            f"background-color: {p.page};",
+        ),
         _rule(
             'QFrame[role="separator"]',
             f"background-color: {p.hairline};",
@@ -191,6 +229,22 @@ def _surfaces(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
             f"min-height: {tokens.STATUS_BAR_HEIGHT}px;",
             _font(tokens.Text.CAPTION, scale),
         ),
+        # Qt draws a sunken frame around every widget put in a status
+        # bar, in the platform style and not in this one. In dark mode
+        # that is three pale rectangles along the bottom of an
+        # otherwise dark window - the database name, "nothing imported
+        # yet" and the lock state each in its own light box, on the one
+        # piece of furniture that is on screen whichever screen you are
+        # on. The labels inside carry their own role and their own
+        # colour; only the frame has to go.
+        _rule(
+            "QStatusBar::item",
+            "border: none;",
+        ),
+        _rule(
+            "QStatusBar QLabel",
+            "background-color: transparent;",
+        ),
     ]
 
 
@@ -235,6 +289,27 @@ def _buttons(p: Palette, scale: float = tokens.NORMAL_SCALE) -> list[str]:
             "background-color: transparent;",
             "border-color: transparent;",
             f"color: {p.ink_secondary};",
+        ),
+        # A quiet button still has to answer two questions: is this a
+        # control, and is it the one that is on?
+        #
+        # It answered neither. With no hover it was a line of text that
+        # happened to react to a click, and with no checked state a
+        # checkable one looked the same on as off - so the period list
+        # on Reports was six centred phrases, the chosen one marked by
+        # a tick character that the widget prefixes to the label, and
+        # the calendar's two basis buttons gave no sign at all of which
+        # basis the month was being drawn on.
+        _rule(
+            'QPushButton[variant="quiet"]:hover',
+            f"background-color: {p.page};",
+            f"color: {p.ink};",
+        ),
+        _rule(
+            'QPushButton[variant="quiet"]:checked',
+            f"background-color: {p.page};",
+            f"border: {tokens.HAIRLINE}px solid {p.hairline};",
+            f"color: {p.accent};",
         ),
         _rule(
             'QPushButton[variant="danger"]',

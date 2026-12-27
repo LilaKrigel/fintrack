@@ -257,11 +257,7 @@ def duplicate_alerts(
                     severity=Severity.WARNING,
                     cause=f"duplicate:{_pair(earlier, later)}",
                     title=f"{earlier.merchant_raw} charged twice",
-                    explanation=(
-                        f"{abs(earlier.amount).format()} on "
-                        f"{earlier.purchase_date.isoformat()} and again on "
-                        f"{later.purchase_date.isoformat()}"
-                    ),
+                    explanation=_twice(earlier, later),
                     action="Check the receipt, then delete one if it is a duplicate",
                     amount=abs(earlier.amount),
                     when=later.purchase_date,
@@ -269,6 +265,22 @@ def duplicate_alerts(
                 )
             )
     return found
+
+
+def _twice(earlier: Transaction, later: Transaction) -> str:
+    """How the pair reads, which depends on whether it is one day or two.
+
+    Built as a sentence rather than a template with two dates in it. A
+    till that charges twice charges twice on the same day, and the
+    template said "on 2026-03-01 and again on 2026-03-01" - which is
+    true, reads as a mistake in the program, and is the commonest case
+    of the two.
+    """
+    amount = abs(earlier.amount).format()
+    first = earlier.purchase_date.isoformat()
+    if earlier.purchase_date == later.purchase_date:
+        return f"{amount} twice on {first}"
+    return f"{amount} on {first} and again on {later.purchase_date.isoformat()}"
 
 
 def _pair(earlier: Transaction, later: Transaction) -> str:

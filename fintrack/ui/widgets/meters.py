@@ -167,7 +167,11 @@ class StatTile(QFrame):
         self._caption.setProperty("role", "caption")
         layout.addWidget(self._caption)
 
-        self._value = MoneyLabel(value, currency=currency, show_direction=False)
+        # The hero number is a level, not a move: what is in the account,
+        # what was spent, what is safe to spend. `+₪11,153.30` under
+        # "Spent this month" read as money arriving. The delta below it is
+        # the part that has a direction, and it keeps its sign and arrow.
+        self._value = MoneyLabel(value, currency=currency, as_magnitude=True)
         self._value.setProperty("role", "display")
         layout.addWidget(self._value)
 

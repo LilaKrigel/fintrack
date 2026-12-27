@@ -731,7 +731,7 @@ class OnboardingWizard(QWidget):
         column.setSpacing(tokens.Space.M)
 
         self.title = QLabel(tr(TITLES[Step.PASSPHRASE]))
-        self.title.setProperty("role", "title")
+        self.title.setProperty("role", "h1")
         column.addWidget(self.title)
 
         self.progress = QLabel()

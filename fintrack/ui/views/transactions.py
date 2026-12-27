@@ -215,6 +215,7 @@ class TransactionsView(QWidget):
         self.detail.categorise_requested.connect(
             lambda: self.categorise_requested.emit(self.selected_ids())
         )
+        self.detail.hide()
         body.addWidget(self.detail)
         column.addLayout(body, stretch=1)
 
@@ -233,10 +234,28 @@ class TransactionsView(QWidget):
     # -- the filter bar ----------------------------------------------------
 
     def _build_filter_bar(self) -> QWidget:
+        """The filters, on two lines.
+
+        Nine controls were asked to share one line. Qt gives each the
+        width it asks for while there is any, and then takes the
+        shortfall out of all of them at once - so on a laptop the date
+        range read `6-01-01 to 2026-03`, which is not a date range, and
+        the search box ended up underneath the saved-views list. A
+        button does not elide when it is squeezed; it cuts.
+
+        So the line is two: what to show on the first, and how to find
+        something on the second. They are also the two different
+        questions, which is the reason to keep them apart even on a
+        screen wide enough for one line.
+        """
         bar = QFrame()
         bar.setProperty("role", "card")
-        row = QHBoxLayout(bar)
+        lines = QVBoxLayout(bar)
+        lines.setSpacing(tokens.Space.S)
+
+        row = QHBoxLayout()
         row.setSpacing(tokens.Space.M)
+        lines.addLayout(row)
 
         self.period_button = QPushButton()
         self.period_button.setAccessibleName(tr("date range"))
@@ -271,18 +290,29 @@ class TransactionsView(QWidget):
         self.amount_max.setPlaceholderText(tr("Max"))
         self.amount_max.value_changed.connect(lambda _: self.apply_filters())
         row.addWidget(self.amount_max)
+        row.addStretch(1)
+
+        finding = QHBoxLayout()
+        finding.setSpacing(tokens.Space.M)
+        lines.addLayout(finding)
 
         self.search = QLineEdit()
         self.search.setAccessibleName(tr("search"))
         self.search.setPlaceholderText(tr("Search merchants and notes"))
+        # A stretch alone did not hold it open. The other controls each
+        # ask for a width and Qt honours those first, so the search box
+        # - the one control with no natural width - came out about
+        # forty pixels wide, showing `Se...` where its own placeholder
+        # should be.
+        self.search.setMinimumWidth(tokens.CONTROL_WIDTH)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _: self._debounce.start())
-        row.addWidget(self.search, stretch=1)
+        finding.addWidget(self.search, stretch=1)
 
         self.view_combo = QComboBox()
         self.view_combo.setAccessibleName(tr("saved views"))
         self.view_combo.currentIndexChanged.connect(self._saved_view_chosen)
-        row.addWidget(self.view_combo)
+        finding.addWidget(self.view_combo)
 
         self.save_view_button = QPushButton(tr("Save view"))
         self.save_view_button.setProperty("variant", "quiet")
@@ -290,7 +320,7 @@ class TransactionsView(QWidget):
         # button was built and added to the bar with nothing connected
         # to it, so pressing it did nothing at all.
         self.save_view_button.clicked.connect(self.ask_to_save_view)
-        row.addWidget(self.save_view_button)
+        finding.addWidget(self.save_view_button)
 
         self._fill_choices()
         self._set_period(Preset.LAST_3.period(self._today))
@@ -432,6 +462,20 @@ class TransactionsView(QWidget):
         header.setSectionsClickable(True)
         header.sectionClicked.connect(self.sort_by_column)
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+
+        # The two columns that hold names take whatever width is going.
+        #
+        # Every column was `Interactive`, which means "the width Qt
+        # worked out once, until somebody drags it" - so the table
+        # stopped at about 700 pixels and left the rest of the window
+        # blank while `Electric co...` and `Leumi curr...` sat cut off
+        # inside it. A date or an amount has a width it needs and no
+        # use for more; a merchant name and an account name have no
+        # natural length at all, so they are the two that should
+        # absorb the slack, and the two that should give it back when
+        # the detail pane opens.
+        for column in (Column.MERCHANT, Column.ACCOUNT):
+            header.setSectionResizeMode(int(column), QHeaderView.ResizeMode.Stretch)
         self._show_sort_indicator()
 
     def sort_by_column(self, section: int) -> None:
@@ -524,13 +568,31 @@ class TransactionsView(QWidget):
 
     def _selection_changed(self) -> None:
         chosen = self.selected_ids()
-        self.detail.show_transaction(chosen[0] if len(chosen) == 1 else None)
+        self._show_detail(chosen[0] if len(chosen) == 1 else None)
         self._update_footer()
         self.selection_changed.emit(chosen)
 
     def _open_detail(self) -> None:
         chosen = self.selected_ids()
-        self.detail.show_transaction(chosen[0] if chosen else None)
+        self._show_detail(chosen[0] if chosen else None)
+
+    def _show_detail(self, transaction_id: int | None) -> None:
+        """Open the pane on a transaction, or take it off the screen.
+
+        **Away rather than empty.** The pane is a fixed 360 pixels and
+        it used to hold them whatever was selected, so a screen opened
+        with nothing selected - which is how it always opens - spent a
+        quarter of its width on the sentence "Select a transaction to
+        see where it came from". The table paid for it in the two
+        columns that hold names: merchants read `Electric co...` and
+        accounts read `Leumi curr...` beside an empty panel with room
+        for both.
+
+        Selecting a row brings the pane in, which is the same gesture
+        the sentence was asking for.
+        """
+        self.detail.show_transaction(transaction_id)
+        self.detail.setVisible(transaction_id is not None)
 
     # -- the keyboard ------------------------------------------------------
 

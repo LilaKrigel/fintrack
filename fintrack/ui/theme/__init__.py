@@ -23,9 +23,9 @@ import sys
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from fintrack.ui.theme import icons, qss, tokens
 from fintrack.ui.theme.tokens import Mode, Palette, TextStyle
@@ -40,6 +40,7 @@ __all__ = [
     "qpalette",
     "qss",
     "tokens",
+    "unpainted",
 ]
 
 
@@ -134,6 +135,27 @@ def qfont(style: TextStyle, families: tuple[str, ...]) -> QFont:
     if style.tabular:
         font.setFeature(QFont.Tag("tnum"), 1)
     return font
+
+
+def unpainted(widget: QWidget) -> QWidget:
+    """A container that groups other widgets and draws nothing itself.
+
+    **A plain `QWidget` inside a styled one is not transparent.** Once a
+    stylesheet is on the application, Qt gives a widget with no rule of
+    its own the system background - so a bare `QWidget` used to hold a
+    caption above a control was drawn as a grey band running the full
+    width of the white card it sat in. Settings was four cards of those
+    bands, and the same shape turned up wherever a screen grouped two
+    widgets without wrapping them in a card.
+
+    `WA_NoSystemBackground` is the fix rather than a stylesheet rule: a
+    rule broad enough to catch every such container would also catch the
+    combo boxes and fields inside them, and those have backgrounds they
+    need. Returns the widget, so it can be wrapped at the point it is
+    built.
+    """
+    widget.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+    return widget
 
 
 def qpalette(palette: Palette) -> QPalette:

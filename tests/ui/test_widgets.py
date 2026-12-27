@@ -261,6 +261,33 @@ def test_zero_gets_no_direction_because_it_did_not_go_anywhere(ui: QApplication)
     assert DOWN not in label.text()
 
 
+def test_a_magnitude_is_a_size_and_not_a_direction(ui: QApplication) -> None:
+    """**The default was wrong often enough to need the option.**
+
+    An arrow, an explicit plus and a green tint together say "this went
+    up, and that is good news". True of income. Not true of a size: an
+    alert saying a category is 2,379 over budget was drawn as a green
+    `up 2,379.00`, which is the picture of a windfall, and the balance
+    sheet put an up arrow beside every debt it listed.
+    """
+    over = MoneyLabel(Money.parse("2379.00"), as_magnitude=True)
+    assert UP not in over.text()
+    assert "+" not in over.text()
+    assert over.property("state") is None
+    assert "2,379.00" in over.text()
+
+
+def test_a_magnitude_still_shows_a_minus_because_that_is_the_number(
+    ui: QApplication,
+) -> None:
+    """A card in credit is a negative liability, and the help text on
+    the Net worth screen explains that case. Hiding the sign would make
+    the explanation describe something not on screen."""
+    credit = MoneyLabel(Money.parse("-120.00"), as_magnitude=True)
+    assert "-" in credit.text()
+    assert DOWN not in credit.text()
+
+
 # ---------------------------------------------------------------------------
 # MoneyField: the input matrix
 # ---------------------------------------------------------------------------

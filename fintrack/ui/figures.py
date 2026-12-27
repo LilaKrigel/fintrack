@@ -850,6 +850,11 @@ class Attention:
     kind: str
     severity: str
     sentence: str
+    detail: str = ""
+    """The longer form, for the tooltip. The sentence is one line in a
+    list of lines and has to stand on its own; this is where the figures
+    behind it go."""
+
     action: str = "Review"
     amount: Money | None = None
     filters: TransactionFilter | None = None

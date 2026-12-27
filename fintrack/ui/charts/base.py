@@ -47,7 +47,7 @@ from fintrack.ui.charts.data import ChartData, Series
 from fintrack.ui.charts.palette import MAX_SERIES, PaletteError, SlotAssignment
 from fintrack.ui.charts.table_model import ChartTableModel
 from fintrack.ui.i18n import tr
-from fintrack.ui.theme import tokens
+from fintrack.ui.theme import tokens, unpainted
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.widgets import DataTable, EmptyState
 
@@ -97,6 +97,13 @@ class ChartPanel(QWidget):
         self._assignment = assignment or SlotAssignment(limit=self.SERIES_LIMIT)
         self._tooltip = ""
         self._data = ChartData((), ())
+
+        # A chart sits inside a card and paints its own canvas; the
+        # widget around it should not paint anything. Left alone Qt
+        # hands it the system background, which came out as a grey
+        # strip behind the chart's title - the same band that was
+        # running behind every heading on Settings and Accounts.
+        unpainted(self)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

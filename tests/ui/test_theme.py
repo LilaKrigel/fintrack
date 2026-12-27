@@ -21,12 +21,13 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler
-from PySide6.QtGui import QFont, QFontDatabase, QIcon, QPalette, QPixmap
+from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
 from fintrack.ui.shell.navigation import Navigator, Screen
@@ -547,17 +548,55 @@ def hebrew(family: str) -> bool:
 
 def test_the_preferred_family_is_used_when_it_is_installed() -> None:
     choice = choose_fonts(
-        {"Segoe UI", "Arial", "Comic Sans MS"}, covers_hebrew=hebrew, platform="win32"
+        {"Tahoma", "Segoe UI", "Comic Sans MS"}, covers_hebrew=hebrew, platform="win32"
     )
-    assert choice.primary == "Segoe UI"
+    assert choice.primary == "Tahoma"
     assert choice.covers_hebrew
     assert choice.families[-1] == tokens.GENERIC_FALLBACK
 
 
 def test_a_family_that_is_not_installed_is_not_asked_for() -> None:
     choice = choose_fonts({"Arial"}, covers_hebrew=hebrew, platform="win32")
-    assert "Segoe UI" not in choice.families
+    assert "Tahoma" not in choice.families
     assert choice.primary == "Arial"
+
+
+def test_the_chosen_family_can_draw_a_shekel_people_can_read(
+    qapp: QApplication,
+) -> None:
+    """**The reason Windows leads with Tahoma and not with Segoe UI.**
+
+    Nearly every number this application prints carries a shekel sign,
+    and Segoe UI draws U+20AA at about half the width of a digit. At the
+    12 to 14 pixels the type scale uses, that condensed glyph fills in:
+    amounts on all nine screens were drawn as a solid block followed by
+    a number, which reads as a font that failed to load.
+
+    Nothing catches this on its own. `QFont` falls through its family
+    list glyph by glyph, but only when a family cannot draw a character
+    at all - and Segoe UI *can* draw a shekel. So the stack has to be
+    chosen for it, and the choice has to be checked, because the next
+    person to reach for the modern system face will have no way of
+    knowing what is wrong with it.
+
+    Measured rather than asserted by name, so the check survives a
+    change of family and says something true about the new one.
+    """
+    installed = set(QFontDatabase.families())
+    stack = [family for family in tokens.FONT_STACKS[sys.platform] if family in installed]
+    if not stack:
+        pytest.skip("none of this platform's preferred families is installed here")
+
+    font = QFont()
+    font.setFamilies([stack[0]])
+    font.setPixelSize(tokens.Text.MONEY.size_px)
+    metrics = QFontMetrics(font)
+    digit = metrics.horizontalAdvance("0")
+    shekel = metrics.horizontalAdvance(tokens.SHEKEL)
+    assert shekel >= digit * tokens.CURRENCY_LEGIBLE, (
+        f"{stack[0]} draws a shekel {shekel}px wide beside a {digit}px digit; "
+        "at this size that glyph renders as a filled block"
+    )
 
 
 def test_a_hebrew_capable_family_is_added_when_the_stack_has_none() -> None:
@@ -593,7 +632,7 @@ def test_an_empty_font_database_does_not_cost_the_platform_stack() -> None:
     goes through fontconfig.
     """
     choice = choose_fonts(set(), covers_hebrew=hebrew, platform="win32")
-    assert choice.families == ("Segoe UI", "Arial", "Tahoma", tokens.GENERIC_FALLBACK)
+    assert choice.families == ("Tahoma", "Segoe UI", "Arial", tokens.GENERIC_FALLBACK)
     assert not choice.verified
     assert not choice.covers_hebrew  # not checked, which is not the same as no
 
@@ -912,22 +951,27 @@ UI_SOURCE = Path(__file__).resolve().parents[2] / "fintrack" / "ui"
 
 ASKS_FOR_A_ROLE = re.compile(r'"role",\s*"([a-z_0-9]+)"')
 
-INERT_ROLES = frozenset({"heading", "row", "title"})
-"""**Known defect: roles asked for that the stylesheet does not style.**
+INERT_ROLES: frozenset[str] = frozenset()
+"""Roles asked for that the stylesheet does not style. There are none.
 
-Twelve call sites across `accounts.py`, `alerts.py`, `networth.py`,
-`reports.py`, `settings.py` and `wizards/onboarding.py` set one of
-these, and `qss.py` has no rule for any of them - so a widget that
-asked to be a heading is drawn as body text and nothing says so.
-`setProperty` cannot fail: an unknown role is not an error, it is a
-silent no-op, which is why this went unnoticed through every theme
-test in this file.
+This held `heading`, `row` and `title` for several work packages -
+twelve call sites across `accounts.py`, `alerts.py`, `networth.py`,
+`reports.py`, `settings.py` and `wizards/onboarding.py` asking for a
+style that `qss.py` did not have. `setProperty` cannot fail: an unknown
+role is not an error, it is a silent no-op, so a widget that asked to
+be a heading was drawn as body text and nothing said so.
 
-Pinned rather than fixed. Styling them changes the look of six screens
-at once and each wants a decision about which row of the type scale it
-belongs on, which is a design question and not a bug fix. Listing them
-here means a *new* one fails this test, and means fixing one of these
-fails it too - at which point the name comes off this list.
+The UI sweep settled the design question the pin was waiting on, and
+the effect was larger than "a heading is a bit small". An unstyled
+`QFrame` under a styled ancestor is handed the window brush rather than
+coming out transparent, so every alert and every holding was drawn as a
+grey band across a white card. `heading` and `title` became rows of the
+type scale that already existed (`h2` and `h1`); `row` got a rule of
+its own, because a row needs a separator and a hover and neither is a
+font size.
+
+The constant stays, empty, so that a new unstyled role fails here with
+the reasoning attached rather than failing nowhere at all.
 """
 
 

@@ -38,11 +38,15 @@ from fintrack.core.alerts import Alert, Severity, Sweep
 from fintrack.services.alert_service import AlertService, Shown
 from fintrack.ui.i18n import tr
 from fintrack.ui.theme import tokens
-from fintrack.ui.views.overview import OK_GLYPH, clear_layout
+from fintrack.ui.views.overview import FIX_IT, OK_GLYPH, clear_layout
 from fintrack.ui.widgets import EmptyState, MoneyLabel
+from fintrack.ui.widgets.scroller import scrolling
 
 ALL_CLEAR: Final = "Nothing needs attention"
 ALL_CLEAR_BODY: Final = "Everything that was flagged has been dealt with."
+
+ALERTS_REGION: Final = "Alerts"
+"""The scrolling region's name, for anyone navigating by region."""
 
 HEADINGS: Final[dict[Severity, str]] = {
     Severity.CRITICAL: "Today",
@@ -87,7 +91,10 @@ class AlertRow(QFrame):
         self.title.setProperty("role", "body")
         header.addWidget(self.title, 1)
         if alert.amount is not None:
-            self.amount: MoneyLabel | None = MoneyLabel(alert.amount)
+            # A size, not a direction: see `MoneyLabel.as_magnitude`.
+            # "₪2,379.00 over budget" is not an upward move and it is
+            # not good news, which is what the arrow and the green said.
+            self.amount: MoneyLabel | None = MoneyLabel(alert.amount, as_magnitude=True)
             header.addWidget(self.amount)
         else:
             self.amount = None
@@ -98,8 +105,20 @@ class AlertRow(QFrame):
         self.explanation.setWordWrap(True)
         column.addWidget(self.explanation)
 
+        self.advice = QLabel(alert.action)
+        # As quiet as the explanation above it. Set in body ink, the
+        # advice was the strongest line in the row - louder than the
+        # fact it is advice about, and louder than the title. Three
+        # weights for three lines was one too many: the title leads,
+        # and the two lines under it are both supporting detail.
+        self.advice.setProperty("role", "caption")
+        self.advice.setWordWrap(True)
+        column.addWidget(self.advice)
+
         buttons = QHBoxLayout()
-        self.action = QPushButton(alert.action)
+        self.action = QPushButton(tr(FIX_IT))
+        self.action.setProperty("variant", "primary")
+        self.action.setAccessibleName(f"{tr(FIX_IT)}: {alert.action}")
         self.action.clicked.connect(lambda: self.acted.emit(alert))
         buttons.addWidget(self.action)
 
@@ -135,7 +154,7 @@ class SeverityGroup(QFrame):
         column.setSpacing(tokens.Space.XS)
 
         self.heading = QLabel(f"{tr(HEADINGS[severity])} ({len(alerts)})")
-        self.heading.setProperty("role", "heading")
+        self.heading.setProperty("role", "h2")
         column.addWidget(self.heading)
 
         for alert in alerts:
@@ -165,17 +184,38 @@ class AlertsView(QWidget):
         self._shown = Shown()
         self.groups: list[SeverityGroup] = []
 
-        column = QVBoxLayout(self)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(tokens.Space.M)
+        # The groups go in a scroll area, and the reason is not that a
+        # long list is nicer to scroll.
+        #
+        # Without one, Qt has to fit every row in the height the screen
+        # happens to have. It does not clip the overflow - it shares the
+        # height out and takes each row below its own minimum - so a
+        # sweep that found sixty things worth knowing drew sixty rows
+        # about four pixels tall: a card full of faint horizontal lines
+        # with no text in any of them, and the group's own heading
+        # sliced through the middle. The alert that mattered was in
+        # there somewhere, drawn at a height nobody can read.
+        #
+        # This is the third screen to hit it, after Overview and
+        # Settings, and the first where the number of rows is not under
+        # anyone's control: a card statement with sixty uncategorised
+        # lines produces sixty alerts.
+        content = QWidget()
+        inner = QVBoxLayout(content)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setSpacing(tokens.Space.M)
 
         self.groups_layout = QVBoxLayout()
         self.groups_layout.setSpacing(tokens.Space.M)
-        column.addLayout(self.groups_layout, 1)
+        inner.addLayout(self.groups_layout, 1)
 
         self.empty = EmptyState(OK_GLYPH, f"{tr(ALL_CLEAR)}. {tr(ALL_CLEAR_BODY)}")
         self.empty.setVisible(False)
-        column.addWidget(self.empty)
+        inner.addWidget(self.empty)
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(scrolling(content, name=tr(ALERTS_REGION)))
 
         self.refresh()
 
@@ -227,6 +267,7 @@ class AlertsView(QWidget):
 
 
 __all__ = [
+    "ALERTS_REGION",
     "ALL_CLEAR",
     "ALL_CLEAR_BODY",
     "DISMISS",

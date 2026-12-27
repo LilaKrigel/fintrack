@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Protocol
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -46,9 +46,10 @@ from fintrack.storage.backup import Cadence
 from fintrack.storage.crypto import WrongPassphraseError
 from fintrack.storage.secrets import NoSecrets, SecretStore
 from fintrack.ui.i18n import names, tr
-from fintrack.ui.theme import tokens
+from fintrack.ui.theme import tokens, unpainted
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.widgets.scroller import scrolling
+from fintrack.ui.widgets.text import Paragraph
 
 BACKUPS_KEEP_THE_OLD_PASSPHRASE: Final = (
     "Backups taken before this change still open with the old password. "
@@ -57,6 +58,13 @@ BACKUPS_KEEP_THE_OLD_PASSPHRASE: Final = (
 """Shown before the change, not after. A person who changes their
 passphrase because they think it was seen has not protected last
 month's backup, and finding that out afterwards is too late."""
+
+BACKUP_FOLDER_HINT: Final = "A folder on this machine, or on a drive you plug in"
+"""Placeholder text for the backup folder.
+
+The field was empty with nothing in it but the word "Into" above, which
+does not say whether a folder, a file name or a drive letter is wanted.
+"""
 
 TAKE_IT_ELSEWHERE: Final = (
     "A backup only opens with this application. An export is plain JSON that "
@@ -319,7 +327,7 @@ class SettingsView(QWidget):
         column.setContentsMargins(*(tokens.Space.M,) * 4)
         column.setSpacing(tokens.Space.S)
         heading = QLabel(title)
-        heading.setProperty("role", "heading")
+        heading.setProperty("role", "h2")
         column.addWidget(heading)
         return panel, column
 
@@ -382,18 +390,19 @@ class SettingsView(QWidget):
         column.addWidget(_labelled(tr("Back up"), self.cadence))
 
         self.folder = QLineEdit(str(self.settings.get(BACKUP_FOLDER)))
+        self.folder.setPlaceholderText(tr(BACKUP_FOLDER_HINT))
         self.folder.editingFinished.connect(lambda: self._write(BACKUP_FOLDER, self.folder.text()))
-        column.addWidget(_labelled(tr("Into"), self.folder))
+        column.addWidget(_labelled(tr("Into which folder"), self.folder, wide=True))
 
         self.keep = QSpinBox()
         self.keep.setRange(1, 365)
         self.keep.setValue(int(self.settings.get(BACKUP_KEEP)))
         self.keep.valueChanged.connect(lambda value: self._write(BACKUP_KEEP, value))
-        column.addWidget(_labelled(tr("Keep this many"), self.keep))
+        column.addWidget(_labelled(tr("Backups to keep"), self.keep))
 
         self.now = QPushButton(tr("Back up now"))
         self.now.clicked.connect(self.backup_requested.emit)
-        column.addWidget(self.now)
+        column.addWidget(self.now, alignment=Qt.AlignmentFlag.AlignLeft)
 
         # A backup is a copy of the encrypted file, which is the right thing
         # to restore from and the wrong thing to leave with: it opens with
@@ -401,26 +410,24 @@ class SettingsView(QWidget):
         # "if this project is abandoned tomorrow, nothing is trapped", and
         # these two buttons are that sentence. The export is plain JSON, so
         # the warning beside it is not decoration.
-        self.leaving = QLabel(tr(TAKE_IT_ELSEWHERE))
+        self.leaving = Paragraph(tr(TAKE_IT_ELSEWHERE))
         self.leaving.setProperty("role", "caption")
-        self.leaving.setWordWrap(True)
         column.addWidget(self.leaving)
 
         self.export_everything = QPushButton(tr("Export everything to JSON"))
         self.export_everything.clicked.connect(self.everything_export_requested.emit)
-        column.addWidget(self.export_everything)
+        column.addWidget(self.export_everything, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.import_everything = QPushButton(tr("Import a JSON export"))
         self.import_everything.clicked.connect(self.everything_import_requested.emit)
-        column.addWidget(self.import_everything)
+        column.addWidget(self.import_everything, alignment=Qt.AlignmentFlag.AlignLeft)
         return panel
 
     def _security(self) -> QWidget:
         panel, column = self._section(tr("Security"))
 
-        self.warning = QLabel(tr(BACKUPS_KEEP_THE_OLD_PASSPHRASE))
+        self.warning = Paragraph(tr(BACKUPS_KEEP_THE_OLD_PASSPHRASE))
         self.warning.setProperty("role", "caption")
-        self.warning.setWordWrap(True)
         column.addWidget(self.warning)
 
         self.current = QLineEdit()
@@ -436,11 +443,10 @@ class SettingsView(QWidget):
 
         self.change = QPushButton(tr("Change password"))
         self.change.clicked.connect(self.apply_passphrase)
-        column.addWidget(self.change)
+        column.addWidget(self.change, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        self.result = QLabel()
+        self.result = Paragraph()
         self.result.setProperty("role", "caption")
-        self.result.setWordWrap(True)
         column.addWidget(self.result)
 
         self.remember_here = QCheckBox(tr(REMEMBER_HERE))
@@ -450,9 +456,8 @@ class SettingsView(QWidget):
         self.remember_here.toggled.connect(self._remembering_changed)
         column.addWidget(self.remember_here)
 
-        self.remembering = QLabel()
+        self.remembering = Paragraph()
         self.remembering.setProperty("role", "caption")
-        self.remembering.setWordWrap(True)
         self.remembering.setVisible(self._can_remember)
         column.addWidget(self.remembering)
 
@@ -568,8 +573,15 @@ class SettingsView(QWidget):
         self.result.setAccessibleName(message)
 
 
-def _labelled(text: str, widget: QWidget) -> QWidget:
-    holder = QWidget()
+def _labelled(text: str, widget: QWidget, *, wide: bool = False) -> QWidget:
+    """A caption above a control, with the control kept to a sane width.
+
+    Left to itself a control fills the card, and a card fills the
+    window: the theme dropdown came out 1,050 pixels wide to hold the
+    word "Light". See `tokens.CONTROL_WIDTH`.
+    """
+    widget.setMaximumWidth(tokens.CONTROL_WIDTH_WIDE if wide else tokens.CONTROL_WIDTH)
+    holder = unpainted(QWidget())
     column = QVBoxLayout(holder)
     column.setContentsMargins(0, 0, 0, 0)
     column.setSpacing(tokens.Space.XS)
@@ -604,6 +616,7 @@ __all__ = [
     "BACKUPS_KEEP_THE_OLD_PASSPHRASE",
     "BACKUP_CADENCE",
     "BACKUP_FOLDER",
+    "BACKUP_FOLDER_HINT",
     "BACKUP_KEEP",
     "CHANGED",
     "DATE_BASIS",

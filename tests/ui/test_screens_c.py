@@ -72,6 +72,7 @@ from fintrack.ui.views.alerts import (
     AlertRow,
     AlertsView,
 )
+from fintrack.ui.views.overview import FIX_IT
 from fintrack.ui.views.settings import (
     ADVISED_LENGTH,
     BACKUP_CADENCE,
@@ -735,10 +736,20 @@ def test_a_row_shows_an_amount_when_there_is_one(ui: QApplication) -> None:
 
 def test_every_row_offers_the_action_the_alert_named(ui: QApplication) -> None:
     """A warning without something to press is a worry rather than a
-    warning."""
+    warning - and the thing to press says what pressing it does.
+
+    The alert's own `action` is advice: "Move money to this category
+    or cut back". It was the button's label, which made the button a
+    sentence of counsel rather than a control, and made three
+    identical pieces of advice look like three different buttons. It
+    is a line of text on the row now, and the button says where it
+    goes. See `overview.FIX_IT`.
+    """
     screen = AlertsView(_Service(), _Source([an_alert(Severity.WARNING, "one")]), today=TODAY)
     row = screen.rows[0]
-    assert row.action.text() == "Look at it"
+    assert row.action.text() == FIX_IT
+    assert row.advice.text() == "Look at it"
+    assert "Look at it" in row.action.accessibleName()
     assert row.snooze.text() == SNOOZE
     assert row.dismiss.text() == DISMISS
 

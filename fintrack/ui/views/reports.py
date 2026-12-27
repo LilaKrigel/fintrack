@@ -57,7 +57,7 @@ from fintrack.ui.charts.forms import BarChart
 from fintrack.ui.charts.table_model import ChartTableModel
 from fintrack.ui.figures import Drill
 from fintrack.ui.i18n import tr
-from fintrack.ui.theme import tokens
+from fintrack.ui.theme import tokens, unpainted
 from fintrack.ui.theme.tokens import Mode
 from fintrack.ui.views.overview import Drillable, clear_layout
 from fintrack.ui.widgets import DataTable, DateRangePicker, EmptyState, MoneyLabel
@@ -284,7 +284,7 @@ class ReportsView(QWidget):
         column.setSpacing(tokens.Space.M)
 
         heading = QLabel(tr("Report"))
-        heading.setProperty("role", "heading")
+        heading.setProperty("role", "h2")
         column.addWidget(heading)
 
         self.grouping = QComboBox()
@@ -320,7 +320,7 @@ class ReportsView(QWidget):
         return area
 
     def _labelled(self, text: str, widget: QWidget) -> QWidget:
-        holder = QWidget()
+        holder = unpainted(QWidget())
         column = QVBoxLayout(holder)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(tokens.Space.XS)
@@ -345,7 +345,7 @@ class ReportsView(QWidget):
 
         header = QHBoxLayout()
         self.title = QLabel()
-        self.title.setProperty("role", "heading")
+        self.title.setProperty("role", "h2")
         header.addWidget(self.title, 1)
 
         self.total = MoneyLabel(Money.zero())
@@ -374,6 +374,12 @@ class ReportsView(QWidget):
 
         self.pages = QStackedWidget()
         self.chart = BarChart(tr("Amount"), ChartData((), ()), mode=self._mode)
+        # Every chart carries its own "Table" link, which is right on
+        # the screens where the chart is the whole card. Here the screen
+        # already has a Chart/Table pair above it, so the link was a
+        # second control with the same word on it, four inches away,
+        # switching to a different table.
+        self.chart.toggle.hide()
         self.table = DataTable()
         self.table.setAccessibleName(tr("report"))
         self.rows_panel = QWidget()

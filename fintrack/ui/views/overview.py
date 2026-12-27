@@ -95,6 +95,16 @@ COMING_UP_LIMIT: Final = 5
 CATEGORY_LIMIT: Final = 8
 """Eight is the palette's limit as well, so the bars never need folding."""
 
+FIX_IT: Final = "Take me there"
+"""What the first button on an alert does.
+
+It used to be labelled with the alert's own advice, so the button read
+"Move money to this category or cut back" - which is good counsel and a
+bad button. A label should say what pressing it does, and what pressing
+it does is open the screen where the alert can be settled. The advice is
+still on screen; it is a line of text now, which is what it always was.
+"""
+
 OK_GLYPH: Final = chr(0x2713)
 EMPTY_GLYPH: Final = chr(0x25A1)
 
@@ -209,13 +219,19 @@ class _AttentionRow(Drillable):
 
         self.sentence = QLabel(item.sentence)
         self.sentence.setProperty("role", "body")
+        self.sentence.setToolTip(item.detail)
         row.addWidget(self.sentence, 1)
 
         if item.amount is not None:
-            row.addWidget(MoneyLabel(item.amount))
+            # A size, not a move. See `MoneyLabel.as_magnitude`.
+            row.addWidget(MoneyLabel(item.amount, as_magnitude=True))
 
-        self.action = QPushButton(item.action)
+        # The advice is the tooltip and the button says where it goes.
+        # As a label it read "Move money to this category or cut back",
+        # which is sound advice and does not describe pressing it.
+        self.action = QPushButton(tr(FIX_IT))
         self.action.setProperty("variant", "quiet")
+        self.action.setToolTip(item.action)
         self.action.setAccessibleName(f"{item.action}: {item.sentence}")
         self.action.clicked.connect(lambda: self.chosen.emit(self._item))
         row.addWidget(self.action)
@@ -224,7 +240,7 @@ class _AttentionRow(Drillable):
         # in the colour: docs/DESIGN.md section 6 allows no status told by
         # colour alone, and "serious" and "warning" are the two that fail
         # contrast on the light surface by design.
-        self.setAccessibleName(f"{item.severity}: {item.sentence}")
+        self.setAccessibleName(f"{item.severity}: {item.sentence}. {item.detail}".strip())
 
     @property
     def item(self) -> Attention:
@@ -591,6 +607,7 @@ __all__ = [
     "CATEGORY_LIMIT",
     "COMING_UP",
     "COMING_UP_LIMIT",
+    "FIX_IT",
     "HISTORY_MONTHS",
     "LOOK_AHEAD_DAYS",
     "NEEDS_ATTENTION",
